@@ -116,7 +116,18 @@ export function barPerLine(body: string, perLine = 1): string {
 
 // key: the key it's written in (0–11 major, 12–23 minor), for the key signature.
 export function buildAbc(body: string, { meter = '4/4', tempo = 100, key = 0 } = {}): string {
-  return ['X:1', `M:${meter}`, 'L:1/8', `Q:1/4=${tempo}`, `K:${abcKey(key)}`, body.trim() || 'z8|'].join('\n');
+  return ['X:1', `M:${meter}`, 'L:1/8', `Q:1/4=${tempo}`, `K:${abcKeyLine(key)}`, body.trim() || 'z8|'].join('\n');
+}
+
+// The K: line for notation written in `key`. Drawn in another key (visualTranspose), abcjs picks
+// the new key's spelling from its own tables, which spell some keys differently from the app (F♯
+// for G♭; G♯m and D♯m for A♭m and E♭m), so notes and chord symbols came out in sharps in a flat
+// key. Its table for the other modes agrees with ours everywhere, so the key is written as one of
+// them, with the same signature: a major key as the mixolydian a 5th up (C = G mixolydian), a
+// minor one as the dorian a 4th up (Cm = F dorian).
+const MODE_ROOT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']; // (abcjs's names)
+export function abcKeyLine(key: Key): string {
+  return key >= 12 ? `${MODE_ROOT[(key + 5) % 12]}Dor` : `${MODE_ROOT[(key + 7) % 12]}Mix`;
 }
 
 // ---------- The key a written exercise is in ----------

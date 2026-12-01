@@ -58,5 +58,7 @@ describe('spelling', () => {
       expect(abcKey(k)).toBe(name.replace('♭', 'b').replace('♯', '#'));
       expect(usesSharps(k), name).toBe(sigCount(k) > 0);
     }
+    expect(keyName(20)).toBe('A♭m'); // (in flats, as A♭ is everywhere else: not G♯m)
+    expect(sigCount(20)).toBe(-7);
   });
 });

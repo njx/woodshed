@@ -4,7 +4,7 @@ import { rekey, abcKey, homeShift, buildAbc } from '../src/abc.js';
 describe('a lick written in its own key', () => {
   it('names keys for ABC, with the key signature', () => {
     expect([0, 10, 21, 18, 13].map(abcKey)).toEqual(['C', 'Bb', 'Am', 'F#m', 'C#m']);
-    expect(buildAbc('A2', { key: 10 })).toContain('K:Bb');
+    expect(buildAbc('A2', { key: 10 })).toContain('K:FMix'); // (B♭'s signature, as a mode abcjs moves to the app's spelling)
   });
   it('keeps every note’s pitch when the key signature changes', () => {
     expect(rekey('B c d e | B2', 0, 5)).toBe('=B c d e | =B2'); // C → F: B natural stays natural

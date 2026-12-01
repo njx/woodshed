@@ -23,7 +23,7 @@ describe('note lengths', () => {
 
 describe('notation', () => {
   it('wraps the notes in a header', () => {
-    expect(buildAbc('C D E F |', { meter: '3/4', tempo: 90 })).toBe('X:1\nM:3/4\nL:1/8\nQ:1/4=90\nK:C\nC D E F |');
+    expect(buildAbc('C D E F |', { meter: '3/4', tempo: 90 })).toBe('X:1\nM:3/4\nL:1/8\nQ:1/4=90\nK:GMix\nC D E F |'); // (C major: see abcKeyLine)
   });
 
   it('shifts written-in-C notation up into the key, for the instrument', () => {
@@ -50,5 +50,34 @@ describe('one bar per line', async () => {
   });
   it('puts at most 4 sparse bars on a line', () => {
     expect(barPerLine('C8 | D8 | E8 | F8 | G8 | A8 |')).toBe('C8 | D8 | E8 | F8 |\nG8 | A8 |');
+  });
+});
+
+describe('notation moved into a key', () => {
+  // As drawn: abcjs moves the notation (visualTranspose) and picks the new key's spelling itself.
+  it('is spelled as the app spells that key, notes and chords: A♭ minor and G♭ in flats, C♯ minor in sharps', async () => {
+    const { default: ABCJS } = await import('abcjs');
+    const { sigCount, keyName } = await import('../src/keys.js');
+    const drawn = (home, shift, body) => {
+      const [t] = ABCJS.parseOnly(buildAbc(body, { key: home }), { visualTranspose: shift });
+      const staff = t.lines[0].staff[0];
+      return { sig: staff.key.accidentals, chords: staff.voices[0].filter((e) => e.chord).map((e) => e.chord[0].name) };
+    };
+    for (const home of [0, 12, 7, 21]) { // C, Cm, G, Am
+      for (let shift = 0; shift < 12; shift++) {
+        const to = ((home % 12) + shift) % 12 + (home >= 12 ? 12 : 0);
+        const { sig, chords } = drawn(home, shift, '"Dm7b5"D2 "G7"G2 "Cm7"C2 "Ab7"A2|');
+        const want = sigCount(to);
+        expect(sig.length, keyName(to)).toBe(Math.abs(want));
+        if (want) expect(sig.every((a) => a.acc === (want > 0 ? 'sharp' : 'flat')), keyName(to)).toBe(true);
+        const roots = chords.map((c) => c.match(/^[A-G][♭♯]?/)[0]).join(' '); // (not the ♭5 in m7♭5)
+        const flats = roots.includes('♭'), sharps = roots.includes('♯');
+        if (home % 12 || !shift) continue; // (the chords below are written for C; unmoved, they're as written)
+        if (want < 0) expect(sharps, `${keyName(to)}: ${chords}`).toBe(false);
+        if (want > 0) expect(flats, `${keyName(to)}: ${chords}`).toBe(false);
+      }
+    }
+    // The minor ii–V–i written in C minor, in A♭ minor.
+    expect(drawn(12, 8, '"Dm7b5"D2 "G7"G2 "Cm7"C4|').chords).toEqual(['B♭m7♭5', 'E♭7', 'A♭m7']);
   });
 });
