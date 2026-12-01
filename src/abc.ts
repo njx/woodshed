@@ -184,34 +184,58 @@ export function soundingShift(view: Transposition = 'c'): number {
 }
 
 // ---------- The chords in notation, with how long each lasts ----------
-// The chord symbols in notation (L:1/8) with their length in beats (quarter notes, or the
-// meter's beat), from the notes and rests under each up to the next symbol: [{ root, q, family,
-// beats }], a chord repeated in a row counted once. Notes before the first symbol go to it.
-export function chordTimes(body: string, meter = '4/4'): (FamilyChord & { beats: number })[] {
-  const [, den] = String(meter).split('/').map(Number);
-  const perBeat = den === 8 ? 1 : 2; // eighths a beat
-  const out: (FamilyChord & { beats: number })[] = [];
-  let pending = 0; // eighths before the first chord symbol
+// Notation (L:1/8) read as its chord symbols and the lengths of its notes and rests, in eighths.
+// (Inline fields like [K:Bb] and decorations are skipped; notes sounded together, [DFA]2, count
+// once; a triplet's notes are 2/3 as long.)
+function* notesOf(body: string): Generator<{ chord: string } | { len: number }> {
   let triplet = 0;
-  // (Inline fields like [K:Bb] are skipped; notes sounded together, [DFA]2, count once.)
   const re = /"([^"]*)"|![^!]*!|\{[^}]*\}|\[[A-Za-z]:[^\]]*\]|\((\d)|(?:\[[^\]]*\]|[_^=]*[A-Ga-gzx][,']*)(\d*)(\/*)(\d*)/g;
   for (const m of String(body).matchAll(re)) {
-    if (m[1] != null) {
-      const c = parseChord(m[1]);
-      if (!c) continue;
-      const prev = out.at(-1);
-      const family = chordFamily(c.q);
-      if (prev && prev.root === c.root && prev.family === family) continue;
-      out.push({ root: c.root, q: c.q, family, beats: 0 });
-      continue;
-    }
+    if (m[1] != null) { yield { chord: m[1] }; continue; }
     if (m[2]) { triplet = Number(m[2]); continue; }
     if (m[0].startsWith('!') || m[0].startsWith('{') || /^\[[A-Za-z]:/.test(m[0])) continue;
     let len = m[3] ? Number(m[3]) : 1;
     if (m[4]) len /= m[5] ? Number(m[5]) : 2 ** m[4].length;
     if (triplet > 0) { len *= 2 / 3; triplet--; }
-    if (out.length) out.at(-1)!.beats += len / perBeat;
-    else pending += len / perBeat;
+    yield { len };
+  }
+}
+
+// Notation without its pickup (notes before the first bar line that don't fill a bar), for
+// timing its chords: the walking bass goes in whole bars. A chord symbol on the pickup goes on to
+// bar 1, if that starts without one.
+export function withoutPickup(body: string, meter = '4/4'): string {
+  const i = body.indexOf('|');
+  if (i < 0) return body;
+  const [num, den] = String(meter).split('/').map(Number);
+  const first = [...notesOf(body.slice(0, i))];
+  const len = first.reduce((n, x) => n + ('len' in x ? x.len : 0), 0);
+  if (!len || len >= (num || 4) * (8 / (den || 4))) return body;
+  const rest = body.slice(i + 1).replace(/^:/, ''); // (a repeat sign)
+  const chord = first.flatMap((x) => ('chord' in x && parseChord(x.chord) ? [x.chord] : [])).at(-1);
+  const opens = [...notesOf(rest)].find((x) => 'len' in x || parseChord(x.chord));
+  return chord && !(opens && 'chord' in opens) ? `"${chord}"${rest}` : rest;
+}
+
+// The chord symbols in notation (L:1/8) with their length in beats (quarter notes, or the
+// meter's beat), from the notes and rests under each up to the next symbol: [{ root, q, family,
+// beats }], a chord repeated in a row counted once. Notes before the first symbol go to it; a
+// pickup is left out (see withoutPickup).
+export function chordTimes(body: string, meter = '4/4'): (FamilyChord & { beats: number })[] {
+  const [, den] = String(meter).split('/').map(Number);
+  const perBeat = den === 8 ? 1 : 2; // eighths a beat
+  const out: (FamilyChord & { beats: number })[] = [];
+  let pending = 0; // eighths before the first chord symbol
+  for (const x of notesOf(withoutPickup(String(body), meter))) {
+    if ('chord' in x) {
+      const c = parseChord(x.chord);
+      if (!c) continue;
+      const prev = out.at(-1);
+      const family = chordFamily(c.q);
+      if (prev && prev.root === c.root && prev.family === family) continue;
+      out.push({ root: c.root, q: c.q, family, beats: 0 });
+    } else if (out.length) out.at(-1)!.beats += x.len / perBeat;
+    else pending += x.len / perBeat;
   }
   if (out.length) out[0].beats += pending;
   return out.filter((c) => c.beats > 0);

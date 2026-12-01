@@ -64,3 +64,17 @@ describe('chord times with notes together and inline fields', async () => {
     expect(chordTimes('"Dm7"[K:Bb]B2 b2 z4|').map((c) => c.beats)).toEqual([4]);
   });
 });
+
+describe('chord times with a pickup', async () => {
+  const { chordTimes } = await import('../src/abc.js');
+  it('leave the pickup out, so the chords fall in whole bars (a chord on it carries on into bar 1)', () => {
+    // Two eighths before the first bar: not given to the first chord.
+    expect(chordTimes('G A | "Dm7"F4 "G7"E4 | "Cmaj7"c8 |').map((c) => [c.family, c.beats])).toEqual([['m7', 2], ['dom7', 2], ['maj7', 4]]);
+    // A chord symbol on the pickup, and bar 1 without one: it's bar 1's.
+    expect(chordTimes('"G7"B c | d8 | "Cmaj7"c8 |').map((c) => [c.family, c.beats])).toEqual([['dom7', 4], ['maj7', 4]]);
+    // In 3/4.
+    expect(chordTimes('D | "Gm7"G6 | "C7"E6 |', '3/4').map((c) => c.beats)).toEqual([3, 3]);
+    // A first bar that's whole isn't a pickup.
+    expect(chordTimes('"Dm7"D2 E2 F2 A2 | "G7"G8 |').map((c) => c.beats)).toEqual([4, 4]);
+  });
+});
