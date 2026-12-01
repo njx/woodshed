@@ -16,9 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    # (Pinned: the Playwright version in package.json installs its browser on this Ubuntu; it
-    # doesn't support the newer one ubuntu-latest moved to. Move up with a newer Playwright.)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest # (Ubuntu 26.04 needs Playwright 1.61 or later to install its browser)
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
