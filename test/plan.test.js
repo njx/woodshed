@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { store } from '../src/store.js';
-import { buildPlan, chooseKey, ensurePlan, syncFocus } from '../src/plan.js';
+import { buildPlan, chooseKey, ensurePlan, syncFocus, weightFor } from '../src/plan.js';
 import { itemStats, markPlayed } from '../src/practice.js';
 import { isMinor } from '../src/keys.js';
 import { freezeToday, tune, setState, entry, TODAY } from './helpers.js';
@@ -61,6 +61,29 @@ describe('daily set', () => {
       if (buckets(store.state.plan)[0] === 'fresh') fresh++;
     }
     expect(fresh).toBeGreaterThan(60); // (40 if all pulled the same)
+  });
+
+  it('a tune you know but haven’t played here counts as well overdue: it gets in ahead of one played lately', () => {
+    const lately = tune({ level: 1, ivl: 2 }); // played 3 days ago, on a 2-day interval
+    const untouched = tune({ level: 1 });
+    setState([lately, untouched], { log: [entry(lately.id, '2026-10-03')] });
+    const stats = itemStats();
+    // (3× overdue: weight 3^1.5 ≈ 5.2; 1.5× overdue: ≈ 1.8)
+    expect(weightFor(untouched, stats, 'learn')).toBeGreaterThan(2.5 * weightFor(lately, stats, 'learn'));
+  });
+
+  it('New tunes: More leans the mix toward tunes you don’t know yet, Fewer away from them', () => {
+    const share = (newTunes) => {
+      let n = 0;
+      for (let i = 0; i < 600; i++) {
+        setState(library(), { settings: { tunes: 1, priority: 'off', newTunes } });
+        buildPlan();
+        if (buckets(store.state.plan)[0] === 'fresh') n++;
+      }
+      return n;
+    };
+    expect(share('more')).toBeGreaterThan(255); // (about 300 of 600: twice the pull; alike, 200)
+    expect(share('fewer')).toBeLessThan(160); // (about 120)
   });
 
   it('gives focus tunes up to half the places (rounded up), taking turns; the rest go to the groups', () => {

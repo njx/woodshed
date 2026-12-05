@@ -227,6 +227,8 @@ export interface Settings {
   tunes: number;
   priority: string;
   newKeys: 'mastered' | 'proficient' | 'never';
+  /** How strongly tunes you don't know yet pull for a place in the day's set (see plan.ts pull). */
+  newTunes: 'fewer' | 'some' | 'more';
   instruments: Transposition[];
   view: Transposition;
   listen: ListenService;

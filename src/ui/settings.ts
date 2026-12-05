@@ -17,12 +17,12 @@ import type { ListenService, Settings, Transposition } from '../types.js';
 
 // The settings changed with a stepper, with a choice in a sheet, and with a segmented control.
 type CountKey = 'exercises' | 'tunes';
-type ChoiceKey = 'exerciseFocus' | 'priority' | 'newKeys';
+type ChoiceKey = 'exerciseFocus' | 'priority' | 'newTunes' | 'newKeys';
 type SegKey = 'tuneOrder' | 'listen';
 // Their names in change_settings (see commands/settings.ts).
 const SNAKE: Record<CountKey | ChoiceKey | SegKey, string> = {
   exercises: 'exercises', tunes: 'tunes',
-  exerciseFocus: 'exercise_focus', priority: 'priority', newKeys: 'new_keys', tuneOrder: 'tune_order', listen: 'listen',
+  exerciseFocus: 'exercise_focus', priority: 'priority', newKeys: 'new_keys', newTunes: 'new_tunes', tuneOrder: 'tune_order', listen: 'listen',
 };
 interface Choice<K extends ChoiceKey> {
   setting: K; label: string; title: string; help?: string;
@@ -46,6 +46,11 @@ const CHOICES: { [K in ChoiceKey]: Choice<K> } = {
     setting: 'priority', label: 'Priority matters', title: 'How much should priority matter?',
     help: 'Tunes are picked mostly by when they’re due for review. Each time you play one and rate it, its next review is pushed further out — “Solid” pushes it further, “Rough” brings it back tomorrow. Priority tips the balance among tunes that are due.',
     options: [['off', 'Not at all'], ['some', 'Some'], ['strong', 'A lot']],
+  },
+  newTunes: {
+    setting: 'newTunes', label: 'New tunes', title: 'How often should new tunes come up?',
+    help: 'Each day’s tunes mix ones to hone, ones you’re learning and ones you don’t know yet. This leans that mix toward new tunes, or away from them.',
+    options: [['fewer', 'Less often', 'Mostly tunes you know'], ['some', 'Some', 'A new one most days'], ['more', 'More often', 'New tunes about twice as often']],
   },
   newKeys: {
     setting: 'newKeys', label: 'Other keys for', title: 'Practice in other keys for',

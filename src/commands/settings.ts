@@ -19,6 +19,7 @@ interface SettingsInput {
   exercise_focus?: Settings['exerciseFocus'];
   priority?: 'off' | 'some' | 'strong';
   new_keys?: Settings['newKeys'];
+  new_tunes?: Settings['newTunes'];
   instruments?: Transposition[];
   view?: Transposition;
   listen?: Settings['listen'];
@@ -31,7 +32,7 @@ interface SettingsInput {
 }
 const KEYS: Record<keyof SettingsInput, keyof Settings> = {
   exercises: 'exercises', tunes: 'tunes',
-  tune_order: 'tuneOrder', exercise_focus: 'exerciseFocus', priority: 'priority', new_keys: 'newKeys', instruments: 'instruments',
+  tune_order: 'tuneOrder', exercise_focus: 'exerciseFocus', priority: 'priority', new_keys: 'newKeys', new_tunes: 'newTunes', instruments: 'instruments',
   view: 'view', listen: 'listen', sound: 'sound', swing: 'swing', walking_bass: 'metroBass', bass_click: 'bassClick', count_in: 'bassCountIn', a4: 'a4',
 };
 const count = (what: string): Field<number> => f.opt(f.int(`${what} a day (0–8)`));
@@ -46,6 +47,7 @@ export const changeSettings = command<SettingsInput>({
     exercise_focus: f.opt(f.oneOf(['own', 'day'] as const, 'own: each exercise picks its own keys; day: a key or two of the day for every exercise that picks by weak keys or at random')),
     priority: f.opt(f.oneOf(['off', 'some', 'strong'] as const, 'How much priority matters when picking tunes that are due')),
     new_keys: f.opt(f.oneOf(['mastered', 'proficient', 'never'] as const, 'Which tunes get suggested in keys other than their usual ones')),
+    new_tunes: f.opt(f.oneOf(['fewer', 'some', 'more'] as const, 'How often tunes they don\'t know yet come up in the day\'s set, against ones they know')),
     instruments: f.opt(f.list(f.oneOf(ids(TRANSPOSITIONS)), `The instruments they play, for the keys shown: ${Object.entries(TRANSPOSITIONS).map(([k, x]) => `${k} (${x.label}, ${k === 'c' ? 'concert pitch' : `in ${x.key}`})`).join('; ')}`)),
     view: f.opt(f.oneOf(ids(TRANSPOSITIONS), 'Which of their instruments keys are shown for')),
     listen: f.opt(f.oneOf(ids(LISTEN_SERVICES), 'Where recording links open')),

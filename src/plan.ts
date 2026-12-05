@@ -96,9 +96,11 @@ function priorityWeight(t: Item): number {
   const pw = (PRIORITY_WEIGHTS as Partial<Record<string, number[]>>)[store.state.settings.priority] || PRIORITY_WEIGHTS.some;
   return pw[(t.priority || 3) - 1];
 }
+// (New tunes' pull is scaled by Settings → New tunes.)
+const NEW_TUNES = { fewer: 0.5, some: 1, more: 2 };
 function pull(t: Item, stats: Stats): number {
   if (stats.get(t.id)?.last === dateStr()) return 0;
-  if (bucketOf(t) === 'fresh') return priorityWeight(t);
+  if (bucketOf(t) === 'fresh') return priorityWeight(t) * NEW_TUNES[store.state.settings.newTunes || 'some'];
   const o = overdue(t, stats);
   return priorityWeight(t) * (o < 0.5 ? 0.05 : o < 1 ? 0.5 : 1);
 }

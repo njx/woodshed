@@ -34,7 +34,7 @@ describe('spaced repetition', () => {
     setState([a, b], { log: [entry(a.id, '2026-09-28')] });
     const stats = itemStats();
     expect(overdue(a, stats)).toBe(2); // 8 days on a 4-day interval
-    expect(overdue(b, stats)).toBe(2); // never played counts as overdue
+    expect(overdue(b, stats)).toBe(3); // never played counts as well overdue
   });
 
   it('counts rated items whose review date has come as due', () => {

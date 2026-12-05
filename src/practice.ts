@@ -31,10 +31,12 @@ export function itemStats(): Map<Id, ItemStats> {
 
 // ---------- Spaced repetition ----------
 
-// How overdue an item is: 1 = due today, 2 = twice its interval since last played.
+// How overdue an item is: 1 = due today, 2 = twice its interval since last played. One never
+// played here counts as well overdue (3), so a tune you know but haven't worked on yet gets in
+// ahead of one played lately, rather than the ones in rotation coming round again and again.
 export function overdue(t: Item, stats: Map<Id, ItemStats>): number {
   const last = stats.get(t.id)?.last;
-  if (!last) return 2;
+  if (!last) return 3;
   const since = daysBetween(last, dateStr());
   if (since <= 0) return 0;
   return since / (t.ivl || BASE_INTERVAL[t.level]);

@@ -201,6 +201,7 @@ function settings(s: Raw): Settings {
   s.listen = oneOf(s.listen, Object.keys(LISTEN_SERVICES), DEFAULT_SETTINGS.listen);
   s.priority = str(s.priority, 20);
   s.newKeys = oneOf(s.newKeys, ['mastered', 'proficient', 'never'], DEFAULT_SETTINGS.newKeys);
+  s.newTunes = oneOf(s.newTunes, ['fewer', 'some', 'more'], 'some');
   s.a4 = int(s.a4, 430, 450) ?? 440;
   s.tuneOrder = oneOf(s.tuneOrder, ['mixed', 'group'], DEFAULT_SETTINGS.tuneOrder);
   s.exerciseFocus = oneOf(s.exerciseFocus, ['own', 'day'], DEFAULT_SETTINGS.exerciseFocus); // ('tunes' is gone: own)

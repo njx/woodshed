@@ -89,6 +89,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tunes: 4, // tunes a day: focus ones (up to half, taking turns), the rest by priority, mixing the groups
   priority: 'some',
   newKeys: 'mastered', // 'mastered' | 'proficient' | 'never'
+  newTunes: 'some', // 'fewer' | 'some' | 'more': new tunes' pull for a place (×0.5, ×1, ×2)
   instruments: ['c'], // transpositions you play, in toggle order
   view: 'c', // transposition keys are currently shown in
   listen: 'apple', // service recording links open in

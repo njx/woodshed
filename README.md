@@ -345,7 +345,10 @@ which don't cover it. The Anthropic console has the official numbers.
 - **Spaced repetition.** Every tune has a review interval. Playing it pushes the next review
   further out: "OK" stretches the interval by about 1.6×, "Solid" by 2.5×, and "Rough" brings it
   back tomorrow. Starting intervals depend on familiarity (Familiar 2 days, Proficient 4,
-  Mastered 7). Tunes that are most overdue are the most likely picks.
+  Mastered 7). Tunes that are most overdue are the most likely picks; one you know but haven't
+  played here yet counts as well overdue, so it gets in ahead of tunes you've played lately.
+- **New tunes** (Settings → Picking): how often tunes you don't know yet come up — less often,
+  some (a new one most days), or more often (about twice as often).
 - **Familiarity changes.** You set how well you know a tune in its detail sheet. After you play a
   tune, its card suggests a change when your ratings point that way: up a level after 3 Solid
   sessions in a row, down after 2 Rough ones (counting only sessions since the level last
