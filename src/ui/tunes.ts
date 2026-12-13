@@ -8,7 +8,7 @@ import * as cmd from '../commands/index.js';
 import { openItem } from './item.js';
 import { openExercise, exerciseRow } from './exercise.js';
 import { CATEGORIES, TRANSPOSITIONS } from '../constants.js';
-import { customElement } from 'lit/decorators.js';
+import { customElement, state } from 'lit/decorators.js';
 import { View, mount, html, nothing, live, raw, pips, priBadge, type TemplateResult } from './lit.js';
 import type { Exercise, Id, Item, ItemStats, Tune } from '../types.js';
 
@@ -30,6 +30,15 @@ export function itemRow(t: Item, main: TemplateResult, end: unknown): TemplateRe
     </div>
   </li>`;
 }
+// The A–Z index's letters: # for names starting with a number. A name's letter is its first
+// letter or number (past quote marks and the like), without accents.
+const LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const AZ_MIN = 15; // (a shorter list doesn't need one)
+export function letterOf(name: string): string {
+  const c = name.normalize('NFD').replace(/^[^\p{L}\p{N}]+/u, '').charAt(0).toUpperCase();
+  return c >= 'A' && c <= 'Z' ? c : '#';
+}
+
 // A tune's row in the library.
 export function tuneRow(t: Tune, stats: Stats): TemplateResult {
   const s = stats.get(t.id);
@@ -79,6 +88,17 @@ export function renderTunes(root: HTMLElement): void {
 // in ui).
 @customElement('ws-library')
 export class LibraryView extends View {
+  @state() azLetter: string | null = null; // the letter under your finger on the A–Z index
+  private shown: Item[] = []; // the list as shown (for the index)
+  private onScroll = () => this.placeIndex();
+  connectedCallback() {
+    super.connectedCallback();
+    addEventListener('scroll', this.onScroll, { passive: true });
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    removeEventListener('scroll', this.onScroll);
+  }
   render() {
     const exercises = ui.library === 'exercises';
     const kind = exercises ? 'exercise' : 'tune';
@@ -125,7 +145,8 @@ export class LibraryView extends View {
           <select id="sort" @change=${(e: Event) => show(() => { ui.sort = (e.target as HTMLSelectElement).value; })}>${Object.entries(SORTS).map(([k, v]) => html`<option value=${k} ?selected=${ui.sort === k}>${v.label}</option>`)}</select>
         </label>
       </div>
-      <ul class="list" id="tune-list" @click=${(e: Event) => {
+      ${list.length >= AZ_MIN && !q ? this.azIndex(list) : nothing}
+      <ul class="list ${list.length >= AZ_MIN && !q ? 'with-az' : ''}" id="tune-list" @click=${(e: Event) => {
         const row = (e.target as HTMLElement).closest<SwipeCard>('.row');
         if (row && !row._swiped) openItem(row.dataset.id!); // (every row has its item's id)
       }}>${list.length
@@ -133,9 +154,45 @@ export class LibraryView extends View {
         : html`<li class="empty">Nothing matches.</li>`}</ul>
     `;
   }
+  // The A–Z index down the right edge, like Contacts: tap or slide along it to jump to the first
+  // at a letter (or the next letter there's one at). Sorted another way, it sorts A–Z first.
+  azIndex(list: Item[]) {
+    this.shown = list;
+    const have = new Set(list.map((t) => letterOf(t.name)));
+    const at = (e: PointerEvent) => {
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      return LETTERS[Math.max(0, Math.min(LETTERS.length - 1, Math.floor(((e.clientY - r.top) / r.height) * LETTERS.length)))];
+    };
+    return html`
+      <nav class="az" id="az" aria-label="Jump to a letter"
+        @pointerdown=${(e: PointerEvent) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); e.preventDefault(); this.jump(at(e)); }}
+        @pointermove=${(e: PointerEvent) => { if (this.azLetter) this.jump(at(e)); }}
+        @pointerup=${() => { this.azLetter = null; }} @pointercancel=${() => { this.azLetter = null; }}>
+        ${LETTERS.map((l) => html`<button class=${have.has(l) ? '' : 'none'} data-az=${l} tabindex="-1" aria-label="Jump to ${l === '#' ? 'numbers' : l}" @click=${(e: MouseEvent) => { if (e.detail === 0) { this.jump(l); this.azLetter = null; } }}>${l}</button>`)}
+      </nav>
+      ${this.azLetter ? html`<div class="az-bubble" aria-hidden="true">${this.azLetter}</div>` : nothing}`;
+  }
+  async jump(letter: string) {
+    if (letter === this.azLetter) return;
+    this.azLetter = letter;
+    if (ui.sort !== 'name') { ui.sort = 'name'; saveUi(); this.requestUpdate(); await this.updateComplete; }
+    const from = LETTERS.indexOf(letter);
+    const t = this.shown.find((x) => LETTERS.indexOf(letterOf(x.name)) >= from) ?? this.shown.at(-1);
+    const row = t && this.querySelector<HTMLElement>(`#tune-list .row[data-id="${t.id}"]`);
+    if (row) scrollTo({ top: row.getBoundingClientRect().top + scrollY - 8 });
+  }
+  // The index runs from the top of the list (once that's scrolled up, the top of the screen) down to
+  // the tab bar, clear of the search and filters above it; but from no lower than a quarter of the
+  // way down, so its letters have room on a small phone.
+  placeIndex() {
+    const az = this.querySelector<HTMLElement>('#az'), list = this.querySelector('#tune-list');
+    if (az && list) az.style.setProperty('--az-top', `${Math.max(Math.min(list.getBoundingClientRect().top, innerHeight * 0.25), 0)}px`);
+  }
+
   // Each row swipes right to add it to today's set (rows are reused for other items as the list
   // changes: what's swiped is read as the swipe starts).
   updated() {
+    this.placeIndex();
     for (const row of this.querySelectorAll<SwipeCard & { _swipe?: boolean }>('#tune-list .row')) {
       if (row._swipe) continue;
       row._swipe = true;

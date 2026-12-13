@@ -312,3 +312,36 @@ test('a warm-up for a tune: Pick for me adds the next one @narrow', async ({ pag
     return state.plan.items.filter((i) => i.warmup === t.id).length;
   }).toBe(1);
 });
+
+test('the library’s A–Z index: tap or slide to a letter; sorted another way, it sorts A–Z @narrow', async ({ page, ui }) => {
+  await ui.start();
+  await ui.tab('tunes');
+  const az = page.locator('#az');
+  await expect(az).toBeVisible();
+  await expect(page.locator('#sort')).toHaveValue('priority');
+  // The first row at the top of the screen, once it's jumped.
+  const topRow = () => page.evaluate(() => {
+    const rows = [...document.querySelectorAll('#tune-list .row')];
+    const row = rows.find((r) => r.getBoundingClientRect().bottom > 12);
+    return row?.querySelector('.row-main b')?.textContent.trim();
+  });
+  await page.screenshot({ path: test.info().outputPath('az-top.png') });
+  await az.locator('[data-az="S"]').click();
+  await expect(page.locator('#sort')).toHaveValue('name'); // (letters go with names)
+  await expect.poll(topRow).toMatch(/^S/);
+  await expect(page.locator('.az-bubble')).toHaveCount(0); // (gone once let go)
+  // Slide from A down to M: the bubble shows the letter under your finger.
+  const box = async (l) => az.locator(`[data-az="${l}"]`).boundingBox();
+  const a = await box('A'), m = await box('M');
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2, { steps: 6 });
+  await expect(page.locator('.az-bubble')).toHaveText('M');
+  await page.screenshot({ path: test.info().outputPath('az-drag.png') });
+  await page.mouse.up();
+  await expect.poll(topRow).toMatch(/^M/);
+  await ui.expectNoSideScroll();
+  // Searching: no index.
+  await page.fill('#q', 'blue');
+  await expect(az).toHaveCount(0);
+});
