@@ -20,6 +20,21 @@ import { metronome } from './metronome.js';
 import { tuner } from './tuning.js';
 import { maybeGreet } from './ui/greet.js';
 
+// Come up without its styles (a home-screen app whose stylesheet didn't load, or not as itself —
+// the page then looks like raw HTML): the app's files are fetched afresh, once. (Not your data, nor
+// the instrument samples.)
+if (!getComputedStyle(document.documentElement).getPropertyValue('--tabbar-h').trim()) restyle();
+async function restyle() {
+  try {
+    if (sessionStorage.getItem('woodshed-restyled')) return; // (once a session: no loop)
+    sessionStorage.setItem('woodshed-restyled', '1');
+  } catch { return; }
+  try {
+    for (const k of await caches.keys()) if (k.startsWith('woodshed-') && !k.startsWith('woodshed-samples')) await caches.delete(k);
+  } catch { /* no caches */ }
+  location.reload();
+}
+
 mountMetronomePill();
 mountTunerPill();
 registerViews({ today: renderToday, tunes: renderTunes, diary: renderDiary, progress: renderProgress, settings: renderSettings });

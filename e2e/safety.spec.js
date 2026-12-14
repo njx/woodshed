@@ -50,3 +50,13 @@ test('the 5-second Undo doesn’t apply once something else has changed', async 
   expect((await ui.cardTitles())[1]).toBe(swapped);
   await expect(page.locator('.card.done')).toHaveCount(1);
 });
+
+test('a page that comes up without its styles gets the app’s files afresh, once', async ({ page }) => {
+  let tries = 0;
+  // (The stylesheet fails the first time, as it did on a phone after an update.)
+  await page.route(/assets\/index-[^/]*\.css$/, (route) => (tries++ ? route.continue() : route.abort()));
+  await page.goto('./');
+  const styled = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tabbar-h').trim()).catch(() => null); // (null mid-reload)
+  await expect.poll(styled).toBe('64px');
+  expect(tries).toBe(2);
+});
