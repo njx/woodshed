@@ -88,16 +88,26 @@ export function renderTunes(root: HTMLElement): void {
 // in ui).
 @customElement('ws-library')
 export class LibraryView extends View {
-  @state() azLetter: string | null = null; // the letter under your finger on the A–Z index
+  @state() azLetter: string | null = null; // the letter shown big while you're on the A–Z index
   private shown: Item[] = []; // the list as shown (for the index)
+  private onIndex = false; // a finger (or the mouse) down on the index
+  private atLetter: string | null = null; // the letter last jumped to, this time on the index
+  private hideAt = 0; // (a timer: the big letter goes, even if the touch's end never comes)
   private onScroll = () => this.placeIndex();
+  private onUp = () => this.offIndex();
   connectedCallback() {
     super.connectedCallback();
     addEventListener('scroll', this.onScroll, { passive: true });
+    // (The end of a touch anywhere: an iPhone doesn't always send it to the index itself.)
+    addEventListener('pointerup', this.onUp);
+    addEventListener('pointercancel', this.onUp);
   }
   disconnectedCallback() {
     super.disconnectedCallback();
     removeEventListener('scroll', this.onScroll);
+    removeEventListener('pointerup', this.onUp);
+    removeEventListener('pointercancel', this.onUp);
+    clearTimeout(this.hideAt);
   }
   render() {
     const exercises = ui.library === 'exercises';
@@ -165,16 +175,30 @@ export class LibraryView extends View {
     };
     return html`
       <nav class="az" id="az" aria-label="Jump to a letter"
-        @pointerdown=${(e: PointerEvent) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); e.preventDefault(); this.jump(at(e)); }}
-        @pointermove=${(e: PointerEvent) => { if (this.azLetter) this.jump(at(e)); }}
-        @pointerup=${() => { this.azLetter = null; }} @pointercancel=${() => { this.azLetter = null; }}>
-        ${LETTERS.map((l) => html`<button class=${have.has(l) ? '' : 'none'} data-az=${l} tabindex="-1" aria-label="Jump to ${l === '#' ? 'numbers' : l}" @click=${(e: MouseEvent) => { if (e.detail === 0) { this.jump(l); this.azLetter = null; } }}>${l}</button>`)}
+        @pointerdown=${(e: PointerEvent) => {
+          try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* a touch already gone: the jump still happens */ }
+          e.preventDefault(); this.onIndex = true; this.atLetter = null; this.jump(at(e));
+        }}
+        @pointermove=${(e: PointerEvent) => { if (this.onIndex) this.jump(at(e)); }}
+        @lostpointercapture=${() => this.offIndex()}>
+        ${LETTERS.map((l) => html`<button class=${have.has(l) ? '' : 'none'} data-az=${l} tabindex="-1" aria-label="Jump to ${l === '#' ? 'numbers' : l}"
+          @click=${(e: MouseEvent) => { if (e.detail === 0) { this.atLetter = null; this.jump(l); this.offIndex(); } }}>${l}</button>`)}
       </nav>
       ${this.azLetter ? html`<div class="az-bubble" aria-hidden="true">${this.azLetter}</div>` : nothing}`;
   }
+  // Off the index: the big letter goes, a moment later.
+  offIndex() {
+    this.onIndex = false;
+    clearTimeout(this.hideAt);
+    this.hideAt = setTimeout(() => { this.azLetter = null; }, 300) as unknown as number;
+  }
   async jump(letter: string) {
-    if (letter === this.azLetter) return;
+    // (However the touch goes, the big letter doesn't stay up for long after the last jump.)
+    clearTimeout(this.hideAt);
+    this.hideAt = setTimeout(() => { this.azLetter = null; }, 1200) as unknown as number;
     this.azLetter = letter;
+    if (letter === this.atLetter) return;
+    this.atLetter = letter;
     if (ui.sort !== 'name') { ui.sort = 'name'; saveUi(); this.requestUpdate(); await this.updateComplete; }
     const from = LETTERS.indexOf(letter);
     const t = this.shown.find((x) => LETTERS.indexOf(letterOf(x.name)) >= from) ?? this.shown.at(-1);

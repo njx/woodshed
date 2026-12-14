@@ -345,3 +345,17 @@ test('the library’s A–Z index: tap or slide to a letter; sorted another way,
   await page.fill('#q', 'blue');
   await expect(az).toHaveCount(0);
 });
+
+test('the A–Z index’s big letter goes once you let go, even if the touch’s end never comes @narrow', async ({ page, ui }) => {
+  await ui.start();
+  await ui.tab('tunes');
+  const bubble = page.locator('.az-bubble');
+  // A tap (a touch, as on a phone).
+  await page.locator('#az [data-az="S"]').tap();
+  await expect(bubble).toHaveCount(0);
+  // A touch that starts on the index and whose end never arrives (as an iPhone can do).
+  const s = await page.locator('#az [data-az="T"]').boundingBox();
+  await page.locator('#az').dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: s.x + s.width / 2, clientY: s.y + s.height / 2 });
+  await expect(bubble).toHaveText('T');
+  await expect(bubble).toHaveCount(0, { timeout: 3000 });
+});
