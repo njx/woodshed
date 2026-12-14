@@ -23,7 +23,9 @@ import { maybeGreet } from './ui/greet.js';
 // Come up without its styles (a home-screen app whose stylesheet didn't load, or not as itself —
 // the page then looks like raw HTML): the app's files are fetched afresh, once. (Not your data, nor
 // the instrument samples.)
-if (!getComputedStyle(document.documentElement).getPropertyValue('--tabbar-h').trim()) restyle();
+// (Checked again once the page has loaded, so it doesn't act on a look taken too early.)
+const styled = () => !!getComputedStyle(document.documentElement).getPropertyValue('--tabbar-h').trim();
+if (!styled()) addEventListener('load', () => { if (!styled()) restyle(); }, { once: true });
 async function restyle() {
   try {
     if (sessionStorage.getItem('woodshed-restyled')) return; // (once a session: no loop)

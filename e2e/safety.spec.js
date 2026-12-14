@@ -11,12 +11,13 @@ test('a practice day runs until 4am', async ({ page, ui }) => {
   // Half past midnight: still the same set, and what was played is still played.
   await page.clock.setFixedTime(new Date(2026, 9, 8, 0, 30));
   await page.reload();
-  expect(await ui.cardTitles()).toEqual(evening);
+  await expect.poll(ui.cardTitles).toEqual(evening); // (once it's drawn)
   await expect(page.locator('.card.done')).toHaveCount(1);
 
   // After 4am: a new day's set.
   await page.clock.setFixedTime(new Date(2026, 9, 8, 4, 30));
   await page.reload();
+  await expect.poll(async () => (await ui.cardTitles()).length).toBeGreaterThan(0); // (once it's drawn)
   await expect(page.locator('.card.done')).toHaveCount(0);
   expect(await ui.cardTitles()).not.toEqual(evening);
 });
