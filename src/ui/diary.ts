@@ -5,6 +5,7 @@ import { FLAGS, entryById, openTodos, diaryDays, todoText, findItemByName, linka
 import { canRecord, clipUrl, clipFile, fmtDuration, fmtSize, playOnSpeaker } from '../media.js';
 import { fmtDuration as practiceDuration } from '../practicetime.js';
 import { openRecorder } from './recorder.js';
+import { Dictation, canDictate } from './dictation.js';
 import { ICON, ui, render, goTo, toast, perform, closeSheet } from './shell.js';
 import * as cmd from '../commands/index.js';
 import { customElement, property, state } from 'lit/decorators.js';
@@ -187,11 +188,6 @@ async function shareText(text: string) {
 
 // ---------- Note editor ----------
 
-// Dictation, where the browser has speech recognition. (On iPhone, the first time asks for speech
-// recognition permission, and that can leave it stuck: see the watchdog below.)
-const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
-const START_WAIT_MS = 6000;
-
 // A note in the editor: a saved entry, or a new one (no id, time or recordings until it's saved).
 type NoteDraft = Pick<DiaryEntry, 'text' | 'flag' | 'itemId' | 'done' | 'date'> & Partial<DiaryEntry>;
 interface NoteOpts { flag?: Flag | null; itemId?: Id | null; lesson?: boolean; back?: () => void }
@@ -214,7 +210,7 @@ export class NoteSheet extends View {
   @property({ attribute: false }) isNew = false;
   @property({ attribute: false }) opts: NoteOpts = {};
   @state() listening = false;
-  private rec: SpeechRecognition | null = null;
+  private dictation = new Dictation(() => this.text, (on) => { this.listening = on; });
   private finished = false; // (saved, or deleted, already)
   private next: (() => void) | null = null; // where to go after closing, instead of opts.back (e.g. the recorder)
   private urls: string[] = [];
@@ -243,9 +239,9 @@ export class NoteSheet extends View {
       <p class="eyebrow">${isNew ? (this.lesson ? 'New lesson' : 'New note') : dayLabel(e.date)}</p>
       <div class="note-editor">
         <textarea id="n-text" rows="5" placeholder=${this.lesson ? 'What you covered, what to work on…' : 'How did it go? What to work on next…'} ?autofocus=${isNew} .value=${e.text}></textarea>
-        ${Recognition ? html`<button class="mic-btn ${this.listening ? 'on' : ''}" id="n-mic" aria-label="Dictate" @click=${() => this.dictate()}>${raw(ICON.mic)}</button>` : nothing}
+        ${canDictate ? html`<button class="mic-btn ${this.listening ? 'on' : ''}" id="n-mic" aria-label="Dictate" @click=${() => this.dictate()}>${raw(ICON.mic)}</button>` : nothing}
       </div>
-      ${Recognition ? nothing : html`<p class="fine">Tip: use the microphone on your keyboard to dictate.</p>`}
+      ${canDictate ? nothing : html`<p class="fine">Tip: use the microphone on your keyboard to dictate.</p>`}
       <div class="flag-row">${(Object.entries(FLAGS) as [Flag, (typeof FLAGS)[Flag]][]).map(([k, f]) => html`
         <button class="flag-btn flag-${k} ${this.flag === k ? 'on' : ''}" data-flag=${k} aria-pressed=${String(this.flag === k)} @click=${() => { this.flag = this.flag === k ? null : k; }}>${raw(FLAG_ICON[k])}${f.label}</button>`)}
         <button class="flag-btn flag-lesson ${this.lesson ? 'on' : ''}" id="n-lesson" aria-pressed=${String(this.lesson)} @click=${() => { this.lesson = !this.lesson; }}>${raw(ICON.lesson)}Lesson</button>
@@ -375,43 +371,7 @@ export class NoteSheet extends View {
     closeSheet();
   }
 
-  // Dictation, where the browser supports speech recognition.
-  stopListening() {
-    const r0 = this.rec;
-    this.rec = null;
-    try { r0?.abort(); } catch { /* already over */ }
-    this.listening = false;
-  }
-  dictate() {
-    if (this.rec) return this.stopListening();
-    const rec = (this.rec = new Recognition!()); // (the mic button is there only with it)
-    const text = this.text;
-    rec.continuous = true;
-    rec.interimResults = false;
-    rec.lang = navigator.language || 'en-US';
-    rec.onresult = (ev) => {
-      const said = [...ev.results].slice(ev.resultIndex).filter((r) => r.isFinal).map((r) => r[0].transcript.trim()).join(' ');
-      if (said) text.value = `${text.value.trimEnd()}${text.value.trim() ? ' ' : ''}${said}`;
-    };
-    rec.onerror = (ev) => {
-      this.stopListening();
-      if (ev.error !== 'aborted') toast('Dictation isn’t available — try the mic on your keyboard');
-    };
-    rec.onend = () => { if (this.rec === rec) this.stopListening(); };
-    // If it hasn't started listening in a while (e.g. stuck after a permission prompt), give up
-    // rather than leave the note waiting: it usually works the next time.
-    let started = false;
-    rec.onaudiostart = rec.onstart = () => { started = true; };
-    setTimeout(() => {
-      if (this.rec !== rec || started) return;
-      this.stopListening();
-      toast('Dictation didn’t start — try again, or use the mic on your keyboard');
-    }, START_WAIT_MS);
-    try {
-      rec.start();
-      this.listening = true;
-    } catch {
-      this.stopListening();
-    }
-  }
+  // Dictation (see dictation.ts).
+  stopListening() { this.dictation.stop(); }
+  dictate() { this.dictation.toggle(); }
 }

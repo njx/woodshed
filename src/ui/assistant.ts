@@ -3,6 +3,7 @@ import { itemById } from '../practice.js';
 import { send, newConversation, getApiKey, setApiKey, describeError } from '../assistant/agent.js';
 import { fmtCost } from '../assistant/cost.js';
 import { canUndo, undo as undoChanges, CommandError, type UndoEntry } from '../commands/index.js';
+import { Dictation, canDictate } from './dictation.js';
 import { ICON, render, toast, offerUndo } from './shell.js';
 import { customElement, state } from 'lit/decorators.js';
 import { View, html, nothing, raw, openSheetView } from './lit.js';
@@ -72,14 +73,13 @@ export async function openAssistant() {
   openSheetView(el, () => el.closed());
 }
 
-const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 
 @customElement('ws-assistant')
 export class AssistantSheet extends View {
   @state() busy = false;
   @state() listening = false;
   private controller: AbortController | null = null;
-  private rec: SpeechRecognition | null = null;
+  private dictation = new Dictation(() => this.input, (on) => { this.listening = on; }, () => this.fit());
 
   get input() { return this.querySelector<HTMLTextAreaElement>('#chat-text')!; }
   closed() {
@@ -109,7 +109,7 @@ export class AssistantSheet extends View {
         <form class="chat-input" id="chat-form" @submit=${(e: Event) => { e.preventDefault(); if (this.busy) this.controller?.abort(); else this.submit(this.input.value); }}>
           <textarea id="chat-text" rows="1" placeholder="Ask about your practice…" enterkeyhint="send" @input=${() => this.fit()}
             @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.querySelector<HTMLFormElement>('#chat-form')!.requestSubmit(); } }}></textarea>
-          ${Recognition ? html`<button type="button" class="icon-btn small ${this.listening ? 'on' : ''}" id="chat-mic" aria-label="Dictate" @click=${() => this.dictate()}>${raw(ICON.mic)}</button>` : nothing}
+          ${canDictate ? html`<button type="button" class="icon-btn small ${this.listening ? 'on' : ''}" id="chat-mic" aria-label="Dictate" @click=${() => this.dictate()}>${raw(ICON.mic)}</button>` : nothing}
           <button type="submit" class="chat-send" id="chat-send" aria-label=${this.busy ? 'Stop' : 'Send'}>${raw(this.busy ? ICON.stop : ICON.send)}</button>
         </form>
       </div>`;
@@ -225,26 +225,9 @@ export class AssistantSheet extends View {
     }
   }
 
-  // Dictation, where the browser supports it.
-  stopListening() {
-    this.rec?.stop();
-    this.rec = null;
-    this.listening = false;
-  }
-  dictate() {
-    if (this.rec) return this.stopListening();
-    const rec = (this.rec = new Recognition!()); // (there's a mic button only with it)
-    rec.continuous = true;
-    rec.lang = navigator.language || 'en-US';
-    rec.onresult = (ev) => {
-      const input = this.input;
-      const said = [...ev.results].slice(ev.resultIndex).filter((r) => r.isFinal).map((r) => r[0].transcript.trim()).join(' ');
-      if (said) { input.value = `${input.value.trimEnd()}${input.value.trim() ? ' ' : ''}${said}`; this.fit(); }
-    };
-    rec.onerror = () => this.stopListening();
-    rec.onend = () => { if (this.rec) this.stopListening(); };
-    try { rec.start(); this.listening = true; } catch { this.stopListening(); }
-  }
+  // Dictation (see dictation.ts: on an iPhone it can get stuck, and then gives up).
+  stopListening() { this.dictation.stop(); }
+  dictate() { this.dictation.toggle(); }
 }
 
 // First-run setup: the assistant uses the user's own Anthropic API key.
