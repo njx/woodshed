@@ -4,7 +4,8 @@ import { detectPitch, noteOf, PitchTrace, NoteTimer } from './pitch.js';
 import { acquireAudio, onAudioReset, matchSampleRate, type Audio } from './audio.js';
 import { keepAwake } from './keepawake.js';
 
-export interface TunerState { running: boolean; error: boolean; mini: boolean }
+/** tracking: saving long tones (off each time it starts). */
+export interface TunerState { running: boolean; error: boolean; mini: boolean; tracking: boolean }
 /** A reading: the nearest note (concert MIDI), how far off (cents), the frequency, and when (performance.now()). */
 export interface TunerReading { midi: number; cents: number; hz: number; at: number }
 export type { TracePoint, NoteLength } from './pitch.js';
@@ -15,9 +16,11 @@ export type { TracePoint, NoteLength } from './pitch.js';
 
 export const TRACE_SECONDS = 10;
 const DETECT_MS = 30;
+export const LONG_TONE_MS = 2000; // with tracking on, a note held this long is saved
 
 const listeners = new Set<(s: TunerState) => void>();
-const st: TunerState = { running: false, error: false, mini: false };
+const st: TunerState = { running: false, error: false, mini: false, tracking: false };
+const toneListeners = new Set<(tone: { midi: number; ms: number }) => void>();
 let audio: Audio | null = null; // the shared audio, while listening (see audio.ts)
 let stream: MediaStream | null = null;
 let source: MediaStreamAudioSourceNode | null = null;
@@ -28,7 +31,8 @@ let releaseAwake: (() => void) | null = null;
 let gen = 0; // each start; a mic request that answers after a stop (or a restart) is let go
 let last: TunerReading | null = null; // { midi, cents, hz, at } (at: performance.now())
 const trace = new PitchTrace(TRACE_SECONDS); // (its clock runs only while a note sounds)
-const lengths = new NoteTimer(); // how long the note sounding (or the last one) lasted
+// How long the note sounding (or the last one) lasted; with tracking on, long ones are passed on to save.
+const lengths = new NoteTimer((n) => { if (st.tracking && n.ms >= LONG_TONE_MS) for (const fn of toneListeners) fn(n); });
 
 export const tuner = {
   get state(): TunerState { return { ...st }; },
@@ -76,7 +80,19 @@ export const tuner = {
     teardown();
     st.running = false;
     st.mini = false;
+    st.tracking = false;
     emit();
+  },
+  // Saving long tones (see onLongTone), or not.
+  setTracking(on: boolean) {
+    if (st.tracking === on) return;
+    st.tracking = on;
+    emit();
+  },
+  // Each long tone, as it ends, while tracking.
+  onLongTone(fn: (tone: { midi: number; ms: number }) => void) {
+    toneListeners.add(fn);
+    return () => toneListeners.delete(fn);
   },
   // Shown small on every screen (true), or only in its sheet.
   setMini(mini: boolean) {
@@ -87,14 +103,16 @@ export const tuner = {
 };
 
 // Another part of the app needs the mic (the recorder, the mic test): the tuner lets it go, and
-// the function returned has it listen again (as it was: small or not), if it was listening.
+// the function returned has it listen again (as it was: small or not, tracking or not), if it was
+// listening.
 export function pauseTuner(): () => void {
   if (!st.running) return () => {};
-  const mini = st.mini;
+  const { mini, tracking } = st;
   tuner.stop();
   return () => {
     if (st.running) return;
     tuner.setMini(mini);
+    tuner.setTracking(tracking);
     tuner.start();
   };
 }
@@ -107,9 +125,10 @@ document.addEventListener('visibilitychange', () => {
 });
 function revive() {
   if (!st.running || !stream || document.visibilityState !== 'visible') return;
-  const mini = st.mini;
+  const { mini, tracking } = st;
   tuner.stop();
   tuner.setMini(mini); // keeps the pill (or sheet) as it was
+  tuner.setTracking(tracking);
   tuner.start();
 }
 
@@ -142,6 +161,7 @@ function teardown() {
   releaseAwake = null;
   last = null;
   trace.clear();
+  lengths.end(); // (a long tone that was still sounding is saved)
   lengths.clear();
 }
 

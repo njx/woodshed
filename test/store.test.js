@@ -43,6 +43,14 @@ describe('migration', () => {
     for (const k of ['hone', 'learn', 'fresh', 'focusTunes', 'focusExercises']) expect(s.settings[k]).toBeUndefined(); // (v14, v15: focus ones, up to half)
   });
 
+  it('v16: a place for long tones, kept as they are, and checked', () => {
+    const v15 = { ...migrate(v1()), version: 15 };
+    delete v15.longTones;
+    expect(migrate(v15).longTones).toEqual([]);
+    const s = migrate({ ...v15, longTones: [{ id: 'a1', date: '2026-10-01', at: 5, midi: 58, ms: 9000 }, { date: 'nope', midi: 58, ms: 1 }, { date: '2026-10-01', at: 5, midi: 'x', ms: 1 }] });
+    expect(s.longTones).toEqual([{ id: 'a1', date: '2026-10-01', at: 5, midi: 58, ms: 9000 }]);
+  });
+
   it('adds starter exercises to version 2 data once', () => {
     const s = migrate(migrate(v1()));
     expect(s.version).toBe(SCHEMA_VERSION);

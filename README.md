@@ -290,6 +290,13 @@ which finds the fundamental even when overtones are louder, as they often are on
 with the phone's own mic (or the one picked in the recorder), not earbuds', so with earbuds in the
 metronome keeps playing in them.
 
+**Track long tones** (beside the note's length) saves each note you hold for 2 seconds or more:
+the note, the day and how long. A toast says what was saved, with Undo for one that wasn't really a
+long tone. Under it, a chart of the note you're on (or just played) shows its longest each day you
+held it over the last 90 days (up to 10 days), today's in green, with today's longest against your
+best before — to see your long tones get longer. Tracking is off each time the tuner starts, so
+holding a note to tune it isn't saved by mistake. The assistant can read them (and take one out).
+
 **Mini tuner** (in the tuner's top corner) keeps it listening while you go through today's set: the
 Tuner circle at the top of Today shows the note — green when in tune; when you're sharp its top half
 fills, when you're flat its bottom half (orange within 15 cents, red beyond), and on other tabs a small
@@ -502,7 +509,10 @@ Layout:
 - `src/audio.ts`, `src/audiosession.ts`: the one AudioContext everything plays and listens through
   (metronome, bass, notation, tuner, recorder), kept running through the phone's interruptions; the
   iPhone's audio session
-- `src/commands/`: every change to the data, as commands (today's set, items, diary, settings), with
+- `src/pitch.ts`, `src/tuning.ts`, `src/longtones.ts`: pitch detection, the trace and note timing;
+  the tuner's listening; long tones over time
+- `src/commands/`: every change to the data, as commands (today's set, items, diary, settings,
+  long tones), with
   the registry, running and undo (`core.ts`, `index.ts`)
 - `src/assistant/`: the assistant's tools (`tools.ts`: its queries, and the commands), conversation
   loop (`agent.ts`) and cost tracking (`cost.ts`)

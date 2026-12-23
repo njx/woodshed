@@ -159,6 +159,21 @@ describe('the note-length timer', () => {
     tm.add(1300, A); // nothing for a second (the page busy), still the note
     expect(tm.length.ms).toBe(1300);
   });
+  it('tells of each note as it ends (not glitches), and when it’s ended early', () => {
+    const ends = [];
+    const tm = new NoteTimer((n) => ends.push(n));
+    play(tm, 0, 600, A);
+    play(tm, 630, 690, A5); // a glitch
+    play(tm, 720, 900, A);
+    play(tm, 930, 1500, B); // a change of note
+    play(tm, 1530, 2000, null); // a pause
+    play(tm, 2030, 2600, A);
+    expect(ends).toEqual([{ midi: 69, ms: 900 }, { midi: 71, ms: 570 }]);
+    tm.end(); // (the tuner stopping mid-note)
+    tm.end();
+    expect(ends.at(-1)).toEqual({ midi: 69, ms: 570 });
+    expect(ends).toHaveLength(3);
+  });
   it('clears', () => {
     const tm = new NoteTimer();
     play(tm, 0, 600, A);

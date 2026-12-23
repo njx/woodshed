@@ -221,6 +221,9 @@ export interface DiaryEntry {
 /** A stretch of practice time (see practicetime.ts). */
 export interface PracticeSession { id: Id; date: DateStr; start: number; end: number; away?: boolean }
 
+/** A long tone timed by the tuner (see tuning.ts): the day, when it ended (ms), its concert MIDI note, and how long (ms). */
+export interface LongTone { id: Id; date: DateStr; at: number; midi: number; ms: number }
+
 export interface Settings {
   exercises: number;
   /** Tunes a day, focus ones included (up to half of them: see plan.ts syncFocus, fillTunes). */
@@ -258,6 +261,7 @@ export interface State {
   plan: Plan | null;
   settings: Settings;
   sessions: PracticeSession[];
+  longTones: LongTone[];
   /** The running practice session's id. */
   timing: Id | null;
   /** The day the welcome was last shown. */

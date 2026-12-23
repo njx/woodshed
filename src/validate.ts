@@ -2,7 +2,7 @@ import { uid } from './util.js';
 import { VARY, SHAPES, CHORDS } from './theory.js';
 import { SOUNDS, SWING } from './sounds.js';
 import { LEVELS, BUCKETS, RATINGS, CATEGORIES, KEY_MODES, TRANSPOSITIONS, LEGACY_INSTRUMENTS, LISTEN_SERVICES, DEFAULT_SETTINGS } from './constants.js';
-import type { Chart, DateStr, DiaryEntry, Id, Item, Key, LogEntry, Plan, PracticeSession, Progression, Settings, Shape, State, Vary } from './types.js';
+import type { Chart, DateStr, DiaryEntry, Id, Item, Key, LogEntry, LongTone, Plan, PracticeSession, Progression, Settings, Shape, State, Vary } from './types.js';
 
 // Makes saved or imported state safe to use: every field the app reads gets the type it expects.
 // Ids and enum values end up in HTML attributes and class names, so anything unexpected is
@@ -158,6 +158,13 @@ function session(x: Raw): PracticeSession | null {
   return out;
 }
 
+function longTone(x: Raw): LongTone | null {
+  if (!x || typeof x !== 'object' || !isDate(x.date)) return null;
+  const at = num(x.at, 0, 8.64e15), midi = num(x.midi, 0, 127), ms = num(x.ms, 0, 3600000);
+  if (at == null || midi == null || ms == null) return null;
+  return { id: isId(x.id) ? x.id : uid(), date: x.date, at, midi: Math.round(midi), ms: Math.round(ms) };
+}
+
 function plan(p: Raw, ids: Set<Id>): Plan | null {
   if (!p || typeof p !== 'object' || !isDate(p.date) || !Array.isArray(p.items)) return null;
   const pids = new Set<Id>();
@@ -226,6 +233,7 @@ export function sanitizeState(s: Raw): State {
   s.plan = plan(s.plan, ids);
   s.settings = settings(s.settings);
   s.sessions = (Array.isArray(s.sessions) ? s.sessions : []).map(session).filter(Boolean);
+  s.longTones = (Array.isArray(s.longTones) ? s.longTones : []).map(longTone).filter(Boolean);
   s.greetedOn = isDate(s.greetedOn) ? s.greetedOn : null;
   // Hints dismissed (or done): shown no more (see ui/shell.js hintHtml).
   s.hintsSeen = (Array.isArray(s.hintsSeen) ? s.hintsSeen : []).filter((h: unknown) => typeof h === 'string' && /^[a-z-]{1,30}$/.test(h));

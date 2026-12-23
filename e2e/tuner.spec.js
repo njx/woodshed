@@ -59,6 +59,54 @@ test('the tuner times each note: running while it sounds, then the last note’s
   await expect(page.locator('#t-len')).not.toBeEmpty();
 });
 
+test('long tones: with tracking on, each held note is saved, and its chart shows the longest each day @narrow', async ({ page, ui }) => {
+  await ui.start({ instruments: ['tenor'] });
+  // Long tones on concert B♭3 (a written C5) three days ago and yesterday.
+  await ui.editSavedClosed((s) => {
+    const day = (n) => { const d = new Date(Date.now() - 4 * 3600000 - n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    s.longTones = [{ id: 'lt1', date: day(3), at: 1, midi: 58, ms: 1900 }, { id: 'lt2', date: day(1), at: 2, midi: 58, ms: 2100 }];
+  });
+  const tones = async () => (await ui.saved()).state.longTones;
+  await page.click('#today-tuner');
+  const track = page.locator('#t-track');
+  await expect(track).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#t-hist')).toHaveCount(0);
+  await track.click();
+  await expect(track).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#t-hist')).toBeVisible();
+  // The fake mic: B♭3 for 2.5 s, a rest, D4 (E5) for 3 s: each is saved as it ends.
+  // (The first can be cut short: the tuner may start partway through a note.)
+  const longest = async (midi) => Math.max(0, ...(await tones()).filter((t) => t.midi === midi && !t.id.startsWith('lt')).map((t) => t.ms));
+  await expect.poll(() => longest(58), { timeout: 15_000 }).toBeGreaterThanOrEqual(2300);
+  await expect.poll(() => longest(62), { timeout: 15_000 }).toBeGreaterThanOrEqual(2800);
+  expect(await longest(58)).toBeLessThanOrEqual(2600); // (not counting the rest after it)
+  expect(await longest(62)).toBeLessThanOrEqual(3100);
+  // The chart for C5 (as its note comes round): three days, today’s highlighted, against the best before.
+  const chart = () => page.evaluate(() => {
+    const head = document.querySelector('#t-hist .t-hist-head')?.textContent.replace(/\s+/g, ' ');
+    if (!head?.startsWith('C5')) return null;
+    return { head, bars: [...document.querySelectorAll('#t-hist .t-bar')].map((b) => `${b.querySelector('.t-bar-v').textContent}${b.classList.contains('today') ? '*' : ''}`) };
+  });
+  await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ bars: ['1.9', '2.1', expect.stringMatching(/^2\.[3-6]\*$/)] });
+  expect((await chart()).head).toMatch(/^C5 · longest each day ?Today 2\.[3-6] s · before 2\.1 s$/);
+  await ui.expectNoSideScroll();
+  await page.screenshot({ path: test.info().outputPath('long-tones.png') });
+  // Undo takes back the one just saved (a note that wasn’t a long tone); with tracking off, none are saved.
+  await expect(page.locator('#toast')).toContainText(/Long tone: (C5|E5), \d\.\d s/, { timeout: 10_000 });
+  await track.click();
+  await page.waitForTimeout(500); // (saved: a quarter second after a change)
+  const n = (await tones()).length;
+  await page.click('#toast button'); // Undo
+  await expect.poll(async () => (await tones()).length).toBe(n - 1);
+  await page.waitForTimeout(4000); // (a note ends in any 3.5 s)
+  expect((await tones()).length).toBe(n - 1);
+  // It’s off again each time the tuner opens.
+  await track.click();
+  await ui.backdrop();
+  await page.click('#today-tuner');
+  await expect(page.locator('#t-track')).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('concert view shows octaves', async ({ page, ui }) => {
   await ui.start();
   await page.click('#today-tuner');

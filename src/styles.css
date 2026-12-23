@@ -907,7 +907,22 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
   display: block; width: 100%; height: 150px; margin-top: 8px; border-radius: 14px; background: var(--surface-2);
   --t-band: var(--good-soft); --t-grid: var(--line); --t-label: var(--ink-3); --t-good: var(--good); --t-line: var(--accent);
 }
-.t-len { min-height: 22px; margin: 8px 0 0; text-align: center; font-size: 14px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.t-len-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.t-len { min-height: 22px; margin: 0; font-size: 14px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.t-len-row .chip { flex: none; }
+.t-hist-none { margin: 8px 0 0; }
+.t-hist { margin-top: 10px; padding: 10px 12px 8px; border-radius: 14px; background: var(--surface-2); }
+.t-hist-head { margin: 0 0 6px; font-size: 13px; color: var(--ink-3); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
+.t-hist-head b { color: var(--ink); }
+.t-hist-vs { font-variant-numeric: tabular-nums; }
+.t-bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
+.t-bar { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; }
+.t-bar-fill { flex: 1; width: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.t-bar i { display: block; width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--ink-3); opacity: .45; }
+.t-bar.today i { background: var(--good); opacity: 1; }
+.t-bar-v { font-size: 11px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+.t-bar-d { font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.1; display: flex; flex-direction: column; align-items: center; min-height: 26px; }
+.t-bar-d small { font-size: 10px; }
 .t-len b { font-size: 16px; color: var(--ink); }
 .tuner-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .tuner-foot .fine { margin: 0; font-variant-numeric: tabular-nums; }

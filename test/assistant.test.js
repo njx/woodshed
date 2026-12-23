@@ -180,6 +180,28 @@ describe('deleting', () => {
   });
 });
 
+describe('long tones', () => {
+  const lt = (id, date, midi, ms) => ({ id, date, at: Date.parse(`${date}T10:00:00`) + ms, midi, ms });
+  beforeEach(() => {
+    store.state.longTones = [lt('l1', '2026-10-01', 58, 9000), lt('l2', '2026-10-03', 58, 12340), lt('l3', '2026-10-03', 58, 8000), lt('l4', '2026-10-03', 62, 20000), lt('old', '2026-08-01', 58, 5000)];
+  });
+  it('reads them by note (as written for the instrument) and day, with each one’s id', () => {
+    const { notes } = runTool('get_long_tones', { days: null });
+    expect(notes.map((n) => `${n.note} ${n.concert}`)).toEqual(['C5 B♭3', 'E5 D4']); // (tenor sax)
+    expect(notes[0].days).toEqual([
+      { date: '2026-10-01', longest_seconds: 9, long_tones: [{ id: 'l1', seconds: 9 }] },
+      { date: '2026-10-03', longest_seconds: 12.3, long_tones: [{ id: 'l3', seconds: 8 }, { id: 'l2', seconds: 12.3 }] },
+    ]);
+    expect(runTool('get_long_tones', { days: 100 }).notes[0].days[0].date).toBe('2026-08-01');
+  });
+  it('can take one out (saving one is the tuner’s alone)', () => {
+    expect(changes(() => runTool('remove_long_tone', { long_tone: 'l2' }))).toEqual(['Took out a long tone: C5 (concert B♭3), 12.3 s, Sat, Oct 3']);
+    expect(store.state.longTones.map((t) => t.id)).toEqual(['l1', 'l3', 'l4', 'old']);
+    expect(runTool('remove_long_tone', { long_tone: 'l2' }).error).toMatch(/isn’t there/);
+    expect(TOOLS.some((t) => t.name === 'log_long_tone')).toBe(false);
+  });
+});
+
 describe('exercises that vary the scale or chord', () => {
   const blank = { category: 'scale', key_mode: 'weak', keys_per_session: 3, keys: null, abc: null, meter: null, tempo: null, notes: null, add_to_today: false };
   const noChange = { level: null, priority: null, status: null, tempo: null, goal_tempo: null, keys: null, notes_append: null };

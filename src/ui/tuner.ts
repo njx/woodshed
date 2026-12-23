@@ -1,19 +1,26 @@
 import { store } from '../store.js';
 import { TRANSPOSITIONS } from '../constants.js';
 import { concertName, writtenName, writtenNote } from '../pitch.js';
-import { tuner, TRACE_SECONDS } from '../tuning.js';
+import { tuner, TRACE_SECONDS, LONG_TONE_MS } from '../tuning.js';
+import { longestByDay } from '../longtones.js';
+import { addDays, dateStr, parseDate } from '../dates.js';
 import { ICON, closeSheet, perform } from './shell.js';
 import * as cmd from '../commands/index.js';
 import { customElement, state } from 'lit/decorators.js';
-import { View, html, svg, raw, openSheetView, type TemplateResult } from './lit.js';
+import { View, html, svg, raw, nothing, openSheetView, type TemplateResult } from './lit.js';
 import type { TracePoint } from '../tuning.js';
 
 // Tuner: a dial for the note you're playing now, and a trace of the last few seconds of sound
 // underneath (handy for long tones: you can see the pitch sag at the end of a breath). It stands
-// still in a silence. Under that, how long the note has lasted (then the last note's length). Notes are named as written for the instrument being viewed, with its octave.
+// still in a silence. Under that, how long the note has lasted (then the last note's length), and
+// with long-tone tracking on, the note's longest each day lately (see longtones.ts). Notes are named as written for the instrument being viewed, with its octave.
 
 const IN_TUNE = 5; // cents either side that count as in tune
 const HOLD_MS = 600; // keep showing the last note this long after the sound stops
+const HISTORY_DAYS = 10; // days with long tones on a note in its chart (from the last 90)
+
+// Long tones, while tracking (in the full tuner or the mini one), are saved, with Undo.
+tuner.onLongTone((tone) => perform(cmd.logLongTone, tone));
 
 export function openTuner(opts: { back?: () => void } = {}) {
   const el = document.createElement('ws-tuner') as TunerSheet;
@@ -34,6 +41,7 @@ export class TunerSheet extends View {
   @state() length: Length | null = null;
   @state() heard = false; // anything yet
   @state() error = false; // no microphone
+  @state() tracking = false; // saving long tones
   mini = false;
   private raf: number | null = null;
   private unsub: (() => void) | null = null;
@@ -43,7 +51,8 @@ export class TunerSheet extends View {
   connectedCallback() {
     super.connectedCallback();
     this.a4 = store.state.settings.a4 || 440;
-    this.unsub = tuner.subscribe((st) => { this.error = !!st.error; });
+    this.unsub = tuner.subscribe((st) => { this.error = !!st.error; this.tracking = st.tracking; });
+    this.tracking = tuner.state.tracking;
     tuner.setMini(false); // the full tuner instead, while it's open
     tuner.start();
     const loop = (now: number) => {
@@ -92,7 +101,11 @@ export class TunerSheet extends View {
         </div>
       </div>
       <canvas class="tuner-trace" id="t-trace" aria-label="Pitch over the last ${TRACE_SECONDS} seconds of sound"></canvas>
-      <p class="t-len" id="t-len">${this.length ? html`<span>${this.length.label}</span> <b>${this.length.secs}</b>` : ''}</p>
+      <div class="t-len-row">
+        <p class="t-len" id="t-len">${this.length ? html`<span>${this.length.label}</span> <b>${this.length.secs}</b>` : ''}</p>
+        <button class="chip ${this.tracking ? 'on' : ''}" id="t-track" aria-pressed=${String(this.tracking)} @click=${() => tuner.setTracking(!this.tracking)}>Track long tones</button>
+      </div>
+      ${this.tracking ? this.history() : nothing}
       <div class="tuner-foot">
         <span id="t-hz" class="fine">${r ? r.hz : ''}</span>
         <div class="t-a4">
@@ -123,6 +136,32 @@ export class TunerSheet extends View {
       good: Math.abs(last.cents) <= IN_TUNE,
       near: Math.abs(last.cents) > IN_TUNE && Math.abs(last.cents) <= 15,
     };
+  }
+
+  // The note's long tones lately (the note sounding, or the last one): its longest each day.
+  history() {
+    const midi = tuner.lengths.length?.midi;
+    const min = `${LONG_TONE_MS / 1000} seconds`;
+    if (midi == null) return html`<p class="fine t-hist-none" id="t-hist">Hold a note for ${min} or more and it’s saved here, to see your long tones get longer.</p>`;
+    const name = writtenNote(midi, store.state.settings.view);
+    const today = dateStr();
+    const days = longestByDay(store.state.longTones, midi, addDays(today, -89)).slice(-HISTORY_DAYS);
+    if (!days.length) return html`<p class="fine t-hist-none" id="t-hist">No long tones on ${name} yet: hold it for ${min} or more.</p>`;
+    const top = Math.max(...days.map((d) => d.ms));
+    const s1 = (ms: number) => (ms / 1000).toFixed(1);
+    const now = days.at(-1)!.date === today ? days.at(-1)! : null;
+    const before = Math.max(0, ...days.filter((d) => d !== now).map((d) => d.ms));
+    let month = -1;
+    return html`<div class="t-hist" id="t-hist">
+      <p class="t-hist-head"><span><b>${name}</b> · longest each day</span>${now && before ? html`<span class="t-hist-vs">Today ${s1(now.ms)} s · before ${s1(before)} s</span>` : nothing}</p>
+      <div class="t-bars" role="img" aria-label=${`${name} long tones: ${days.map((d) => `${d.date === today ? 'today' : d.date} ${s1(d.ms)} s`).join(', ')}`}>${days.map((d) => {
+        const date = parseDate(d.date);
+        const newMonth = date.getMonth() !== month;
+        month = date.getMonth();
+        return html`<div class="t-bar ${d === now ? 'today' : ''}" data-date=${d.date}>
+          <div class="t-bar-fill"><span class="t-bar-v">${s1(d.ms)}</span><i style="height: ${Math.max(3, (d.ms / top) * 82).toFixed(1)}%"></i></div>
+          <span class="t-bar-d">${d === now ? 'Today' : date.getDate()}<small>${newMonth && d !== now ? date.toLocaleDateString('en', { month: 'short' }) : ''}</small></span></div>`;
+      })}</div></div>`;
   }
 
   drawNeedle() {

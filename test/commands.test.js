@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { store } from '../src/store.js';
 import { exec, undo, canUndo, invalidateUndo, dataChanged, beginGroup, endGroup, CommandError, command, f, readInput } from '../src/commands/core.js';
-import { updateItem, removeFromToday, deleteItem, changeSettings, markPlayed, rateToday, addRecording, removeRecording, startPractice, addNote, updateNote, addToToday, setSessionMinutes, removeSession, addPracticeTime, COMMANDS } from '../src/commands/index.js';
+import { updateItem, removeFromToday, deleteItem, changeSettings, markPlayed, rateToday, addRecording, removeRecording, startPractice, addNote, updateNote, addToToday, setSessionMinutes, removeSession, addPracticeTime, logLongTone, COMMANDS } from '../src/commands/index.js';
 import { running, startPractice as startTimer, endPractice as endTimer, practicedMs, timeByDay } from '../src/practicetime.js';
 import { buildPlan, ensurePlan } from '../src/plan.js';
 import { freezeToday, tune, setState } from './helpers.js';
@@ -196,6 +196,18 @@ describe('commands', () => {
     exec(markPlayed, { item: 'a', entry: it.pid, rating: 'rough' });
     expect(store.state.log.at(-1)).toMatchObject({ itemId: 'a', pid: it.pid, rating: 'rough' });
     expect(() => exec(markPlayed, { item: 'a', entry: it.pid })).toThrow(/already logged/);
+  });
+});
+
+describe('long tones', () => {
+  it('saves one for today, with Undo', () => {
+    setState([]);
+    const done = exec(logLongTone, { midi: 58, ms: 12345.6 });
+    expect(store.state.longTones).toEqual([expect.objectContaining({ date: '2026-10-06', midi: 58, ms: 12346 })]);
+    expect(done.notes).toEqual(['Long tone: B♭3, 12.3 s']);
+    expect(logLongTone.undoToast).toBe(true);
+    undo(done.undo);
+    expect(store.state.longTones).toEqual([]);
   });
 });
 

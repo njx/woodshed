@@ -32,8 +32,9 @@ import type { State, Exercise, Tune } from './types.js';
 //             media.js; recorded clips themselves live in IndexedDB's media store)
 //   sessions: practice time [{ id, date, start, end (ms), away? }]; timing: id of the running one
 //             or null (see practicetime.js); greetedOn: the day the welcome was last shown
+//   longTones: notes held with the tuner's long-tone tracking on [{ id, date, at, midi, ms }]
 //   settings: see DEFAULT_SETTINGS
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 const STATE_KEY = 'state';
 const COPIES_KEY = 'copies';
 const MAX_COPIES = 3;
@@ -199,6 +200,11 @@ export function migrate(s: Raw): State {
     // v15: nor of focus exercises: they take up to half the day's exercises.
     if (s.settings) delete s.settings.focusExercises;
     s.version = 15;
+  }
+  if (s.version < 16) {
+    // v16: long tones timed by the tuner.
+    s.longTones ??= [];
+    s.version = 16;
   }
   return normalize(s);
 }

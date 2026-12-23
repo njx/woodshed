@@ -104,9 +104,10 @@ export function offerUndo(done: Pick<Done<unknown>, 'notes' | 'undo'>): void {
     fn: () => {
       if (!undo(entry)) return toast('Can’t undo — other things have changed since');
       // An open sheet holds objects from the state put back over: it's closed (after the swap, so
-      // anything it reopens reads the restored state). Not the assistant's, which holds none.
-      const chat = document.querySelector<HTMLElement & { requestUpdate(): void }>('#sheet-root ws-assistant');
-      if (chat) chat.requestUpdate();
+      // anything it reopens reads the restored state). Not the assistant's or the tuner's (a long
+      // tone taken back), which hold none: closing the tuner would stop it listening.
+      const keep = document.querySelector<HTMLElement & { requestUpdate(): void }>('#sheet-root ws-assistant, #sheet-root ws-tuner');
+      if (keep) keep.requestUpdate();
       else closeSheet();
       render();
     },

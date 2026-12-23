@@ -122,7 +122,8 @@ export interface NoteLength { midi: number; ms: number; sounding: boolean }
 // long the last one lasted, until the next starts. It goes by real time (unlike the trace's clock,
 // which skips silences and stalls). A note ends at the last moment it was heard, so the silence
 // after it isn't counted; a dropout shorter than a pause (PitchTrace.PAUSE_MS) is part of the
-// note. A different note heard only briefly (a detection glitch) doesn't start a new one.
+// note. A different note heard only briefly (a detection glitch) doesn't start a new one. Each
+// note, as it ends, goes to onEnd (for saving long tones).
 type Heard = { midi: number; start: number; heard: number };
 export class NoteTimer {
   static GLITCH_MS = 100; // a different note heard for less than this: a glitch
@@ -130,6 +131,7 @@ export class NoteTimer {
   private maybe: Heard | null = null; // a different note, not yet heard long enough to count
   private ended: { midi: number; ms: number } | null = null;
   private silentSince: number | null = null;
+  constructor(private onEnd: (note: { midi: number; ms: number }) => void = () => {}) {}
   add(t: number, reading: { midi: number } | null): void {
     if (!reading) {
       this.silentSince ??= t;
@@ -159,8 +161,12 @@ export class NoteTimer {
   clear(): void {
     this.note = this.maybe = this.ended = this.silentSince = null;
   }
-  private end(): void {
-    if (this.note) this.ended = { midi: this.note.midi, ms: this.note.heard - this.note.start };
+  // The note sounding ends now (the tuner stopping).
+  end(): void {
+    const n = this.note;
     this.note = this.maybe = null;
+    if (!n) return;
+    this.ended = { midi: n.midi, ms: n.heard - n.start };
+    this.onEnd({ ...this.ended });
   }
 }
