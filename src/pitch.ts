@@ -116,23 +116,54 @@ export class PitchTrace {
   }
 }
 
-/** How long a note lasted (or has so far): its concert MIDI note, milliseconds, and whether it's still sounding. */
-export interface NoteLength { midi: number; ms: number; sounding: boolean }
+/**
+ * How steady a note was, in cents from it: avg, on average (+ sharp); drift, from start to end along
+ * its trend; wobble, the spread around that trend; score, 0–100 from the root-mean-square cents off
+ * the note over the whole of it (all three together): 100 dead on, 2 points off for each cent.
+ */
+export interface Steadiness { avg: number; drift: number; wobble: number; score: number }
+// A note's readings (seconds, cents) as running sums, for its steadiness: a straight line fitted
+// through them gives the drift, and the spread around it the wobble.
+export class PitchStats {
+  private n = 0; private t0 = 0; private last = 0;
+  private st = 0; private sc = 0; private stt = 0; private stc = 0; private scc = 0;
+  add(ms: number, cents: number): void {
+    if (!this.n) this.t0 = ms;
+    const t = (ms - this.t0) / 1000;
+    this.n++; this.last = t;
+    this.st += t; this.sc += cents; this.stt += t * t; this.stc += t * cents; this.scc += cents * cents;
+  }
+  get steadiness(): Steadiness | null {
+    const n = this.n;
+    if (n < 5) return null;
+    const mt = this.st / n, mc = this.sc / n;
+    const vt = this.stt / n - mt * mt, cov = this.stc / n - mt * mc;
+    const slope = vt > 1e-9 ? cov / vt : 0;
+    const resid = Math.max(0, this.scc / n - mc * mc - slope * cov);
+    const r1 = (x: number) => Math.round(x * 10) / 10 || 0; // (no −0)
+    return { avg: r1(mc), drift: r1(slope * this.last), wobble: r1(Math.sqrt(resid)), score: Math.round(100 * Math.max(0, 1 - Math.sqrt(this.scc / n) / 50)) };
+  }
+}
+
+/** How long a note lasted (or has so far), and how steady: its concert MIDI note, milliseconds, whether it's still sounding. */
+export interface NoteLength { midi: number; ms: number; sounding: boolean; steady: Steadiness | null }
+export type EndedNote = Pick<NoteLength, 'midi' | 'ms' | 'steady'>;
 // The tuner's note-length timer: how long the note you're playing has lasted so far, then how
 // long the last one lasted, until the next starts. It goes by real time (unlike the trace's clock,
 // which skips silences and stalls). A note ends at the last moment it was heard, so the silence
 // after it isn't counted; a dropout shorter than a pause (PitchTrace.PAUSE_MS) is part of the
-// note. A different note heard only briefly (a detection glitch) doesn't start a new one. Each
-// note, as it ends, goes to onEnd (for saving long tones).
-type Heard = { midi: number; start: number; heard: number };
+// note. A different note heard only briefly (a detection glitch) doesn't start a new one. It keeps
+// each note's steadiness from its readings' cents. Each note, as it ends, goes to onEnd (for
+// saving long tones).
+type Heard = { midi: number; start: number; heard: number; stats: PitchStats };
 export class NoteTimer {
   static GLITCH_MS = 100; // a different note heard for less than this: a glitch
   private note: Heard | null = null; // sounding
   private maybe: Heard | null = null; // a different note, not yet heard long enough to count
-  private ended: { midi: number; ms: number } | null = null;
+  private ended: EndedNote | null = null;
   private silentSince: number | null = null;
-  constructor(private onEnd: (note: { midi: number; ms: number }) => void = () => {}) {}
-  add(t: number, reading: { midi: number } | null): void {
+  constructor(private onEnd: (note: EndedNote) => void = () => {}) {}
+  add(t: number, reading: { midi: number; cents?: number } | null): void {
     if (!reading) {
       this.silentSince ??= t;
       if (t - this.silentSince >= PitchTrace.PAUSE_MS) this.end();
@@ -142,11 +173,13 @@ export class NoteTimer {
     this.silentSince = null;
     if (this.note?.midi === reading.midi) {
       this.note.heard = t;
+      if (reading.cents != null) this.note.stats.add(t, reading.cents);
       this.maybe = null;
       return;
     }
-    if (this.maybe?.midi === reading.midi) this.maybe.heard = t;
-    else this.maybe = { midi: reading.midi, start: t, heard: t };
+    if (this.maybe?.midi !== reading.midi) this.maybe = { midi: reading.midi, start: t, heard: t, stats: new PitchStats() };
+    this.maybe.heard = t;
+    if (reading.cents != null) this.maybe.stats.add(t, reading.cents);
     if (this.maybe.heard - this.maybe.start >= NoteTimer.GLITCH_MS) {
       const next = this.maybe;
       this.end();
@@ -155,7 +188,7 @@ export class NoteTimer {
   }
   // The note sounding, or else the last one (null before any).
   get length(): NoteLength | null {
-    if (this.note) return { midi: this.note.midi, ms: this.note.heard - this.note.start, sounding: true };
+    if (this.note) return { midi: this.note.midi, ms: this.note.heard - this.note.start, sounding: true, steady: this.note.stats.steadiness };
     return this.ended && { ...this.ended, sounding: false };
   }
   clear(): void {
@@ -166,7 +199,7 @@ export class NoteTimer {
     const n = this.note;
     this.note = this.maybe = null;
     if (!n) return;
-    this.ended = { midi: n.midi, ms: n.heard - n.start };
+    this.ended = { midi: n.midi, ms: n.heard - n.start, steady: n.stats.steadiness };
     this.onEnd({ ...this.ended });
   }
 }

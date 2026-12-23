@@ -95,12 +95,19 @@ describe('exercises in the daily set', () => {
   it('mix the kinds: rarely two of one kind while others have exercises', () => {
     const kinds = ['scale', 'arpeggio', 'pattern', 'lick'];
     const items = kinds.flatMap((category) => Array.from({ length: 3 }, () => exercise({ category })));
+    // Seeded, so it's the same every time (unseeded, about 1 run in 20 doubled 18 or more by chance).
+    let seed = 7;
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646);
     let doubled = 0;
-    for (let n = 0; n < 120; n++) {
-      setState(items, { settings: { exercises: 2, tunes: 0 } });
-      buildPlan();
-      const [a, b] = store.state.plan.items.map((i) => items.find((x) => x.id === i.itemId).category);
-      if (a === b) doubled++;
+    try {
+      for (let n = 0; n < 120; n++) {
+        setState(items, { settings: { exercises: 2, tunes: 0 } });
+        buildPlan();
+        const [a, b] = store.state.plan.items.map((i) => items.find((x) => x.id === i.itemId).category);
+        if (a === b) doubled++;
+      }
+    } finally {
+      random.mockRestore();
     }
     expect(doubled).toBeLessThan(18); // (about 22 if picked from all twelve alike)
   });

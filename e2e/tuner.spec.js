@@ -81,14 +81,38 @@ test('long tones: with tracking on, each held note is saved, and its chart shows
   await expect.poll(() => longest(62), { timeout: 15_000 }).toBeGreaterThanOrEqual(2800);
   expect(await longest(58)).toBeLessThanOrEqual(2600); // (not counting the rest after it)
   expect(await longest(62)).toBeLessThanOrEqual(3100);
+  // How steady each was: B♭ 8 cents sharp throughout; D sagging 25 cents over its 3 seconds.
+  const whole = async (midi, min) => (await tones()).find((t) => t.midi === midi && t.ms >= min && !t.id.startsWith('lt')).steady;
+  const bb = await whole(58, 2300), d = await whole(62, 2800);
+  expect(bb.avg).toBeGreaterThan(5); expect(bb.avg).toBeLessThan(11);
+  expect(Math.abs(bb.drift)).toBeLessThan(4);
+  expect(bb.wobble).toBeLessThan(4);
+  expect(bb.score).toBeGreaterThanOrEqual(78); expect(bb.score).toBeLessThanOrEqual(88);
+  expect(d.drift).toBeLessThan(-18); expect(d.drift).toBeGreaterThan(-32);
+  expect(d.score).toBeGreaterThanOrEqual(62); expect(d.score).toBeLessThanOrEqual(78);
+  // Shown as it sounds, too.
+  await expect(page.locator('#t-steady')).toHaveText(/^Steadiness \d+ · [+−]?\d+¢ avg · drift [+−]?\d+¢ · wobble ±\d+¢$/, { timeout: 10_000 });
   // The chart for C5 (as its note comes round): three days, today’s highlighted, against the best before.
   const chart = () => page.evaluate(() => {
-    const head = document.querySelector('#t-hist .t-hist-head')?.textContent.replace(/\s+/g, ' ');
+    const text = (sel) => document.querySelector(sel)?.textContent.replace(/\s+/g, ' ').trim();
+    const head = text('#t-hist .t-hist-head');
     if (!head?.startsWith('C5')) return null;
-    return { head, bars: [...document.querySelectorAll('#t-hist .t-bar')].map((b) => `${b.querySelector('.t-bar-v').textContent}${b.classList.contains('today') ? '*' : ''}`) };
+    return {
+      head, vs: text('#t-hist .t-hist-vs'),
+      bars: [...document.querySelectorAll('#t-hist .t-bar')].map((b) => `${b.querySelector('.t-bar-v').textContent}${b.classList.contains('today') ? '*' : ''}`),
+      tries: [...document.querySelectorAll('#t-tries .t-try')].map((li) => li.querySelector('b').textContent),
+    };
   });
-  await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ bars: ['1.9', '2.1', expect.stringMatching(/^2\.[3-6]\*$/)] });
-  expect((await chart()).head).toMatch(/^C5 · longest each day ?Today 2\.[3-6] s · before 2\.1 s$/);
+  await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · longest each day', bars: ['1.9', '2.1', expect.stringMatching(/^2\.[3-6]\*$/)] });
+  expect((await chart()).vs).toMatch(/^Today 2\.[3-6] s · before 2\.1 s$/);
+  // Today’s tries at C5, each with its steadiness.
+  expect((await chart()).tries).toContain((await longest(58) / 1000).toFixed(1) + ' s');
+  await expect(page.locator('#t-tries .t-try small').first()).toHaveText(/^[+−]?\d+¢ avg · drift [+−]?\d+¢ · wobble ±\d+¢$/);
+  // Steadiness each day instead: only today’s has it (the earlier ones were saved before it was measured).
+  await page.click('#t-hist [data-by="steady"]');
+  await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · average steadiness each day', bars: [expect.stringMatching(/^(7[89]|8[0-8])\*$/)] });
+  await page.screenshot({ path: test.info().outputPath('long-tones-steadiness.png') });
+  await page.click('#t-hist [data-by="length"]');
   await ui.expectNoSideScroll();
   await page.screenshot({ path: test.info().outputPath('long-tones.png') });
   // Undo takes back the one just saved (a note that wasn’t a long tone); with tracking off, none are saved.

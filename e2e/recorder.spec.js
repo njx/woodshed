@@ -160,7 +160,8 @@ test('record from a card in today’s set: the take goes with that exercise @nar
   await expect(page.locator('#rec-tune')).toHaveValue(await card.locator('h2').textContent());
   await expect(page.locator('#rec-text')).not.toHaveValue('');
   await page.click('#rec-keep');
-  await expect(card.locator('.rec-chip')).toHaveText('1'); // one take today
+  await expect(page.locator('.sheet')).toHaveCount(0, { timeout: 15_000 }); // (once the take is stored)
+  await expect(page.locator(`.card[data-item-id="${id}"] .rec-chip`)).toHaveText('1'); // one take today
   await expect.poll(async () => (await ui.saved()).state.diary[0]?.itemId).toBe(id);
   await page.screenshot({ path: test.info().outputPath('card.png') });
   await ui.expectNoSideScroll();

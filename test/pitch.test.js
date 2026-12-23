@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectPitch, noteOf, concertName, writtenName, writtenNote, PitchTrace, NoteTimer } from '../src/pitch.js';
+import { detectPitch, noteOf, concertName, writtenName, writtenNote, PitchTrace, NoteTimer, PitchStats } from '../src/pitch.js';
 
 const SR = 48000;
 const N = 2048;
@@ -115,43 +115,43 @@ describe('the note-length timer', () => {
     const tm = new NoteTimer();
     expect(tm.length).toBeNull();
     play(tm, 0, 600, A);
-    expect(tm.length).toEqual({ midi: 69, ms: 600, sounding: true });
+    expect(tm.length).toEqual({ midi: 69, ms: 600, sounding: true, steady: null });
     play(tm, 630, 3000, null); // a long silence
-    expect(tm.length).toEqual({ midi: 69, ms: 600, sounding: false });
+    expect(tm.length).toEqual({ midi: 69, ms: 600, sounding: false, steady: null });
     play(tm, 3030, 3150, B); // the next note, once it's clearly there
-    expect(tm.length).toEqual({ midi: 71, ms: 120, sounding: true });
+    expect(tm.length).toEqual({ midi: 71, ms: 120, sounding: true, steady: null });
   });
   it('a dropout shorter than a pause is part of the note; a pause starts a new count', () => {
     const tm = new NoteTimer();
     play(tm, 0, 600, A);
     play(tm, 630, 780, null); // (heard again within a pause: 630 to 840)
     play(tm, 840, 1200, A);
-    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: true });
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: true, steady: null });
     play(tm, 1230, 1230 + PitchTrace.PAUSE_MS + 30, null);
-    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: false });
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: false, steady: null });
     play(tm, 1600, 2050, A); // the same note again: a new one
-    expect(tm.length).toEqual({ midi: 69, ms: 450, sounding: true });
+    expect(tm.length).toEqual({ midi: 69, ms: 450, sounding: true, steady: null });
   });
   it('a change of note starts a new count', () => {
     const tm = new NoteTimer();
     play(tm, 0, 900, A);
     play(tm, 930, 1500, B);
-    expect(tm.length).toEqual({ midi: 71, ms: 570, sounding: true });
+    expect(tm.length).toEqual({ midi: 71, ms: 570, sounding: true, steady: null });
     play(tm, 1530, 2000, null);
-    expect(tm.length).toEqual({ midi: 71, ms: 570, sounding: false });
+    expect(tm.length).toEqual({ midi: 71, ms: 570, sounding: false, steady: null });
   });
   it('a glitch (another note for a moment) doesn’t split a note, or start one in a silence', () => {
     const tm = new NoteTimer();
     play(tm, 0, 600, A);
     play(tm, 630, 690, A5); // an octave jump, for a few readings
     play(tm, 720, 1200, A);
-    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: true });
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: true, steady: null });
     play(tm, 1230, 1260, B); // at the end of the note
     play(tm, 1290, 2000, null);
-    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: false });
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: false, steady: null });
     tm.add(2030, B); // a stray reading in the silence
     play(tm, 2060, 3000, null);
-    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: false });
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: false, steady: null });
   });
   it('goes by real time: a stall in the readings still counts', () => {
     const tm = new NoteTimer();
@@ -168,10 +168,10 @@ describe('the note-length timer', () => {
     play(tm, 930, 1500, B); // a change of note
     play(tm, 1530, 2000, null); // a pause
     play(tm, 2030, 2600, A);
-    expect(ends).toEqual([{ midi: 69, ms: 900 }, { midi: 71, ms: 570 }]);
+    expect(ends).toEqual([{ midi: 69, ms: 900, steady: null }, { midi: 71, ms: 570, steady: null }]);
     tm.end(); // (the tuner stopping mid-note)
     tm.end();
-    expect(ends.at(-1)).toEqual({ midi: 69, ms: 570 });
+    expect(ends.at(-1)).toEqual({ midi: 69, ms: 570, steady: null });
     expect(ends).toHaveLength(3);
   });
   it('clears', () => {
@@ -179,5 +179,45 @@ describe('the note-length timer', () => {
     play(tm, 0, 600, A);
     tm.clear();
     expect(tm.length).toBeNull();
+  });
+});
+
+describe('how steady a note is', () => {
+  const stats = (cents, secs = 4) => { const p = new PitchStats(); for (let t = 0; t <= secs * 1000; t += 30) p.add(t, cents(t / 1000)); return p.steadiness; };
+  it('dead on: 100', () => {
+    expect(stats(() => 0)).toEqual({ avg: 0, drift: 0, wobble: 0, score: 100 });
+  });
+  it('sharp all through: its average, no drift or wobble, 2 points off for each cent', () => {
+    expect(stats(() => 8)).toEqual({ avg: 8, drift: 0, wobble: 0, score: 84 });
+  });
+  it('sagging as the breath runs out: the drift, start to end', () => {
+    const s = stats((t) => (-25 * t) / 4);
+    expect(s.drift).toBeCloseTo(-25, 0);
+    expect(s.avg).toBeCloseTo(-12.5, 0);
+    expect(s.wobble).toBeLessThan(0.5);
+    expect(s.score).toBe(71); // (root-mean-square 25/√3 cents off)
+  });
+  it('wavering around the note: wobble, not drift', () => {
+    const s = stats((t) => 6 * Math.sin(2 * Math.PI * 5 * t)); // a 5 Hz vibrato, ±6 cents
+    expect(Math.abs(s.avg)).toBeLessThan(0.5);
+    expect(Math.abs(s.drift)).toBeLessThan(1);
+    expect(s.wobble).toBeCloseTo(6 / Math.SQRT2, 0);
+    expect(s.score).toBe(92);
+  });
+  it('needs a few readings', () => {
+    const p = new PitchStats();
+    p.add(0, 5); p.add(30, 5);
+    expect(p.steadiness).toBeNull();
+  });
+  it('the timer keeps it for each note, from its own readings only', () => {
+    const ends = [];
+    const tm = new NoteTimer((n) => ends.push(n));
+    for (let t = 0; t <= 2000; t += 30) tm.add(t, { midi: 58, cents: t === 990 ? 40 : 8 });
+    for (let t = 2010; t <= 2070; t += 30) tm.add(t, { midi: 70, cents: -45 }); // a glitch
+    for (let t = 2100; t <= 3000; t += 30) tm.add(t, { midi: 58, cents: 8 });
+    expect(tm.length.steady.avg).toBeCloseTo(8.4, 0);
+    for (let t = 3030; t <= 3600; t += 30) tm.add(t, null);
+    expect(ends[0].steady.score).toBeGreaterThanOrEqual(82);
+    expect(ends[0].steady.score).toBeLessThanOrEqual(84);
   });
 });

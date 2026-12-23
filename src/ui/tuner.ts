@@ -1,8 +1,8 @@
 import { store } from '../store.js';
 import { TRANSPOSITIONS } from '../constants.js';
-import { concertName, writtenName, writtenNote } from '../pitch.js';
+import { concertName, writtenName, writtenNote, type Steadiness } from '../pitch.js';
 import { tuner, TRACE_SECONDS, LONG_TONE_MS } from '../tuning.js';
-import { longestByDay } from '../longtones.js';
+import { toneDays, tonesOn, type ToneDay } from '../longtones.js';
 import { addDays, dateStr, parseDate } from '../dates.js';
 import { ICON, closeSheet, perform } from './shell.js';
 import * as cmd from '../commands/index.js';
@@ -12,8 +12,9 @@ import type { TracePoint } from '../tuning.js';
 
 // Tuner: a dial for the note you're playing now, and a trace of the last few seconds of sound
 // underneath (handy for long tones: you can see the pitch sag at the end of a breath). It stands
-// still in a silence. Under that, how long the note has lasted (then the last note's length), and
-// with long-tone tracking on, the note's longest each day lately (see longtones.ts). Notes are named as written for the instrument being viewed, with its octave.
+// still in a silence. Under that, how long the note has lasted (then the last note's length) and how
+// steady it is, and with long-tone tracking on, the note's longest (or steadiness) each day lately
+// and today's tries (see longtones.ts). Notes are named as written for the instrument being viewed, with its octave.
 
 const IN_TUNE = 5; // cents either side that count as in tune
 const HOLD_MS = 600; // keep showing the last note this long after the sound stops
@@ -31,8 +32,13 @@ export function openTuner(opts: { back?: () => void } = {}) {
 }
 
 interface Reading { note: TemplateResult; cents: string; hz: string; good: boolean; near: boolean }
-// The note's length so far (sounding), or the last note's, named as written.
-interface Length { label: string; secs: string }
+// The note's length so far (sounding), or the last note's, named as written; and how steady it is.
+interface Length { label: string; secs: string; steady: string }
+const STEADY_MS = 1000; // a note's steadiness is shown once it's lasted this long
+
+// How steady a note is, in words: in cents, its average (+ sharp), drift, and wobble.
+const cents = (c: number) => { const r = Math.round(c); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}¢`; };
+const steadyParts = (s: Steadiness) => `${cents(s.avg)} avg · drift ${cents(s.drift)} · wobble ±${Math.round(s.wobble)}¢`;
 
 @customElement('ws-tuner')
 export class TunerSheet extends View {
@@ -42,6 +48,7 @@ export class TunerSheet extends View {
   @state() heard = false; // anything yet
   @state() error = false; // no microphone
   @state() tracking = false; // saving long tones
+  @state() histBy: 'length' | 'steady' = 'length'; // what the long-tone chart shows
   mini = false;
   private raf: number | null = null;
   private unsub: (() => void) | null = null;
@@ -105,6 +112,7 @@ export class TunerSheet extends View {
         <p class="t-len" id="t-len">${this.length ? html`<span>${this.length.label}</span> <b>${this.length.secs}</b>` : ''}</p>
         <button class="chip ${this.tracking ? 'on' : ''}" id="t-track" aria-pressed=${String(this.tracking)} @click=${() => tuner.setTracking(!this.tracking)}>Track long tones</button>
       </div>
+      <p class="t-steady" id="t-steady">${this.length?.steady ?? ''}</p>
       ${this.tracking ? this.history() : nothing}
       <div class="tuner-foot">
         <span id="t-hz" class="fine">${r ? r.hz : ''}</span>
@@ -122,7 +130,10 @@ export class TunerSheet extends View {
   read(now: number) {
     const len = tuner.lengths.length;
     const view = store.state.settings.view;
-    this.length = len && { label: len.sounding ? 'This note' : `Last note, ${writtenNote(len.midi, view)}`, secs: `${(len.ms / 1000).toFixed(1)} s` };
+    this.length = len && {
+      label: len.sounding ? 'This note' : `Last note, ${writtenNote(len.midi, view)}`, secs: `${(len.ms / 1000).toFixed(1)} s`,
+      steady: len.steady && len.ms >= STEADY_MS ? `Steadiness ${len.steady.score} · ${steadyParts(len.steady)}` : '',
+    };
     const last = tuner.last;
     if (last) this.heard = true;
     if (!last || now - last.at >= HOLD_MS) { this.reading = null; return; }
@@ -138,30 +149,53 @@ export class TunerSheet extends View {
     };
   }
 
-  // The note's long tones lately (the note sounding, or the last one): its longest each day.
+  // The note's long tones lately (the note sounding, or the last one): its longest each day, or
+  // their average steadiness; and today's tries at it.
   history() {
     const midi = tuner.lengths.length?.midi;
     const min = `${LONG_TONE_MS / 1000} seconds`;
-    if (midi == null) return html`<p class="fine t-hist-none" id="t-hist">Hold a note for ${min} or more and it’s saved here, to see your long tones get longer.</p>`;
+    if (midi == null) return html`<p class="fine t-hist-none" id="t-hist">Hold a note for ${min} or more and it’s saved here, to see your long tones get longer and steadier.</p>`;
     const name = writtenNote(midi, store.state.settings.view);
     const today = dateStr();
-    const days = longestByDay(store.state.longTones, midi, addDays(today, -89)).slice(-HISTORY_DAYS);
-    if (!days.length) return html`<p class="fine t-hist-none" id="t-hist">No long tones on ${name} yet: hold it for ${min} or more.</p>`;
-    const top = Math.max(...days.map((d) => d.ms));
-    const s1 = (ms: number) => (ms / 1000).toFixed(1);
-    const now = days.at(-1)!.date === today ? days.at(-1)! : null;
-    const before = Math.max(0, ...days.filter((d) => d !== now).map((d) => d.ms));
+    const all = toneDays(store.state.longTones, midi, addDays(today, -89));
+    if (!all.length) return html`<p class="fine t-hist-none" id="t-hist">No long tones on ${name} yet: hold it for ${min} or more.</p>`;
+    const by = this.histBy;
+    const value = (d: ToneDay) => (by === 'length' ? d.ms / 1000 : d.steady);
+    const days = all.filter((d) => value(d) != null).slice(-HISTORY_DAYS);
+    const fmt = (v: number) => (by === 'length' ? `${v.toFixed(1)} s` : `${v}`);
+    const top = by === 'length' ? Math.max(...days.map((d) => d.ms / 1000)) : 100;
+    const now = days.at(-1)?.date === today ? days.at(-1)! : null;
+    const before = Math.max(0, ...days.filter((d) => d !== now).map((d) => value(d)!));
     let month = -1;
+    const chip = (b: 'length' | 'steady', label: string) => html`<button class="chip ${by === b ? 'on' : ''}" data-by=${b} @click=${() => { this.histBy = b; }}>${label}</button>`;
     return html`<div class="t-hist" id="t-hist">
-      <p class="t-hist-head"><span><b>${name}</b> · longest each day</span>${now && before ? html`<span class="t-hist-vs">Today ${s1(now.ms)} s · before ${s1(before)} s</span>` : nothing}</p>
-      <div class="t-bars" role="img" aria-label=${`${name} long tones: ${days.map((d) => `${d.date === today ? 'today' : d.date} ${s1(d.ms)} s`).join(', ')}`}>${days.map((d) => {
-        const date = parseDate(d.date);
-        const newMonth = date.getMonth() !== month;
-        month = date.getMonth();
-        return html`<div class="t-bar ${d === now ? 'today' : ''}" data-date=${d.date}>
-          <div class="t-bar-fill"><span class="t-bar-v">${s1(d.ms)}</span><i style="height: ${Math.max(3, (d.ms / top) * 82).toFixed(1)}%"></i></div>
-          <span class="t-bar-d">${d === now ? 'Today' : date.getDate()}<small>${newMonth && d !== now ? date.toLocaleDateString('en', { month: 'short' }) : ''}</small></span></div>`;
-      })}</div></div>`;
+      <div class="t-hist-top"><p class="t-hist-head"><b>${name}</b> · ${by === 'length' ? 'longest' : 'average steadiness'} each day</p>
+        <div class="chips">${chip('length', 'Length')}${chip('steady', 'Steadiness')}</div></div>
+      ${days.length ? html`
+        ${now && before ? html`<p class="t-hist-vs">Today ${fmt(value(now)!)} · before ${fmt(before)}</p>` : nothing}
+        <div class="t-bars" role="img" aria-label=${`${name} long tones, ${by === 'length' ? 'longest' : 'average steadiness'} each day: ${days.map((d) => `${d === now ? 'today' : d.date} ${fmt(value(d)!)}`).join(', ')}`}>${days.map((d) => {
+          const date = parseDate(d.date);
+          const newMonth = date.getMonth() !== month;
+          month = date.getMonth();
+          const v = value(d)!;
+          return html`<div class="t-bar ${d === now ? 'today' : ''}" data-date=${d.date}>
+            <div class="t-bar-fill"><span class="t-bar-v">${by === 'length' ? v.toFixed(1) : v}</span><i style="height: ${Math.max(3, (v / top) * 82).toFixed(1)}%"></i></div>
+            <span class="t-bar-d">${d === now ? 'Today' : date.getDate()}<small>${newMonth && d !== now ? date.toLocaleDateString('en', { month: 'short' }) : ''}</small></span></div>`;
+        })}</div>` : html`<p class="fine">No steadiness for ${name} yet: it’s measured on long tones from now on.</p>`}
+      ${this.tries(midi, today)}
+    </div>`;
+  }
+
+  // Today's tries at a note, in order: how long, and how steady.
+  tries(midi: number, today: string) {
+    const ts = tonesOn(store.state.longTones, midi, today);
+    if (!ts.length) return nothing;
+    const top = Math.max(...ts.map((t) => t.ms));
+    return html`<p class="t-tries-head"><span>Today’s tries</span><span>length · steadiness</span></p>
+      <ol class="t-tries" id="t-tries">${ts.map((t, i) => html`<li class="t-try" data-ms=${t.ms}>
+        <span class="t-try-n">${i + 1}</span><span class="t-try-bar"><i style="width: ${((t.ms / top) * 100).toFixed(1)}%"></i></span>
+        <b>${(t.ms / 1000).toFixed(1)} s</b><span class="t-try-s">${t.steady ? t.steady.score : '–'}</span>
+        ${t.steady ? html`<small>${steadyParts(t.steady)}</small>` : nothing}</li>`)}</ol>`;
   }
 
   drawNeedle() {

@@ -183,14 +183,14 @@ describe('deleting', () => {
 describe('long tones', () => {
   const lt = (id, date, midi, ms) => ({ id, date, at: Date.parse(`${date}T10:00:00`) + ms, midi, ms });
   beforeEach(() => {
-    store.state.longTones = [lt('l1', '2026-10-01', 58, 9000), lt('l2', '2026-10-03', 58, 12340), lt('l3', '2026-10-03', 58, 8000), lt('l4', '2026-10-03', 62, 20000), lt('old', '2026-08-01', 58, 5000)];
+    store.state.longTones = [lt('l1', '2026-10-01', 58, 9000), { ...lt('l2', '2026-10-03', 58, 12340), steady: { avg: 6, drift: -9, wobble: 2, score: 78 } }, { ...lt('l3', '2026-10-03', 58, 8000), steady: { avg: 4, drift: -6, wobble: 3, score: 82 } }, lt('l4', '2026-10-03', 62, 20000), lt('old', '2026-08-01', 58, 5000)];
   });
   it('reads them by note (as written for the instrument) and day, with each one’s id', () => {
     const { notes } = runTool('get_long_tones', { days: null });
     expect(notes.map((n) => `${n.note} ${n.concert}`)).toEqual(['C5 B♭3', 'E5 D4']); // (tenor sax)
     expect(notes[0].days).toEqual([
-      { date: '2026-10-01', longest_seconds: 9, long_tones: [{ id: 'l1', seconds: 9 }] },
-      { date: '2026-10-03', longest_seconds: 12.3, long_tones: [{ id: 'l3', seconds: 8 }, { id: 'l2', seconds: 12.3 }] },
+      { date: '2026-10-01', longest_seconds: 9, average_steadiness: null, long_tones: [{ id: 'l1', seconds: 9 }] },
+      { date: '2026-10-03', longest_seconds: 12.3, average_steadiness: 80, long_tones: [{ id: 'l3', seconds: 8, steadiness: { avg: 4, drift: -6, wobble: 3, score: 82 } }, { id: 'l2', seconds: 12.3, steadiness: { avg: 6, drift: -9, wobble: 2, score: 78 } }] },
     ]);
     expect(runTool('get_long_tones', { days: 100 }).notes[0].days[0].date).toBe('2026-08-01');
   });

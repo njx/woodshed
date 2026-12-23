@@ -1,6 +1,6 @@
 import { store } from './store.js';
 import { openMic } from './media.js';
-import { detectPitch, noteOf, PitchTrace, NoteTimer } from './pitch.js';
+import { detectPitch, noteOf, PitchTrace, NoteTimer, type EndedNote } from './pitch.js';
 import { acquireAudio, onAudioReset, matchSampleRate, type Audio } from './audio.js';
 import { keepAwake } from './keepawake.js';
 
@@ -8,7 +8,7 @@ import { keepAwake } from './keepawake.js';
 export interface TunerState { running: boolean; error: boolean; mini: boolean; tracking: boolean }
 /** A reading: the nearest note (concert MIDI), how far off (cents), the frequency, and when (performance.now()). */
 export interface TunerReading { midi: number; cents: number; hz: number; at: number }
-export type { TracePoint, NoteLength } from './pitch.js';
+export type { TracePoint, NoteLength, EndedNote } from './pitch.js';
 
 // The tuner's listening, apart from how it's shown: the full tuner (ui/tuner.js) and the mini one
 // that stays on screen while you go through today's set both read from here. It listens until
@@ -20,7 +20,7 @@ export const LONG_TONE_MS = 2000; // with tracking on, a note held this long is 
 
 const listeners = new Set<(s: TunerState) => void>();
 const st: TunerState = { running: false, error: false, mini: false, tracking: false };
-const toneListeners = new Set<(tone: { midi: number; ms: number }) => void>();
+const toneListeners = new Set<(tone: EndedNote) => void>();
 let audio: Audio | null = null; // the shared audio, while listening (see audio.ts)
 let stream: MediaStream | null = null;
 let source: MediaStreamAudioSourceNode | null = null;
@@ -90,7 +90,7 @@ export const tuner = {
     emit();
   },
   // Each long tone, as it ends, while tracking.
-  onLongTone(fn: (tone: { midi: number; ms: number }) => void) {
+  onLongTone(fn: (tone: EndedNote) => void) {
     toneListeners.add(fn);
     return () => toneListeners.delete(fn);
   },

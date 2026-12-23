@@ -283,7 +283,11 @@ scroll away what you just played. Under the trace, the note's length counts up i
 sounds, then shows the last note's length and name until the next starts — for long tones. It goes
 by the clock: a moment's dropout (under a quarter second) is part of the note, the silence after it
 isn't counted, and a different note heard only briefly (a detection glitch) doesn't start a new
-count. Notes are named as written for the instrument you're viewing,
+count. Once a note has lasted a second, its **steadiness** shows under that, in cents from the
+note: how far off it is on average (+ sharp), its drift from start to end (a minus when it sags as
+the breath runs out), and its wobble around that drift; and a score out of 100 from all three
+(the root-mean-square cents off over the whole note, 2 points for each cent: 100 is dead on).
+Notes are named as written for the instrument you're viewing,
 octave and all (concert B♭3 is a C5 on tenor sax), with concert pitch underneath. The
 reference pitch (A = 440 Hz) can be changed. Pitch detection uses the YIN algorithm (`src/pitch.ts`),
 which finds the fundamental even when overtones are louder, as they often are on sax. It listens
@@ -291,10 +295,11 @@ with the phone's own mic (or the one picked in the recorder), not earbuds', so w
 metronome keeps playing in them.
 
 **Track long tones** (beside the note's length) saves each note you hold for 2 seconds or more:
-the note, the day and how long. A toast says what was saved, with Undo for one that wasn't really a
-long tone. Under it, a chart of the note you're on (or just played) shows its longest each day you
-held it over the last 90 days (up to 10 days), today's in green, with today's longest against your
-best before — to see your long tones get longer. Tracking is off each time the tuner starts, so
+the note, the day, how long and how steady. A toast says what was saved, with Undo for one that
+wasn't really a long tone. Under it, a chart of the note you're on (or just played) shows its
+longest each day you held it over the last 90 days (up to 10 days), or **Steadiness**: the day's
+average score; today's in green, against your best day before. Under the chart, today's tries at
+the note, each with its length and steadiness — to see your long tones get longer and steadier. Tracking is off each time the tuner starts, so
 holding a note to tune it isn't saved by mistake. The assistant can read them (and take one out).
 
 **Mini tuner** (in the tuner's top corner) keeps it listening while you go through today's set: the

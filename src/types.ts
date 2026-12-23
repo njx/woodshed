@@ -1,3 +1,4 @@
+import type { Steadiness } from './pitch.js';
 // The app's data: what store.state holds (see store.ts for the schema's history, validate.ts for
 // how saved and imported data is checked before it's used).
 
@@ -221,8 +222,8 @@ export interface DiaryEntry {
 /** A stretch of practice time (see practicetime.ts). */
 export interface PracticeSession { id: Id; date: DateStr; start: number; end: number; away?: boolean }
 
-/** A long tone timed by the tuner (see tuning.ts): the day, when it ended (ms), its concert MIDI note, and how long (ms). */
-export interface LongTone { id: Id; date: DateStr; at: number; midi: number; ms: number }
+/** A long tone timed by the tuner (see tuning.ts): the day, when it ended (ms), its concert MIDI note, how long (ms), and how steady (see pitch.ts; not in the first ones). */
+export interface LongTone { id: Id; date: DateStr; at: number; midi: number; ms: number; steady?: Steadiness }
 
 export interface Settings {
   exercises: number;

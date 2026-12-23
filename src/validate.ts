@@ -162,7 +162,13 @@ function longTone(x: Raw): LongTone | null {
   if (!x || typeof x !== 'object' || !isDate(x.date)) return null;
   const at = num(x.at, 0, 8.64e15), midi = num(x.midi, 0, 127), ms = num(x.ms, 0, 3600000);
   if (at == null || midi == null || ms == null) return null;
-  return { id: isId(x.id) ? x.id : uid(), date: x.date, at, midi: Math.round(midi), ms: Math.round(ms) };
+  const out: LongTone = { id: isId(x.id) ? x.id : uid(), date: x.date, at, midi: Math.round(midi), ms: Math.round(ms) };
+  const st = x.steady;
+  if (st && typeof st === 'object') {
+    const avg = num(st.avg, -50, 50), drift = num(st.drift, -200, 200), wobble = num(st.wobble, 0, 100), score = num(st.score, 0, 100);
+    if (avg != null && drift != null && wobble != null && score != null) out.steady = { avg, drift, wobble, score: Math.round(score) };
+  }
+  return out;
 }
 
 function plan(p: Raw, ids: Set<Id>): Plan | null {

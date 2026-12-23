@@ -3,6 +3,7 @@ import { store } from '../store.js';
 import { LEVELS, PRIORITIES, TRANSPOSITIONS, CATEGORIES, KEY_MODES } from '../constants.js';
 import { dateStr, daysBetween, addDays } from '../dates.js';
 import { concertName, writtenNote } from '../pitch.js';
+import { toneDays } from '../longtones.js';
 import { keyName } from '../keys.js';
 import { itemStats, itemById, isDue, planEntry, playTempo } from '../practice.js';
 import { ensurePlan } from '../plan.js';
@@ -169,7 +170,7 @@ export const QUERIES: Command[] = [
   }),
   query<{ days?: number }>({
     name: 'get_long_tones',
-    description: 'Long tones the tuner timed (with its long-tone tracking on), over the last so many days (14 by default): for each note (written for the instrument, and concert), each day’s longest and every one with its id (for remove_long_tone) and seconds.',
+    description: 'Long tones the tuner timed (with its long-tone tracking on), over the last so many days (14 by default): for each note (written for the instrument, and concert), each day’s longest, average steadiness, and every one with its id (for remove_long_tone), seconds and steadiness. Steadiness (none on the first ones saved) is in cents from the note: avg (+ sharp), drift (start to end), wobble (spread around that drift); and a score 0–100 from all three (100 dead on, 2 points off for each cent off, root-mean-square).',
     fields: { days: f.opt(f.int('1–365')) },
     run: ({ days }) => {
       const from = addDays(dateStr(), -Math.max(1, Math.min(365, days ?? 14)) + 1);
@@ -182,7 +183,10 @@ export const QUERIES: Command[] = [
       return {
         notes: [...notes].sort(([a], [b]) => a - b).map(([midi, byDay]) => ({
           note: writtenNote(midi, store.state.settings.view), concert: concertName(midi),
-          days: [...byDay].map(([date, ts]) => ({ date, longest_seconds: s1(Math.max(...ts.map((t) => t.ms))), long_tones: ts.map((t) => ({ id: t.id, seconds: s1(t.ms) })) })),
+          days: toneDays(store.state.longTones, midi, from).map((d) => ({
+            date: d.date, longest_seconds: s1(d.ms), average_steadiness: d.steady,
+            long_tones: byDay.get(d.date)!.map((t) => ({ id: t.id, seconds: s1(t.ms), ...(t.steady ? { steadiness: t.steady } : {}) })),
+          })),
         })),
       };
     },
