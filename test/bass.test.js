@@ -84,6 +84,36 @@ describe('walking bass', () => {
     expect(new Set(sixths('m7'))).toEqual(new Set([8])); // C B♭ A♭ G into F minor
     expect(new Set(sixths('maj7'))).toEqual(new Set([9]));
   });
+  it('a step into the next root fits the chord it’s on: not E♭7’s minor 3rd (G♭) into A♭', () => {
+    // Donna Lee's last bars, concert: Cm7 F7 | B♭m7 E♭7 | A♭maj7 | B♭m7 E♭7.
+    const turn = [chord(0, 'm7', 2), chord(5, 'dom7', 2), chord(10, 'm7', 2), chord(3, 'dom7', 2), chord(8, 'maj7', 4), chord(10, 'm7', 2), chord(3, 'dom7', 2)];
+    const tones = { m7: [0, 3, 7, 10], dom7: [0, 4, 7, 10], maj7: [0, 4, 7, 11] };
+    for (const l of rounds(turn, 100, seeded(5))) {
+      const all = [...l, { midi: l.next, chord: 0 }];
+      for (let i = 1; i < l.length; i++) {
+        const c = turn[l[i].chord];
+        if (c.beats !== 2 || l[i].shape) continue; // (a two-beat chord's second note)
+        const x = pc(all[i].midi - c.root), next = all[i + 1].midi;
+        const chromatic = Math.abs(next - all[i].midi) === 1;
+        const fits = tones[c.family].includes(x) || !tones[c.family].some((t) => Math.abs(t - x) === 1 || Math.abs(t - x) === 11);
+        expect(chromatic || fits, `${l.map((n) => n.midi)}: ${x} over ${c.family} at ${i}`).toBe(true);
+      }
+    }
+  });
+  it('leads into the next root by a half step most of the time', () => {
+    for (const chords of [iiVI, blues]) {
+      let half = 0, n = 0;
+      for (const l of rounds(chords, 200, seeded(8))) {
+        const all = [...l, { midi: l.next, chord: -1 }];
+        for (let i = 1; i < all.length; i++) {
+          if (all[i].chord === all[i - 1].chord) continue; // (a new chord)
+          n++;
+          if (Math.abs(all[i].midi - all[i - 1].midi) === 1) half++;
+        }
+      }
+      expect(half / n).toBeGreaterThan(0.8);
+    }
+  });
   it('doesn’t play 1 1 2 3', () => {
     const shapes = rounds(iiVI, 100, seeded(11)).flatMap((l) => l.map((n) => n.shape));
     expect(shapes).not.toContain('1 1 2 3');

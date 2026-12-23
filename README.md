@@ -137,7 +137,7 @@ progression (a bar a chord) — in the key shown, or by turning on **Walking bas
 metronome (a setting: Start then plays through its chart, in today's key; turned on or off while
 it's running, there and then). It comes in after a bar of clicks to count in (or two, or none: **Count-in**, under the bass in the metronome), then plays round and round at the tune's (or exercise's) tempo:
 each chord starts on its root, and its last beat leads into the next root by a half step (below or
-above) or a step. In between are shapes a bass player uses, with the chord's own 3rd and 5th: in a
+above; most often) or a step that fits the chord (not E♭7's G♭ into A♭). In between are shapes a bass player uses, with the chord's own 3rd and 5th: in a
 bar of four 1 2 3 5, 1 2 ♭3 3 into a root a 4th up (and the same down into one a 4th below), 1 3 5
 ♭5, 1 3 5 3, 8 1 2 3, 1 ♭7 6 5 on a dominant (♭6 into a minor chord), 8 5 3 2…; on a chord held longer, round and
 back to its root (1 2 3 2, 1 3 2 ♭2) or to the other octave; in two beats 1 and an approach note,

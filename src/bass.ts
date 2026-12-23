@@ -18,7 +18,7 @@ export interface BarSection { label: string; from: number; to: number; name: str
 // metronome (metronome.ts plays it, on the same clock as the click).
 //
 // Each chord starts on its root, and its last beat leads into the next chord's root: a half step
-// below or above it, or a step. In between, a few shapes a bass player uses (in a bar of four:
+// below or above it (most often), or a step (one that fits the chord). In between, a few shapes a bass player uses (in a bar of four:
 // 1 2 3 5, 1 2 ♭3 3 into a root a 4th up, 1 3 5 ♭5, 1 3 5 3, 8 1 2 3, 1 ♭7 6 5 on a dominant
 // (♭6 into a minor chord)…), each one only where it leads where the line is going, picked at random but not the
 // same twice running. The next root goes in the octave the line leads to, so it moves like one
@@ -28,6 +28,7 @@ export interface BarSection { label: string; from: number; to: number; name: str
 const LOW = 28; // E1
 const HIGH = 52; // E3 (so a held chord always has its root an octave up or down to walk to)
 const MID = 40; // E2
+const HALF_STEP = 3; // how much likelier a shape that leads in by a half step is
 
 const MINOR = ['m7', 'm6', 'mMaj7', 'm7b5', 'dim7'];
 interface Tones { third: number; fifth: number; seventh: number; dominant: boolean }
@@ -42,6 +43,12 @@ function degrees(family: string, q = ''): Tones {
 
 // A half step or a whole step from x into t.
 const leads = (x: number, t: number) => { const d = Math.abs(t - x); return d === 1 || d === 2; };
+// Note x fits the chord on root r: one of its tones, or a note not a half step from one (its 9th, a
+// 6th…). (A whole step into the next root isn't always: E♭7 into A♭, the G♭ is E♭7's minor 3rd.)
+function fits(r: number, c: Tones, x: number): boolean {
+  const tones = [0, c.third, c.fifth, c.seventh], d = (((x - r) % 12) + 12) % 12;
+  return tones.includes(d) || !tones.some((t) => [1, 11].includes((((d - t) % 12) + 12) % 12));
+}
 const inRange = (notes: number[]) => notes.every((m) => m >= LOW && m <= HIGH);
 
 // The shapes, by how many beats they fill: from root r toward t (the next root, or this chord's
@@ -73,13 +80,13 @@ const SHAPES: Record<number, Record<string, Make>> = {
   },
   3: {
     '1 3 (lead)': (r, c, t) => { const x = [t - 1, t + 1].find((y) => Math.abs(y - (r + c.third)) <= 2); return x == null ? null : [r, r + c.third, x]; },
-    '1 2 (lead)': (r, _c, t) => { const x = [t - 1, t + 1, t - 2].find((y) => Math.abs(y - (r + 2)) <= 2 && y !== r + 2); return x == null ? null : [r, r + 2, x]; },
+    '1 2 (lead)': (r, c, t) => { const x = [t - 1, t + 1, ...(fits(r, c, t - 2) ? [t - 2] : [])].find((y) => Math.abs(y - (r + 2)) <= 2 && y !== r + 2); return x == null ? null : [r, r + 2, x]; },
     '1 5 (lead)': (r, c, t) => { const x = [t - 1, t + 1].find((y) => Math.abs(y - (r + c.fifth)) <= 2); return x == null ? null : [r, r + c.fifth, x]; },
   },
   2: {
     '1 (half step below)': (r, _c, t) => (Math.abs(t - 1 - r) <= 7 && t - 1 !== r ? [r, t - 1] : null),
     '1 (half step above)': (r, _c, t) => (Math.abs(t + 1 - r) <= 7 && t + 1 !== r ? [r, t + 1] : null),
-    '1 (step)': (r, _c, t) => (Math.abs(t - 2 - r) <= 7 && t - 2 !== r ? [r, t - 2] : null),
+    '1 (step)': (r, c, t) => (Math.abs(t - 2 - r) <= 7 && t - 2 !== r && fits(r, c, t - 2) ? [r, t - 2] : null),
     '1 5': (r, c, t) => ([5, 7].includes(Math.abs(t - (r + c.fifth))) || leads(r + c.fifth, t) ? [r, r + c.fifth] : null), // the 5th, into the next root
   },
 };
@@ -93,13 +100,14 @@ const rootMidi = (pc: number) => 33 + ((((pc - 9) % 12) + 12) % 12);
 function stretch(n: number, r: number, c: Tones, targets: number[], to: Tones, last: string | undefined, rand: () => number) {
   if (n === 1) return { notes: [r], shape: '1', t: nearest(targets, r) };
   // First which octave to head for: smaller moves sound more like one line, and the middle of the
-  // range (E2) more like a bass. Then a shape that gets there: the same one twice running, less often.
+  // range (E2) more like a bass. Then a shape that gets there: more often by a half step, the same
+  // one twice running less often.
   const ways = targets.map((t) => ({
     t,
     w: 1 / (1 + Math.abs(t - r) / 5) / (1 + Math.abs(t - MID) / 8),
     shapes: Object.entries(SHAPES[n]).flatMap(([shape, make]) => {
       const notes = make(r, c, t, to);
-      return notes && inRange(notes) ? [{ notes, shape, t, w: shape === last ? 0.15 : 1 }] : [];
+      return notes && inRange(notes) ? [{ notes, shape, t, w: (shape === last ? 0.15 : 1) * (Math.abs(notes[notes.length - 1] - t) === 1 ? HALF_STEP : 1) }] : [];
     }),
   })).filter((x) => x.shapes.length);
   if (ways.length) return pick(pick(ways, rand).shapes, rand);
