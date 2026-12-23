@@ -6,7 +6,8 @@ import { uid } from './util.js';
 import { sanitizeState } from './validate.js';
 import { seedChart, loadSeedCharts } from './charts.js';
 import { kvGet, kvSet, kvFallback } from './db.js';
-import type { State, Exercise, Tune } from './types.js';
+import { BUILTINS } from './builtins.js';
+import type { State, Exercise, Id, Tune } from './types.js';
 
 // The whole app state lives in memory in store.state and is written to IndexedDB after changes.
 //
@@ -34,7 +35,7 @@ import type { State, Exercise, Tune } from './types.js';
 //             or null (see practicetime.js); greetedOn: the day the welcome was last shown
 //   longTones: notes held with the tuner's long-tone tracking on [{ id, date, at, midi, ms }]
 //   settings: see DEFAULT_SETTINGS
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 const STATE_KEY = 'state';
 const COPIES_KEY = 'copies';
 const MAX_COPIES = 3;
@@ -73,7 +74,7 @@ export function seedExercises(since = 0): Exercise[] {
 }
 
 export function seedState(): State {
-  return normalize({
+  const s = normalize({
     version: SCHEMA_VERSION,
     items: [...SEED_TUNES.map((t) => ({
       id: uid(),
@@ -96,6 +97,8 @@ export function seedState(): State {
     plan: null,
     settings: { ...DEFAULT_SETTINGS },
   });
+  ensureBuiltins(s);
+  return s;
 }
 
 // Bring any saved or imported state up to the current schema.
@@ -206,7 +209,39 @@ export function migrate(s: Raw): State {
     s.longTones ??= [];
     s.version = 16;
   }
-  return normalize(s);
+  if (s.version < 17) {
+    // v17: built-in exercises, under fixed ids (see ensureBuiltins, below, which makes them).
+    s.version = 17;
+  }
+  const out = normalize(s);
+  ensureBuiltins(out);
+  return out;
+}
+
+// The built-in exercises (see builtins.ts) are always there, under their own ids and names: the
+// exercise of the same name (the starter one) becomes it, with its history; or it's added.
+function ensureBuiltins(s: State): void {
+  for (const [id, b] of Object.entries(BUILTINS)) {
+    let x = s.items.find((t) => t.id === id);
+    if (!x) {
+      x = s.items.find((t) => t.type === 'exercise' && t.name.trim().toLowerCase() === b.name.toLowerCase());
+      if (x) reId(s, x.id, id);
+      else s.items.push((x = { ...seedExercises().find((e) => e.name === b.name)!, id }));
+    }
+    x.name = b.name;
+  }
+}
+// An item's id changed, everywhere it's used.
+function reId(s: State, from: Id, to: Id): void {
+  const swap = (id: Id) => (id === from ? to : id);
+  for (const t of s.items) t.id = swap(t.id);
+  for (const e of s.log) e.itemId = swap(e.itemId);
+  for (const e of s.diary) if (e.itemId) e.itemId = swap(e.itemId);
+  if (s.plan) {
+    for (const it of s.plan.items) it.itemId = swap(it.itemId);
+    s.plan.skipped = s.plan.skipped.map(swap);
+    s.plan.focusSkipped = s.plan.focusSkipped.map(swap);
+  }
 }
 
 export function normalize(s: Raw): State {

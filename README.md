@@ -299,7 +299,11 @@ the note, the day, how long and how steady. A toast says what was saved, with Un
 wasn't really a long tone. Under it, a chart of the note you're on (or just played) shows its
 longest each day you held it over the last 90 days (up to 10 days), or **Steadiness**: the day's
 average score; today's in green, against your best day before. Under the chart, today's tries at
-the note, each with its length and steadiness — to see your long tones get longer and steadier. Tracking is off each time the tuner starts, so
+the note, each with its length and steadiness — to see your long tones get longer and steadier.
+Each saved long tone counts as playing **Long tones**, a built-in exercise: it's marked played
+(from today's set, if it's there), and its card and details have a button that opens the tuner
+with tracking on. Being built in, its name stays and it can't be deleted (set it to Off to leave
+it out). Tracking is off each time the tuner starts, so
 holding a note to tune it isn't saved by mistake. The assistant can read them (and take one out).
 
 **Mini tuner** (in the tuner's top corner) keeps it listening while you go through today's set: the
@@ -516,6 +520,8 @@ Layout:
   iPhone's audio session
 - `src/pitch.ts`, `src/tuning.ts`, `src/longtones.ts`: pitch detection, the trace and note timing;
   the tuner's listening; long tones over time
+- `src/builtins.ts`: built-in exercises (Long tones), which the app itself does something with:
+  fixed ids, names that stay
 - `src/commands/`: every change to the data, as commands (today's set, items, diary, settings,
   long tones), with
   the registry, running and undo (`core.ts`, `index.ts`)

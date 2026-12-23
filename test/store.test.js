@@ -51,6 +51,33 @@ describe('migration', () => {
     expect(s.longTones).toEqual([{ id: 'a1', date: '2026-10-01', at: 5, midi: 58, ms: 9000 }]);
   });
 
+  it('v17: the starter Long tones becomes the built-in one (fixed id, its name), history and all', () => {
+    const v16 = { ...migrate(v1()), version: 16 };
+    const old = v16.items.find((t) => t.name === 'Long tones');
+    old.id = 'x123';
+    old.notes = 'mine';
+    v16.log.push({ id: 'lt-e1', date: '2026-10-01', itemId: 'x123', at: 1, key: null, rating: 'ok', prev: {} });
+    v16.diary.push({ id: 'd1', date: '2026-10-01', at: 1, text: 'airy', flag: null, done: false, itemId: 'x123', media: [] });
+    v16.plan = { date: '2026-10-01', items: [{ pid: 'p1', itemId: 'x123', bucket: 'exercise', key: null, alt: false, shift: null }], mode: 'own', skipped: ['x123'], focusSkipped: [] };
+    const s = migrate(v16);
+    expect(s.items.filter((t) => /long tones/i.test(t.name))).toEqual([expect.objectContaining({ id: 'long-tones', name: 'Long tones', notes: 'mine' })]);
+    expect(s.log.find((e) => e.id === 'lt-e1').itemId).toBe('long-tones');
+    expect(s.diary.find((e) => e.id === 'd1').itemId).toBe('long-tones');
+    expect(s.plan.items[0].itemId).toBe('long-tones');
+    expect(s.plan.skipped).toEqual(['long-tones']);
+  });
+
+  it('the built-in Long tones is always there with its name (added if it went, renamed back)', () => {
+    const gone = migrate(v1());
+    gone.items = gone.items.filter((t) => t.id !== 'long-tones');
+    expect(migrate(gone).items.filter((t) => t.id === 'long-tones')).toHaveLength(1);
+    const renamed = migrate(v1());
+    renamed.items.find((t) => t.id === 'long-tones').name = 'Airy notes';
+    expect(migrate(renamed).items.find((t) => t.id === 'long-tones').name).toBe('Long tones');
+    expect(seedState().items.filter((t) => t.id === 'long-tones')).toHaveLength(1);
+    expect(seedState().items.filter((t) => t.name === 'Long tones')).toHaveLength(1);
+  });
+
   it('adds starter exercises to version 2 data once', () => {
     const s = migrate(migrate(v1()));
     expect(s.version).toBe(SCHEMA_VERSION);

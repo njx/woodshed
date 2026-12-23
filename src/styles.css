@@ -1283,6 +1283,12 @@ body:has(#view[data-tab="today"]) .metro-pill, body:has(#view[data-tab="today"])
 .card-tools { display: inline-flex; gap: 4px; margin-left: auto; flex: none; }
 .card-top .pri { margin-left: 0; }
 .card-tools .note-chip, .card-tools .rec-chip, .card-tools .tempo-chip { height: 30px; min-width: 32px; padding: 0 8px; margin: 0 !important; }
+/* Long tones' card: the tuner, tracking them */
+.tone-chip { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 30px; min-width: 32px; padding: 0 8px; border-radius: 14px; background: var(--surface-2); color: var(--good); }
+.tone-chip svg { width: 16px; height: 16px; }
+#x-long-tones { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+#x-long-tones svg { width: 18px; height: 18px; }
+#x-long-tones + .fine { margin-top: 6px; }
 .card-actions { margin-top: 8px; }
 .card-actions .keychip { flex: 1 1 auto; min-width: 0; }
 .card-actions > h2 { flex: 1; min-width: 0; margin: 0; }

@@ -5,6 +5,7 @@ import { VARY, SHAPES, SCALES, CHORDS, typeInfo, parsePattern } from '../theory.
 import { itemById, setLevel, deleteItem as dropItem } from '../practice.js';
 import { setItemStatus, refreshKeys, refreshTypes, addToToday as addItem } from '../plan.js';
 import { setTempo, clampBpm } from '../tempo.js';
+import { isBuiltin } from '../builtins.js';
 import { command, f, CommandError, type Field } from './core.js';
 import type { Category, Chart, Exercise, Id, Item, Key, KeyMode, Level, Priority, Shape, Tune, Vary } from '../types.js';
 
@@ -119,6 +120,7 @@ export function applyItem(t: Item, a: ItemFields): string[] {
   const exerciseOnly = (['key_mode', 'keys_per_session', 'category', 'use', 'vary', 'types', 'shape', 'pattern', 'abc', 'meter', 'harmony', 'as_written', 'home'] as const).filter((k) => a[k] != null);
   if (!x && exerciseOnly.length) throw new CommandError(`Only exercises have ${exerciseOnly.join(', ')}.`);
   if (a.name != null && !a.name.trim()) throw new CommandError('The name is empty.');
+  if (a.name != null && isBuiltin(t.id) && a.name.trim() !== t.name) throw new CommandError(`${t.name} is built in: its name stays.`);
   const vary = x && (a.vary || a.types || a.shape || a.pattern != null) ? varyFrom(x, a) : undefined;
 
   const did: string[] = [];
@@ -233,12 +235,14 @@ export const deleteItem = command<{ item: Id }>({
   fields: { item: f.item() },
   undoToast: true,
   ask({ item }) {
+    if (isBuiltin(item)) return null; // (it's refused)
     const t = itemById(item);
     const n = store.state.log.filter((e) => e.itemId === item).length;
     return t && n ? `Delete ${t.name} and its ${n} practice session${n > 1 ? 's' : ''}?` : null;
   },
   run({ item }, { note }) {
     const t = itemById(item)!;
+    if (isBuiltin(t.id)) throw new CommandError(`${t.name} is built in, so it can’t be deleted. Set it to Off to leave it out.`);
     const { sessions } = dropItem(t.id);
     note(`Deleted ${t.name}${sessions ? ` (and ${sessions} practice session${sessions > 1 ? 's' : ''})` : ''}`);
     return { deleted: t.name, practice_sessions_removed: sessions };

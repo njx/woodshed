@@ -20,7 +20,8 @@ import { openRecorder } from './recorder.js';
 import { exerciseKeysText, exerciseRow, rootName, takeLabel } from './exercise.js';
 import { entriesFor } from '../diary.js';
 import { openMetronome, tempoSuggestionPart } from './metronome.js';
-import { openTuner } from './tuner.js';
+import { openTuner, openLongTones } from './tuner.js';
+import { LONG_TONES } from '../builtins.js';
 import { metronome } from '../metronome.js';
 import { tuner } from '../tuning.js';
 import { writtenName } from '../pitch.js';
@@ -190,7 +191,7 @@ export class Card extends View {
           <span class="style">${it.warmup ? `for ${itemById(it.warmup)?.name || 'a tune'}` : t.type === 'exercise' ? CATEGORIES[t.category] || '' : t.style}</span>
           ${late ? html`<em class="late">overdue</em>` : nothing}
           ${priBadge(t.priority)}
-          <span class="card-tools">${this.noteChip(t)}${this.recChip(t)}${this.tempoChip(t, it)}</span>
+          <span class="card-tools">${t.id === LONG_TONES ? this.toneChip() : nothing}${this.noteChip(t)}${this.recChip(t)}${this.tempoChip(t, it)}</span>
         </div>
         ${chip !== nothing ? name : nothing}
         <div class="card-actions">
@@ -242,6 +243,10 @@ export class Card extends View {
     const card = e.currentTarget as SwipeCard;
     if (card._swiped || (e.target as Element).closest('.rating, .suggest, .tempo-chip, .add-warm')) return;
     openItem(this.item.itemId, { keys: this.item.keys, pid: this.item.pid });
+  }
+  // Long tones: the tuner, tracking them (each saved one counts as playing it).
+  toneChip() {
+    return html`<button class="tone-chip" id="card-long-tones" aria-label="Long tones with the tuner" @click=${(e: Event) => { e.stopPropagation(); openLongTones({ back: render }); }}>${raw(ICON.tuner)}</button>`;
   }
   // A note on it: today's count, and a tap to write one.
   noteChip(t: Item) {

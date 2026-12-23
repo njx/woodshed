@@ -23,6 +23,9 @@ import { renderNotation, playNotation, playbackOptions, playbackFor, openFullNot
 import { noteRows, openNote } from './diary.js';
 import { openNotationEditor } from './notation-editor.js';
 import { openRecorder } from './recorder.js';
+import { openLongTones } from './tuner.js';
+import { isBuiltin, LONG_TONES } from '../builtins.js';
+import { LONG_TONE_MS } from '../tuning.js';
 import { tempoRow, tempoSuggestionPart, openMetronome } from './metronome.js';
 import { tempoSuggestion } from '../tempo.js';
 import { SOUNDS } from '../sounds.js';
@@ -294,7 +297,7 @@ export class ExerciseSheet extends View {
   render() {
     const t = this.t, isNew = this.isNew, prog = this.prog, planItem = this.planItem;
     return html`
-      <textarea class="title-input" id="x-name" rows="1" placeholder="Exercise name" aria-label="Exercise name" enterkeyhint="done" ?autofocus=${isNew}
+      <textarea class="title-input" id="x-name" rows="1" placeholder="Exercise name" aria-label="Exercise name" enterkeyhint="done" ?autofocus=${isNew} ?readonly=${isBuiltin(t.id)}
         .value=${live(t.name)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLElement).blur(); } }}
         @input=${(e: Event) => this.rename(e.target as HTMLTextAreaElement)}></textarea>
       ${isNew ? nothing : statusControl(t, itemStatus(t), (st) => this.edit({ status: st }), (b) => this.menu(b))}
@@ -302,6 +305,8 @@ export class ExerciseSheet extends View {
         : inToday(t) ? 'In today’s set' : null,
         // (One that only goes with a tune goes into today's set with one, before it.)
         onlyWithTunes(t) ? () => this.tryThroughTune() : () => this.addToToday(), onlyWithTunes(t) ? 'Try it through a tune…' : undefined)}
+      ${t.id === LONG_TONES ? html`<button class="primary-btn" id="x-long-tones" @click=${() => this.goTo(() => openLongTones({ back: this.back }))}>${raw(ICON.tuner)}<span>Long tones with the tuner</span></button>
+        <p class="fine">Each note you hold for ${LONG_TONE_MS / 1000} seconds or more is saved, with how steady it was, and counts as playing this.</p>` : nothing}
 
       <div class="field-label row-label"><span>Notation</span>${t.vary ? html`<button class="link-btn" id="x-to-pattern" @click=${() => this.toPattern()}>Edit pattern</button>`
         : t.abc ? html`<button class="link-btn" id="x-edit-abc" @click=${() => this.editNotation()}>Edit</button>` : nothing}</div>
@@ -525,7 +530,7 @@ export class ExerciseSheet extends View {
       card && { label: 'Swap for another', fn: () => { closeSheet(); swapInToday(card); } },
       card && { label: 'Take out of today’s set', fn: () => { closeSheet(); removeFromToday(card); } },
       !t.solo && !onlyWithTunes(t) && { label: 'Try it through a tune…', fn: () => this.tryThroughTune() }, // (otherwise it's the button)
-      { label: 'Delete exercise', danger: true, fn: () => {
+      !isBuiltin(t.id) && { label: 'Delete exercise', danger: true, fn: () => {
         if (!confirm(`Delete “${t.name}” and its practice history?`)) return;
         closeSheet();
         perform(cmd.deleteItem, { item: t.id });

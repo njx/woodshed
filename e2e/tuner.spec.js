@@ -131,6 +131,39 @@ test('long tones: with tracking on, each held note is saved, and its chart shows
   await expect(page.locator('#t-track')).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('Long tones is built in: its name stays, it can’t be deleted, and each long tone saved counts as playing it @narrow', async ({ page, ui }) => {
+  await ui.start({ instruments: ['tenor'] });
+  await ui.tab('tunes');
+  await page.click('[data-lib="exercises"]');
+  await page.fill('#q', 'Long tones');
+  await page.locator('.row', { hasText: 'Long tones' }).first().click();
+  await expect(page.locator('#x-name')).toHaveValue('Long tones');
+  await expect(page.locator('#x-name')).toHaveAttribute('readonly', '');
+  await page.click('#item-menu');
+  await expect(page.locator('.menu-pop')).toBeVisible();
+  await expect(page.locator('.menu-pop button', { hasText: 'Delete' })).toHaveCount(0);
+  await page.click('#item-menu');
+  // Into today’s set, then from its card: the tuner, tracking long tones.
+  if (await page.locator('#add-today').count()) await page.click('#add-today');
+  await ui.backdrop();
+  await ui.tab('today');
+  const card = page.locator('.card[data-item-id="long-tones"]');
+  await expect(card).not.toHaveClass(/\bdone\b/);
+  await card.locator('#card-long-tones').click();
+  await expect(page.locator('#t-track')).toHaveAttribute('aria-pressed', 'true');
+  // A note held long enough is saved, and Long tones is played (once).
+  await expect.poll(async () => (await ui.saved()).state.log.filter((e) => e.itemId === 'long-tones').length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(async () => (await ui.saved()).state.longTones.length, { timeout: 15_000 }).toBeGreaterThan(1);
+  expect((await ui.saved()).state.log.filter((e) => e.itemId === 'long-tones')).toHaveLength(1);
+  await ui.backdrop();
+  await expect(card).toHaveClass(/\bdone\b/);
+  // From its details, too.
+  await card.click();
+  await page.click('#x-long-tones');
+  await expect(page.locator('#t-track')).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: test.info().outputPath('from-sheet.png') });
+});
+
 test('concert view shows octaves', async ({ page, ui }) => {
   await ui.start();
   await page.click('#today-tuner');

@@ -31,6 +31,12 @@ export function openTuner(opts: { back?: () => void } = {}) {
   });
 }
 
+// Long tones: the tuner with long-tone tracking on (from a tap, on the Long tones exercise).
+export function openLongTones(opts: { back?: () => void } = {}) {
+  openTuner(opts);
+  tuner.setTracking(true);
+}
+
 interface Reading { note: TemplateResult; cents: string; hz: string; good: boolean; near: boolean }
 // The note's length so far (sounding), or the last note's, named as written; and how steady it is.
 interface Length { label: string; secs: string; steady: string }

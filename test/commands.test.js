@@ -200,9 +200,29 @@ describe('commands', () => {
 });
 
 describe('long tones', () => {
+  const longTones = () => tune({ id: 'long-tones', type: 'exercise', name: 'Long tones', category: 'other', keyMode: 'none', keysPerSession: 1, keys: [], abc: '' });
+  it('each is practice of the built-in Long tones: played today, once (from today’s set, if it’s there)', () => {
+    setState([longTones(), tune({ name: 'Solar' })], { settings: { tunes: 1, exercises: 0 } });
+    buildPlan();
+    store.state.plan.items.push({ pid: 'p-lt', itemId: 'long-tones', bucket: 'exercise', key: null, alt: false, shift: null });
+    const first = exec(logLongTone, { midi: 58, ms: 9000, steady: null });
+    expect(first.notes).toEqual(['Long tone: B♭3, 9.0 s', 'Played Long tones']);
+    expect(store.state.log.filter((e) => e.itemId === 'long-tones')).toEqual([expect.objectContaining({ date: '2026-10-06', pid: 'p-lt' })]);
+    expect(exec(logLongTone, { midi: 60, ms: 7000, steady: null }).notes).toEqual(['Long tone: C4, 7.0 s']);
+    expect(store.state.log.filter((e) => e.itemId === 'long-tones')).toHaveLength(1);
+  });
+  it('the built-in one keeps its name and can’t be deleted', () => {
+    setState([longTones()]);
+    expect(() => exec(updateItem, { item: 'long-tones', name: 'Airy notes' })).toThrow(/built in: its name stays/);
+    exec(updateItem, { item: 'long-tones', name: 'Long tones', notes: 'low to high' }); // (the same name is fine)
+    expect(store.state.items[0]).toMatchObject({ name: 'Long tones', notes: 'low to high' });
+    expect(() => exec(deleteItem, { item: 'long-tones' })).toThrow(/can’t be deleted. Set it to Off/);
+    expect(deleteItem.ask({ item: 'long-tones' })).toBeNull();
+    expect(store.state.items).toHaveLength(1);
+  });
   it('saves one for today, with Undo', () => {
     setState([]);
-    const done = exec(logLongTone, { midi: 58, ms: 12345.6 });
+    const done = exec(logLongTone, { midi: 58, ms: 12345.6, steady: null });
     expect(store.state.longTones).toEqual([expect.objectContaining({ date: '2026-10-06', midi: 58, ms: 12346 })]);
     expect(done.notes).toEqual(['Long tone: B♭3, 12.3 s']);
     expect(logLongTone.undoToast).toBe(true);
