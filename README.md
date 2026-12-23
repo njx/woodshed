@@ -279,7 +279,11 @@ Tap **Tuner** on Today. The dial shows the note you're playing and how many cent
 it is (green within 5 cents); underneath, a trace of the last 10 seconds of sound shows how your
 pitch moves — useful for long tones, where it shows the pitch sagging as a breath runs out. The
 trace stands still while nothing's sounding (with a small gap between phrases), so a pause doesn't
-scroll away what you just played. Notes are named as written for the instrument you're viewing,
+scroll away what you just played. Under the trace, the note's length counts up in seconds while it
+sounds, then shows the last note's length and name until the next starts — for long tones. It goes
+by the clock: a moment's dropout (under a quarter second) is part of the note, the silence after it
+isn't counted, and a different note heard only briefly (a detection glitch) doesn't start a new
+count. Notes are named as written for the instrument you're viewing,
 octave and all (concert B♭3 is a C5 on tenor sax), with concert pitch underneath. The
 reference pitch (A = 440 Hz) can be changed. Pitch detection uses the YIN algorithm (`src/pitch.ts`),
 which finds the fundamental even when overtones are louder, as they often are on sax. It listens

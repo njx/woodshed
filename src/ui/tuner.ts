@@ -10,7 +10,7 @@ import type { TracePoint } from '../tuning.js';
 
 // Tuner: a dial for the note you're playing now, and a trace of the last few seconds of sound
 // underneath (handy for long tones: you can see the pitch sag at the end of a breath). It stands
-// still in a silence. Notes are named as written for the instrument being viewed, with its octave.
+// still in a silence. Under that, how long the note has lasted (then the last note's length). Notes are named as written for the instrument being viewed, with its octave.
 
 const IN_TUNE = 5; // cents either side that count as in tune
 const HOLD_MS = 600; // keep showing the last note this long after the sound stops
@@ -24,11 +24,14 @@ export function openTuner(opts: { back?: () => void } = {}) {
 }
 
 interface Reading { note: TemplateResult; cents: string; hz: string; good: boolean; near: boolean }
+// The note's length so far (sounding), or the last note's, named as written.
+interface Length { label: string; secs: string }
 
 @customElement('ws-tuner')
 export class TunerSheet extends View {
   @state() a4 = 440;
   @state() reading: Reading | null = null; // the note being played (held a moment after it stops)
+  @state() length: Length | null = null;
   @state() heard = false; // anything yet
   @state() error = false; // no microphone
   mini = false;
@@ -89,6 +92,7 @@ export class TunerSheet extends View {
         </div>
       </div>
       <canvas class="tuner-trace" id="t-trace" aria-label="Pitch over the last ${TRACE_SECONDS} seconds of sound"></canvas>
+      <p class="t-len" id="t-len">${this.length ? html`<span>${this.length.label}</span> <b>${this.length.secs}</b>` : ''}</p>
       <div class="tuner-foot">
         <span id="t-hz" class="fine">${r ? r.hz : ''}</span>
         <div class="t-a4">
@@ -103,10 +107,12 @@ export class TunerSheet extends View {
   }
 
   read(now: number) {
+    const len = tuner.lengths.length;
+    const view = store.state.settings.view;
+    this.length = len && { label: len.sounding ? 'This note' : `Last note, ${writtenNote(len.midi, view)}`, secs: `${(len.ms / 1000).toFixed(1)} s` };
     const last = tuner.last;
     if (last) this.heard = true;
     if (!last || now - last.at >= HOLD_MS) { this.reading = null; return; }
-    const view = store.state.settings.view;
     const c = Math.round(last.cents);
     this.reading = {
       // The note and its octave as written (for a transposing instrument, with concert pitch under it).

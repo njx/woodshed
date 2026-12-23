@@ -27,6 +27,38 @@ test('the tuner names notes as written for the instrument, octave and all, and f
   await expect.poll(async () => (await ui.saved()).state.settings.a4).toBe(441);
 });
 
+test('the tuner times each note: running while it sounds, then the last note’s length, until the next', async ({ page, ui }) => {
+  await ui.start({ instruments: ['tenor'] });
+  // Everything the length line shows.
+  await page.evaluate(() => {
+    window.lens = [];
+    new MutationObserver(() => {
+      const t = document.getElementById('t-len')?.textContent.replace(/\s+/g, ' ').trim();
+      if (t && t !== window.lens.at(-1)) window.lens.push(t);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await page.click('#today-tuner');
+  // The fake mic: B♭3 (a written C5) for 2.5 s, half a second’s rest, D4 (E5) for 3 s, a rest.
+  const lastOf = (note) => page.evaluate((note) => window.lens.filter((t) => t.startsWith(`Last note, ${note} `)).map((t) => parseFloat(t.split(' ').at(-2))), note);
+  await expect.poll(() => lastOf('C5'), { timeout: 15_000 }).not.toEqual([]);
+  await expect.poll(() => lastOf('E5'), { timeout: 15_000 }).not.toEqual([]);
+  const lens = await page.evaluate(() => window.lens);
+  // Whole notes (a reading that began mid-note would be shorter), without the rest after.
+  expect(Math.max(...await lastOf('C5'))).toBeGreaterThanOrEqual(2.3);
+  expect(Math.max(...await lastOf('C5'))).toBeLessThanOrEqual(2.6);
+  expect(Math.max(...await lastOf('E5'))).toBeGreaterThanOrEqual(2.8);
+  expect(Math.max(...await lastOf('E5'))).toBeLessThanOrEqual(3.1);
+  // While a note sounds, its length counts up in tenths, and starts again for the next one.
+  const running = lens.filter((t) => t.startsWith('This note ')).map((t) => parseFloat(t.split(' ').at(-2)));
+  expect(running.length).toBeGreaterThan(20);
+  expect(lens.every((t) => /^(This note|Last note, [A-G][♭♯]?\d) \d+\.\d s$/.test(t))).toBe(true);
+  const restarts = running.filter((v, i) => i && v < running[i - 1]);
+  expect(restarts.length).toBeGreaterThanOrEqual(1);
+  expect(Math.min(...restarts)).toBeLessThan(0.5);
+  // The last note stays until the next one starts (not cleared by the rest).
+  await expect(page.locator('#t-len')).not.toBeEmpty();
+});
+
 test('concert view shows octaves', async ({ page, ui }) => {
   await ui.start();
   await page.click('#today-tuner');

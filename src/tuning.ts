@@ -1,13 +1,13 @@
 import { store } from './store.js';
 import { openMic } from './media.js';
-import { detectPitch, noteOf, PitchTrace } from './pitch.js';
+import { detectPitch, noteOf, PitchTrace, NoteTimer } from './pitch.js';
 import { acquireAudio, onAudioReset, matchSampleRate, type Audio } from './audio.js';
 import { keepAwake } from './keepawake.js';
 
 export interface TunerState { running: boolean; error: boolean; mini: boolean }
 /** A reading: the nearest note (concert MIDI), how far off (cents), the frequency, and when (performance.now()). */
 export interface TunerReading { midi: number; cents: number; hz: number; at: number }
-export type { TracePoint } from './pitch.js';
+export type { TracePoint, NoteLength } from './pitch.js';
 
 // The tuner's listening, apart from how it's shown: the full tuner (ui/tuner.js) and the mini one
 // that stays on screen while you go through today's set both read from here. It listens until
@@ -28,12 +28,14 @@ let releaseAwake: (() => void) | null = null;
 let gen = 0; // each start; a mic request that answers after a stop (or a restart) is let go
 let last: TunerReading | null = null; // { midi, cents, hz, at } (at: performance.now())
 const trace = new PitchTrace(TRACE_SECONDS); // (its clock runs only while a note sounds)
+const lengths = new NoteTimer(); // how long the note sounding (or the last one) lasted
 
 export const tuner = {
   get state(): TunerState { return { ...st }; },
-  // The latest reading (or null), and the last few seconds of them.
+  // The latest reading (or null), the last few seconds of them, and how long the note's lasted.
   get last(): TunerReading | null { return last; },
   trace,
+  lengths,
   subscribe(fn: (s: TunerState) => void) {
     listeners.add(fn);
     return () => listeners.delete(fn);
@@ -140,6 +142,7 @@ function teardown() {
   releaseAwake = null;
   last = null;
   trace.clear();
+  lengths.clear();
 }
 
 function detect() {
@@ -154,7 +157,9 @@ function detect() {
     const cents = last && last.midi === n.midi && now - last.at < 200 ? last.cents * 0.6 + n.cents * 0.4 : n.cents;
     last = { midi: n.midi, cents, hz: p.hz, at: now };
     trace.add(now, { midi: n.midi, cents });
+    lengths.add(now, n);
   } else {
     trace.add(now, null);
+    lengths.add(now, null);
   }
 }

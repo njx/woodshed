@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectPitch, noteOf, concertName, writtenName, writtenNote, PitchTrace } from '../src/pitch.js';
+import { detectPitch, noteOf, concertName, writtenName, writtenNote, PitchTrace, NoteTimer } from '../src/pitch.js';
 
 const SR = 48000;
 const N = 2048;
@@ -105,5 +105,64 @@ describe('the pitch trace', () => {
     const tr = new PitchTrace(2);
     for (let t = 0; t <= 5000; t += 30) tr.add(t, A);
     expect(tr.now - tr.points[0].t).toBeLessThanOrEqual(2000);
+  });
+});
+
+describe('the note-length timer', () => {
+  const A = { midi: 69 }, B = { midi: 71 }, A5 = { midi: 81 };
+  const play = (tm, from, to, r, step = 30) => { for (let t = from; t <= to; t += step) tm.add(t, r); };
+  it('counts while a note sounds, then keeps its length (without the silence after) until the next', () => {
+    const tm = new NoteTimer();
+    expect(tm.length).toBeNull();
+    play(tm, 0, 600, A);
+    expect(tm.length).toEqual({ midi: 69, ms: 600, sounding: true });
+    play(tm, 630, 3000, null); // a long silence
+    expect(tm.length).toEqual({ midi: 69, ms: 600, sounding: false });
+    play(tm, 3030, 3150, B); // the next note, once it's clearly there
+    expect(tm.length).toEqual({ midi: 71, ms: 120, sounding: true });
+  });
+  it('a dropout shorter than a pause is part of the note; a pause starts a new count', () => {
+    const tm = new NoteTimer();
+    play(tm, 0, 600, A);
+    play(tm, 630, 780, null); // (heard again within a pause: 630 to 840)
+    play(tm, 840, 1200, A);
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: true });
+    play(tm, 1230, 1230 + PitchTrace.PAUSE_MS + 30, null);
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: false });
+    play(tm, 1600, 2050, A); // the same note again: a new one
+    expect(tm.length).toEqual({ midi: 69, ms: 450, sounding: true });
+  });
+  it('a change of note starts a new count', () => {
+    const tm = new NoteTimer();
+    play(tm, 0, 900, A);
+    play(tm, 930, 1500, B);
+    expect(tm.length).toEqual({ midi: 71, ms: 570, sounding: true });
+    play(tm, 1530, 2000, null);
+    expect(tm.length).toEqual({ midi: 71, ms: 570, sounding: false });
+  });
+  it('a glitch (another note for a moment) doesn’t split a note, or start one in a silence', () => {
+    const tm = new NoteTimer();
+    play(tm, 0, 600, A);
+    play(tm, 630, 690, A5); // an octave jump, for a few readings
+    play(tm, 720, 1200, A);
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: true });
+    play(tm, 1230, 1260, B); // at the end of the note
+    play(tm, 1290, 2000, null);
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: false });
+    tm.add(2030, B); // a stray reading in the silence
+    play(tm, 2060, 3000, null);
+    expect(tm.length).toEqual({ midi: 69, ms: 1200, sounding: false });
+  });
+  it('goes by real time: a stall in the readings still counts', () => {
+    const tm = new NoteTimer();
+    play(tm, 0, 300, A);
+    tm.add(1300, A); // nothing for a second (the page busy), still the note
+    expect(tm.length.ms).toBe(1300);
+  });
+  it('clears', () => {
+    const tm = new NoteTimer();
+    play(tm, 0, 600, A);
+    tm.clear();
+    expect(tm.length).toBeNull();
   });
 });

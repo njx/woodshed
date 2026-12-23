@@ -115,3 +115,52 @@ export class PitchTrace {
     this.at = this.silentSince = null;
   }
 }
+
+/** How long a note lasted (or has so far): its concert MIDI note, milliseconds, and whether it's still sounding. */
+export interface NoteLength { midi: number; ms: number; sounding: boolean }
+// The tuner's note-length timer: how long the note you're playing has lasted so far, then how
+// long the last one lasted, until the next starts. It goes by real time (unlike the trace's clock,
+// which skips silences and stalls). A note ends at the last moment it was heard, so the silence
+// after it isn't counted; a dropout shorter than a pause (PitchTrace.PAUSE_MS) is part of the
+// note. A different note heard only briefly (a detection glitch) doesn't start a new one.
+type Heard = { midi: number; start: number; heard: number };
+export class NoteTimer {
+  static GLITCH_MS = 100; // a different note heard for less than this: a glitch
+  private note: Heard | null = null; // sounding
+  private maybe: Heard | null = null; // a different note, not yet heard long enough to count
+  private ended: { midi: number; ms: number } | null = null;
+  private silentSince: number | null = null;
+  add(t: number, reading: { midi: number } | null): void {
+    if (!reading) {
+      this.silentSince ??= t;
+      if (t - this.silentSince >= PitchTrace.PAUSE_MS) this.end();
+      return;
+    }
+    if (this.silentSince != null && t - this.silentSince >= PitchTrace.PAUSE_MS) this.end();
+    this.silentSince = null;
+    if (this.note?.midi === reading.midi) {
+      this.note.heard = t;
+      this.maybe = null;
+      return;
+    }
+    if (this.maybe?.midi === reading.midi) this.maybe.heard = t;
+    else this.maybe = { midi: reading.midi, start: t, heard: t };
+    if (this.maybe.heard - this.maybe.start >= NoteTimer.GLITCH_MS) {
+      const next = this.maybe;
+      this.end();
+      this.note = next;
+    }
+  }
+  // The note sounding, or else the last one (null before any).
+  get length(): NoteLength | null {
+    if (this.note) return { midi: this.note.midi, ms: this.note.heard - this.note.start, sounding: true };
+    return this.ended && { ...this.ended, sounding: false };
+  }
+  clear(): void {
+    this.note = this.maybe = this.ended = this.silentSince = null;
+  }
+  private end(): void {
+    if (this.note) this.ended = { midi: this.note.midi, ms: this.note.heard - this.note.start };
+    this.note = this.maybe = null;
+  }
+}
