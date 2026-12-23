@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { store } from '../src/store.js';
-import { stepUp, stepDown, tempoSuggestion, setTempo, tapBpm } from '../src/tempo.js';
-import { markPlayed, rate } from '../src/practice.js';
+import { stepUp, stepDown, tempoSuggestion, setTempo, tapBpm, tempoByKey, keyTempo } from '../src/tempo.js';
+import { exec } from '../src/commands/core.js';
+import { updateItem } from '../src/commands/index.js';
+import { normalize } from '../src/store.js';
+import { markPlayed, rate, playTempo } from '../src/practice.js';
 import { freezeToday, tune, setState, entry } from './helpers.js';
 
 beforeEach(() => freezeToday());
@@ -83,5 +86,55 @@ describe('tap tempo', () => {
     expect(tapBpm([0])).toBe(null);
     expect(tapBpm([0, 500, 1000, 1500])).toBe(120);
     expect(tapBpm([0, 500, 4000, 4600])).toBe(100);
+  });
+});
+
+describe('a tempo for each key (scales and arpeggios)', () => {
+  const ex = (over = {}) => tune({ type: 'exercise', name: 'Scale workout', category: 'scale', keyMode: 'weak', keysPerSession: 2, keys: [], abc: '', tempo: 80, ...over });
+  it('is for scales and arpeggios played in keys', () => {
+    expect(tempoByKey(ex())).toBe(true);
+    expect(tempoByKey(ex({ category: 'arpeggio' }))).toBe(true);
+    expect(tempoByKey(ex({ category: 'pattern' }))).toBe(false);
+    expect(tempoByKey(ex({ keyMode: 'none' }))).toBe(false);
+    expect(tempoByKey(tune({ name: 'Solar' }))).toBe(false);
+  });
+  it('each key keeps the last tempo set for it; keys new to it start at the exercise’s, which follows the last one set', () => {
+    const t = ex();
+    setState([t]);
+    const x = store.state.items[0];
+    expect(keyTempo(x, 4)).toBe(80);
+    exec(updateItem, { item: x.id, tempo: 92, tempo_key: 4, tempo_today: true });
+    exec(updateItem, { item: x.id, tempo: 84, tempo_key: 8, tempo_today: true });
+    expect(x.keyTempos).toEqual({ 4: 92, 8: 84 });
+    expect([keyTempo(x, 4), keyTempo(x, 8), keyTempo(x, 16), keyTempo(x, 1)]).toEqual([92, 84, 92, 84]); // (16: E minor’s root, E)
+    expect(playTempo(x, null, 4)).toBe(92);
+    // Another kind of exercise: one tempo.
+    const p = ex({ id: 'p', category: 'pattern' });
+    setState([p]);
+    exec(updateItem, { item: 'p', tempo: 100, tempo_key: 4 });
+    expect(store.state.items[0].keyTempos).toBeUndefined();
+    expect(store.state.items[0].tempo).toBe(100);
+  });
+  it('a session records the tempo in each of its keys, and one changed today changes it', () => {
+    const t = ex({ id: 's', keyTempos: { 4: 92 } });
+    setState([t]);
+    markPlayed('s', { keys: [4, 9] });
+    expect(store.state.log[0]).toMatchObject({ keys: [4, 9], keyBpm: [92, 80] });
+    exec(updateItem, { item: 's', tempo: 76, tempo_key: 9, tempo_today: true });
+    expect(store.state.log[0].keyBpm).toEqual([92, 76]);
+  });
+  it('nudging a key’s tempo is one undo; no speed-up suggestions (a rating is for all the keys)', () => {
+    const t = ex({ id: 's' });
+    setState([t]);
+    expect(updateItem.coalesce({ item: 's', tempo: 81, tempo_key: 4, tempo_today: true })).toBe('tempo:s:4');
+    expect(updateItem.coalesce({ item: 's', tempo: 81, tempo_key: 9, tempo_today: true })).toBe('tempo:s:9');
+    markPlayed('s', { keys: [4] }); rate('s', 'solid');
+    expect(tempoSuggestion(store.state.items[0])).toBeNull();
+  });
+  it('checked on load', () => {
+    const s = normalize({ version: 17, items: [ex({ id: 's', keyTempos: { 4: 92, 13: 50, 5: 'x', 7: 999 } })], log: [entry('s', '2026-10-01', { keys: [4, 9], keyBpm: [92, null] }), entry('s', '2026-10-02', { keys: [4], keyBpm: [1, 2] })], settings: {} });
+    expect(s.items[0].keyTempos).toEqual({ 4: 92 }); // (out of range: dropped)
+    expect(s.log[0].keyBpm).toEqual([92, null]);
+    expect(s.log[1].keyBpm).toBeUndefined(); // (not one for each key)
   });
 });

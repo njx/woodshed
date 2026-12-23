@@ -3,19 +3,23 @@ import { itemById, playTempo } from '../practice.js';
 import { todayItem } from '../plan.js';
 import { chartChords } from '../bass.js';
 import { metronome, takeAwayStop } from '../metronome.js';
-import { clampBpm, tapBpm, MIN_BPM, MAX_BPM } from '../tempo.js';
-import { ICON, render, toast, perform } from './shell.js';
+import { clampBpm, tapBpm, tempoByKey, keyTempo, MIN_BPM, MAX_BPM } from '../tempo.js';
+import { CYCLE_OF_FOURTHS } from '../constants.js';
+import { ICON, render, toast, perform, kn } from './shell.js';
 import * as cmd from '../commands/index.js';
 import { customElement, property, state } from 'lit/decorators.js';
 import { View, html, nothing, live, raw, openSheetView, segButtons } from './lit.js';
 import type { Click } from '../metronome.js';
-import type { Id, Item, PlanItem } from '../types.js';
+import type { Id, Item, Key, PlanItem } from '../types.js';
 import type { tempoSuggestion } from '../tempo.js';
 
 // Metronome sheet. Opened for a tune or exercise (opts.itemId), its tempo is that item's working
-// tempo: changing it here changes the item's. For a warm-up in today's set (opts.pid), the
-// warm-up's own tempo.
-export function openMetronome(opts: { itemId?: Id | null; pid?: Id; back?: () => void } = {}) {
+// tempo (a scale or arpeggio's in the key picked): changing it here changes the item's. For a
+// warm-up in today's set (opts.pid), the warm-up's own tempo.
+// A scale or arpeggio (see tempo.ts tempoByKey) has a tempo in each key: it opens in one (opts.key,
+// or the one it was last in, or the first of opts.keys or today's keys), with the others to pick.
+const lastKey = new Map<Id, Key>();
+export function openMetronome(opts: { itemId?: Id | null; pid?: Id; keys?: Key[]; key?: Key | null; back?: () => void } = {}) {
   const ms = metronome.state;
   // Opened without an item (the Today circle) while it's running for one: that's the metronome
   // that's on, so it opens as that item's (and can be stopped).
@@ -25,6 +29,14 @@ export function openMetronome(opts: { itemId?: Id | null; pid?: Id; back?: () =>
   const el = document.createElement('ws-metronome') as MetronomeSheet;
   el.item = itemId ? itemById(itemId) ?? null : null;
   el.warmup = (pid && store.state.plan?.items.find((i) => i.pid === pid && i.itemId === itemId && i.warmup)) || null; // (one gone since: the item's own)
+  const item = el.item;
+  if (item && tempoByKey(item) && !el.warmup) {
+    const first = (opts.keys?.length ? opts.keys : todayItem(item)?.keys ?? []).map((k) => k % 12);
+    const saved = CYCLE_OF_FOURTHS.filter((k) => item.keyTempos?.[k] != null);
+    el.keys = [...new Set([...first, ...(opts.key != null ? [opts.key % 12] : []), ...saved])];
+    const last = lastKey.get(item.id);
+    el.key = opts.key != null ? opts.key % 12 : last != null && el.keys.includes(last) ? last : el.keys[0] ?? null;
+  }
   openSheetView(el, () => { render(); opts.back?.(); });
 }
 
@@ -32,6 +44,8 @@ export function openMetronome(opts: { itemId?: Id | null; pid?: Id; back?: () =>
 export class MetronomeSheet extends View {
   @property({ attribute: false }) item: Item | null = null;
   @property({ attribute: false }) warmup: PlanItem | null = null; // a warm-up in today's set (item is the exercise)
+  @property({ attribute: false }) keys: Key[] = []; // a scale or arpeggio's keys to pick from (concert roots)
+  @state() key: Key | null = null; // …and the one its tempo is for
   @state() bpm = 100;
   @state() beats = 4;
   private taps: number[] = [];
@@ -59,11 +73,18 @@ export class MetronomeSheet extends View {
   }
   // Running for this (its item, or none; and the same warm-up, or not one).
   mine() { const ms = metronome.state; return ms.running && ms.itemId === (this.item?.id ?? null) && ms.pid === this.warmup?.pid; }
-  tempo() { return this.item ? playTempo(this.item, this.warmup) : null; }
-  // Its tempo changed: the item's working tempo, or the warm-up's own.
+  tempo() { return this.item ? playTempo(this.item, this.warmup, this.key) : null; }
+  // Its tempo changed: the item's working tempo (a scale or arpeggio's in its key), or the warm-up's own.
   saveTempo(bpm: number) {
     if (this.warmup) perform(cmd.setWarmupTempo, { entry: this.warmup.pid, tempo: bpm });
-    else perform(cmd.updateItem, { item: this.item!.id, tempo: bpm, tempo_today: true });
+    else perform(cmd.updateItem, { item: this.item!.id, tempo: bpm, tempo_today: true, ...(this.key != null ? { tempo_key: this.key } : {}) });
+  }
+  // Another key of a scale or arpeggio: its tempo.
+  pickKey(k: Key) {
+    this.key = k;
+    lastKey.set(this.item!.id, k);
+    const b = this.tempo();
+    if (b) { this.bpm = b; if (this.mine()) metronome.setBpm(b); }
   }
   bassOn() { return this.mine() && !!metronome.state.bass; }
   // The bass, as it is while it's running for this; otherwise as set (for a tune with a chart).
@@ -117,6 +138,8 @@ export class MetronomeSheet extends View {
     const running = this.mine();
     return html`
       <p class="eyebrow">Metronome${item ? ` · ${item.name}` : ''}${this.warmup ? ` · warm-up for ${itemById(this.warmup.warmup!)?.name ?? 'a tune'}` : ''}</p>
+      ${this.keys.length ? html`<div class="metro-keys" id="m-keys"><span class="field-label">Tempo in</span>
+        <div class="chips wrap">${this.keys.map((k) => html`<button class="chip ${k === this.key ? 'on' : ''}" data-key=${k} aria-pressed=${String(k === this.key)} @click=${() => this.pickKey(k)}>${kn(k)}<small>${keyTempo(this.item!, k) ?? '–'}</small></button>`)}</div></div>` : nothing}
       <div class="metro-dots" id="m-dots">${Array.from({ length: this.beats }, (_, i) => html`<i class=${i === 0 && this.beats > 1 ? 'accent' : ''}></i>`)}</div>
       <div class="metro-bpm">
         ${[-5, -1].map((d) => html`<button data-step=${d} aria-label="${-d} slower" @click=${() => this.setBpm(this.bpm + d)}>−${-d}</button>`)}

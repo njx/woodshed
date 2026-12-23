@@ -146,3 +146,32 @@ test('opened for another tune, the metronome’s controls don’t change one run
   await ui.backdrop();
   await expect(page.locator('#today-metro .hd-live')).toHaveText(bpm); // still the first one's tempo
 });
+
+test('a scale or arpeggio keeps a tempo for each key @narrow', async ({ page, ui }) => {
+  await ui.start();
+  const card = page.locator('.card.b-exercise', { has: page.locator('h2', { hasText: 'Major 7 arpeggio' }) });
+  await expect(card.locator('.keychip')).toContainText('In B · F · D♭ · A♭');
+  // The metronome opens in today's first key, with the others to pick.
+  await card.locator('.tempo-chip').click();
+  await expect(page.locator('#m-keys [data-key]')).toHaveText(['B–', 'F–', 'D♭–', 'A♭–']);
+  await expect(page.locator('#m-keys .chip.on')).toContainText('B');
+  await page.click('[data-step="5"]');
+  await expect(page.locator('#m-bpm')).toHaveText('105');
+  // A key without one yet starts at the last one set; changing it leaves the others.
+  await page.click('#m-keys [data-key="5"]');
+  await expect(page.locator('#m-bpm')).toHaveText('105');
+  for (let i = 0; i < 2; i++) await page.click('[data-step="-5"]');
+  await page.click('#m-keys [data-key="11"]');
+  await expect(page.locator('#m-bpm')).toHaveText('105');
+  await expect(page.locator('#m-keys [data-key]')).toHaveText(['B105', 'F95', 'D♭95', 'A♭95']);
+  await ui.expectNoSideScroll();
+  await ui.backdrop();
+  await expect(card.locator('.tempo-chip')).toHaveText('95–105');
+  // Its details: the tempo in the key shown, and each key's.
+  await card.locator('h2').click();
+  await expect(page.locator('.sheet .tempo-row')).toContainText('105 bpm in B');
+  await expect(page.locator('#x-key-tempos')).toHaveText('Each key keeps its own tempo: F 95 · B 105. Keys new to it start at 95.');
+  // Played: the session has each key's tempo.
+  await page.click('#x-log');
+  await expect(page.locator('.history-list li').first()).toContainText('105 / 95 / 95 / 95 bpm');
+});

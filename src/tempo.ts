@@ -1,6 +1,6 @@
 import { store } from './store.js';
 import { todaysEntry, latestPerDay } from './practice.js';
-import type { Item, LogEntry } from './types.js';
+import type { Exercise, Item, LogEntry } from './types.js';
 
 // Working tempo per tune or exercise (t.tempo, in quarter-note BPM) and an optional goal
 // (t.goalTempo). Each logged session records the tempo it was played at (entry.bpm).
@@ -32,8 +32,24 @@ export function setTempo(t: Item, bpm: number | null | undefined, { nextTime = f
   }
 }
 
+// Scale and arpeggio exercises practiced in keys keep a tempo for each key (concert root): the
+// last one set for it. A key without one yet starts at the exercise's tempo, which follows the
+// last one set for any key. (No suggestions to speed up or slow down for these yet: a session's
+// rating is for all its keys.)
+export const tempoByKey = (t: Item): t is Exercise =>
+  t.type === 'exercise' && (t.category === 'scale' || t.category === 'arpeggio') && t.keyMode !== 'none' && !t.fromTune && !t.tunesOnly;
+export const keyTempo = (t: Item, root: number): number | null => (tempoByKey(t) ? t.keyTempos?.[root % 12] : undefined) ?? t.tempo ?? null;
+export function setKeyTempo(t: Exercise, root: number, bpm: number, { nextTime = false } = {}): void {
+  const r = root % 12, b = clampBpm(bpm);
+  t.keyTempos = { ...t.keyTempos, [r]: b };
+  setTempo(t, b, { nextTime });
+  // Today's session in that key: at this tempo.
+  const e = todaysEntry(t.id);
+  if (e?.keys?.includes(r) && !nextTime) e.keyBpm = e.keys.map((k, i) => (k === r ? b : e.keyBpm?.[i] ?? null));
+}
+
 export function tempoSuggestion(t: Item, log: LogEntry[] = store.state.log) {
-  if (!t.tempo) return null;
+  if (!t.tempo || tempoByKey(t)) return null;
   const recent = latestPerDay(log
     // (Not counting plays as a warm-up: those were at the tune's tempo.)
     .filter((e) => e.itemId === t.id && !e.warmup && e.bpm === t.tempo && (e.at || 0) >= (t.tempoSetAt || 0))

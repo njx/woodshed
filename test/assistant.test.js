@@ -291,3 +291,14 @@ describe('chords and warm-ups', () => {
     expect(e.types).toHaveLength(3);
   });
 });
+
+describe('a scale or arpeggio’s tempo in each key', () => {
+  it('shows it, and sets one key’s', () => {
+    setState([tune({ id: 's', type: 'exercise', name: 'Scales', category: 'scale', keyMode: 'weak', keysPerSession: 2, keys: [], abc: '', tempo: 80, keyTempos: { 3: 72 } })]);
+    expect(runTool('get_item', { item: 's' })).toMatchObject({ tempo: 80, tempo_in_key: { 'E♭': 72 } });
+    runTool('update_item', { item: 's', tempo: 90, tempo_key: 'F' });
+    expect(store.state.items[0].keyTempos).toEqual({ 3: 72, 5: 90 });
+    markPlayed('s', { keys: [3, 7] });
+    expect(runTool('get_item', { item: 's' }).history[0]).toMatchObject({ keys: ['E♭', 'G'], tempo_in_each_key: [72, 90] });
+  });
+});

@@ -61,6 +61,12 @@ function item(t: Raw, ids: Set<Id>): Item | null {
     if (int(t.home, 1, 23) == null) delete t.home; // the key it's written in (see abc.js homeKey)
     if (t.asWritten) t.asWritten = true; // notation shown only in C (see ui/exercise.js)
     else delete t.asWritten;
+    // A scale or arpeggio's tempo in each key (see tempo.ts).
+    if (t.keyTempos && typeof t.keyTempos === 'object') {
+      const kt: Record<number, number> = {};
+      for (let k = 0; k < 12; k++) { const b = int(Math.round(t.keyTempos[k]), 10, 400); if (b != null) kt[k] = b; }
+      if (Object.keys(kt).length) t.keyTempos = kt; else delete t.keyTempos;
+    } else delete t.keyTempos;
   } else {
     t.keys = keyList(t.keys, 23);
     t.style = str(t.style || 'Standard', 60);
@@ -123,6 +129,8 @@ function logEntry(e: Raw, ids: Set<Id>): LogEntry | null {
   if (e.warmup != null && !ids.has(e.warmup)) delete e.warmup;
   e.rating = oneOf(e.rating, RATINGS.map((r) => r.v), null);
   e.bpm = e.bpm == null ? null : int(Math.round(e.bpm), 10, 400);
+  if (Array.isArray(e.keyBpm) && e.keys?.length === e.keyBpm.length) e.keyBpm = e.keyBpm.map((b: unknown) => (b == null ? null : int(Math.round(Number(b)), 10, 400)));
+  else delete e.keyBpm;
   e.alt = !!e.alt;
   e.shift = int(e.shift, -11, 11);
   const prev = e.prev && typeof e.prev === 'object' ? e.prev : {};

@@ -218,6 +218,12 @@ After you rate a session:
 Accepting a suggestion changes the working tempo for next time; today's session keeps the tempo
 you actually played. Nudging the metronome while you practice updates today's session too.
 
+**Scales and arpeggios** played in keys keep a tempo for **each key**: the last one you set for it.
+Their metronome has the keys to pick (today's, and any with a tempo), each with its tempo; a key
+without one starts at the last tempo you set. The card shows today's keys' tempos (95–105), the
+details the tempo in the key shown and each key's, and a session saves each key's tempo. There are
+no speed-up suggestions for these, since a session's rating is for all its keys.
+
 Notation: tap ⤢ on any exercise's notation for **full screen**, sideways and bigger (on a phone
 held upright the page is turned for you; turn the phone to read it), with Play. Generated notation shows
 **chord symbols** over the notes, in the key shown: chord arpeggios their chord, scales the chord
@@ -514,7 +520,7 @@ Layout:
 - `src/store.ts`, `src/db.ts`: app state, schema migrations, IndexedDB persistence
 - `src/keys.ts`, `src/dates.ts`: key names and transposition, calendar-day helpers
 - `src/keystats.ts`: key familiarity and choosing exercise keys
-- `src/tempo.ts`, `src/metronome.ts`: working tempos and suggestions; the metronome engine
+- `src/tempo.ts`, `src/metronome.ts`: working tempos (and scales' and arpeggios' in each key) and suggestions; the metronome engine
 - `src/audio.ts`, `src/audiosession.ts`: the one AudioContext everything plays and listens through
   (metronome, bass, notation, tuner, recorder), kept running through the phone's interruptions; the
   iPhone's audio session

@@ -6,6 +6,7 @@ import { concertName, writtenNote } from '../pitch.js';
 import { toneDays } from '../longtones.js';
 import { keyName } from '../keys.js';
 import { itemStats, itemById, isDue, planEntry, playTempo } from '../practice.js';
+import { tempoByKey, keyTempo } from '../tempo.js';
 import { ensurePlan } from '../plan.js';
 import { chartFor } from '../charts.js';
 import { chartToText, chartShift, usesSharps, progressions, noteName } from '../chords.js';
@@ -67,6 +68,8 @@ function itemSummary(t: Item, stats: ReturnType<typeof itemStats>) {
     times_played: s?.count || 0,
     due: isDue(t, stats),
     tempo: t.tempo || null,
+    // A scale or arpeggio: its tempo in each key (others start at tempo).
+    ...(tempoByKey(t) && t.keyTempos ? { tempo_in_key: Object.fromEntries(Object.entries(t.keyTempos).map(([k, b]) => [rootName(Number(k)), b])) } : {}),
   };
 }
 
@@ -107,6 +110,7 @@ function planSummary() {
       keys: it.keys?.map(rootName),
       ...(it.types?.length && t.vary ? { types: it.types.map((id) => typeLabel(t.vary!.kind, id)) } : {}),
       tempo: playTempo(t, it), // (a warm-up's own)
+      ...(tempoByKey(t) && !it.warmup && it.keys?.length ? { tempo_in_each_key: it.keys.map((k) => keyTempo(t, k)) } : {}),
       ...(it.warmup ? { warm_up_for: itemById(it.warmup)?.name } : {}),
       ...(it.prog ? { progression: it.prog.name } : {}),
       played: !!e,
@@ -248,7 +252,7 @@ export const QUERIES: Command[] = [
         .filter((e) => e.itemId === t.id)
         .sort((x, y) => y.date.localeCompare(x.date))
         .slice(0, 12)
-        .map((e) => ({ date: e.date, keys: entryKeys(e).map(t.type === 'tune' ? writtenName : rootName), rating: e.rating, tempo: e.bpm || null }));
+        .map((e) => ({ date: e.date, keys: entryKeys(e).map(t.type === 'tune' ? writtenName : rootName), rating: e.rating, tempo: e.bpm || null, ...(e.keyBpm ? { tempo_in_each_key: e.keyBpm } : {}) }));
       return {
         ...itemSummary(t, stats),
         goal_tempo: t.goalTempo || null,

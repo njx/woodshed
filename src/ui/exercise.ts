@@ -27,7 +27,8 @@ import { openLongTones } from './tuner.js';
 import { isBuiltin, LONG_TONES } from '../builtins.js';
 import { LONG_TONE_MS } from '../tuning.js';
 import { tempoRow, tempoSuggestionPart, openMetronome } from './metronome.js';
-import { tempoSuggestion } from '../tempo.js';
+import { tempoSuggestion, tempoByKey } from '../tempo.js';
+import { CYCLE_OF_FOURTHS } from '../constants.js';
 import { SOUNDS } from '../sounds.js';
 import { metronome } from '../metronome.js';
 import { customElement, state } from 'lit/decorators.js';
@@ -172,7 +173,8 @@ export class ExerciseSheet extends View {
   // The scale or chord type shown: today's for the key shown, or the first one turned on.
   typeFor(root: Key): string | undefined { return this.todayTypes()[this.todayKeys.indexOf(root)] ?? this.todayTypes()[0] ?? this.t.vary?.types[0]; }
   // Its tempo: its own, or as a warm-up, the warm-up's (the tempo row, notation, bass and takes use it).
-  tempo() { return playTempo(this.t, this.forTune ? this.planItem : null); }
+  // (A scale or arpeggio's in the key shown.)
+  tempo() { return this.forTune ? playTempo(this.t, this.planItem) : playTempo(this.t, null, tempoByKey(this.t) ? this.previewRoot : null); }
   // The metronome's (and bass's) target: the exercise, and which warm-up it is.
   warmPid() { return this.forTune ? this.planItem!.pid : undefined; }
   // A lick played over part of a progression: in which key only its first so many chords (all of
@@ -323,11 +325,19 @@ export class ExerciseSheet extends View {
 
       ${isNew ? nothing : this.forTune
         ? html`<div data-item-id=${t.id}>${tempoRow({ id: t.id, tempo: this.tempo() }, () => this.openMetronome(), 'warm-up tempo')}<p class="fine">It started at ${this.forTune.name}’s tempo; changing one doesn’t change the other.</p></div>`
+        : tempoByKey(t as Item) ? html`<div data-item-id=${t.id}>${tempoRow({ id: t.id, tempo: this.tempo(), goalTempo: t.goalTempo }, () => this.openMetronome(), `in ${kn(this.previewRoot)}`)}${this.keyTempos()}</div>`
         : html`<div data-item-id=${t.id}>${tempoRow(t, () => this.openMetronome())}${tempoSuggestionPart(t, tempoSuggestion(t), () => this.requestUpdate())}</div>`}
       ${isNew || !canRecord() ? nothing : this.takes()}
       <ws-exercise-settings .sheet=${this}></ws-exercise-settings>
       ${isNew ? html`<button class="primary-btn" id="x-save" @click=${() => this.add()}>Add exercise</button>` : this.history()}
     `;
+  }
+  // A scale or arpeggio's tempo in each key it has one for.
+  keyTempos() {
+    const t = this.t as Exercise, keys = CYCLE_OF_FOURTHS.filter((k) => t.keyTempos?.[k] != null);
+    return html`<p class="fine" id="x-key-tempos">${keys.length
+      ? html`Each key keeps its own tempo: ${keys.map((k) => `${kn(k)} ${t.keyTempos![k]}`).join(' · ')}. Keys new to it start at ${t.tempo}.`
+      : 'Each key keeps its own tempo: set it in the metronome, in that key.'}</p>`;
   }
   updated() {
     // The name field wraps onto as many lines as it needs (it stays a single line of text).
@@ -338,7 +348,8 @@ export class ExerciseSheet extends View {
   }
   // Opening the metronome leaves this sheet; it comes back afterwards.
   openMetronome() {
-    this.goTo(() => openMetronome({ itemId: this.t.id, pid: this.warmPid(), back: this.back }));
+    const byKey = tempoByKey(this.t) && !this.forTune;
+    this.goTo(() => openMetronome({ itemId: this.t.id, pid: this.warmPid(), back: this.back, ...(byKey ? { keys: this.todayKeys, key: this.previewRoot } : {}) }));
   }
   // The notation in the key and type shown, drawn again when that changes.
   async drawNotation() {
@@ -488,7 +499,7 @@ export class ExerciseSheet extends View {
         </div>
         ${entries.length ? html`<ul class="history-list">${entries.slice(0, 8).map((e) => html`
           <li><span>${niceDate(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-          <span>${e.progName ? `${e.progName} in ${rootName(entryKeys(e)[0] ?? 0)}` : exerciseKeysText(entryKeys(e), t, e.types)}${e.bpm ? ` · ${e.bpm} bpm` : ''}</span>
+          <span>${e.progName ? `${e.progName} in ${rootName(entryKeys(e)[0] ?? 0)}` : exerciseKeysText(entryKeys(e), t, e.types)}${e.keyBpm ? ` · ${e.keyBpm.map((b) => b ?? '–').join(' / ')} bpm` : e.bpm ? ` · ${e.bpm} bpm` : ''}</span>
           <span class="r-${e.rating || 'ok'}">${RATINGS.find((r) => r.v === (e.rating || 'ok'))!.label}</span></li>`)}</ul>` : nothing}
       </div>
       <div class="field-label row-label"><span>Diary</span><span class="row-links">

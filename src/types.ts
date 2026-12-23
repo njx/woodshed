@@ -115,6 +115,8 @@ export interface Exercise extends ItemBase {
   home?: Key;
   /** Its notation shown only as written, in C. */
   asWritten?: boolean;
+  /** A scale or arpeggio's last tempo in each key (concert root 0–11), see tempo.ts tempoByKey. */
+  keyTempos?: Partial<Record<number, number>>;
 }
 
 export type Item = Tune | Exercise;
@@ -183,6 +185,8 @@ export interface LogEntry {
   rating: Rating | null;
   /** The tempo it was played at. */
   bpm?: number | null;
+  /** …in each of its keys (with keys), for a scale or arpeggio (see tempo.ts tempoByKey). */
+  keyBpm?: (number | null)[];
   /** Played as a warm-up for this tune. */
   warmup?: Id;
   /** Where its review stood before this (for undoing a rating). */

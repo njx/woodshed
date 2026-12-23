@@ -800,6 +800,10 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 #m-slider { width: 100%; margin: 16px 0 6px; accent-color: var(--accent); }
 .metro-beats .chips { gap: 6px; }
 .metro-beats .chip { height: 36px; min-width: 40px; }
+.metro-keys { margin-bottom: 10px; }
+.metro-keys .chips { gap: 6px; }
+.metro-keys .chip { gap: 6px; font-variant-numeric: tabular-nums; }
+.metro-keys .chip small { font-size: 12px; font-weight: 600; opacity: .7; }
 .metro-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; align-items: center; margin-top: 16px; }
 .metro-actions .ghost-btn { margin: 0; min-height: 52px; border-style: solid; }
 .metro-go { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }

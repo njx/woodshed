@@ -25,7 +25,7 @@ import { LONG_TONES } from '../builtins.js';
 import { metronome } from '../metronome.js';
 import { tuner } from '../tuning.js';
 import { writtenName } from '../pitch.js';
-import { tempoSuggestion } from '../tempo.js';
+import { tempoSuggestion, tempoByKey, keyTempo } from '../tempo.js';
 import { openAssistant } from './assistant.js';
 import { canRecord } from '../media.js';
 import { chartFor } from '../charts.js';
@@ -268,10 +268,13 @@ export class Card extends View {
   }
   // Its tempo (a warm-up's own), opening the metronome.
   tempoChip(t: Item, it: PlanItem) {
-    const open = (e: Event) => { e.stopPropagation(); openMetronome({ itemId: t.id, pid: it.warmup ? it.pid : undefined }); };
-    const bpm = playTempo(t, it);
+    const byKey = tempoByKey(t) && !it.warmup && !!it.keys?.length;
+    const open = (e: Event) => { e.stopPropagation(); openMetronome({ itemId: t.id, pid: it.warmup ? it.pid : undefined, ...(byKey ? { keys: it.keys! } : {}) }); };
+    // A scale or arpeggio: its tempos in today's keys (the range, when they differ).
+    const tempos = byKey ? [...new Set(it.keys!.map((k) => keyTempo(t, k)).filter((b): b is number => b != null))].sort((a, b) => a - b) : [];
+    const bpm = byKey ? (tempos.length ? (tempos.length > 1 ? `${tempos[0]}–${tempos.at(-1)}` : `${tempos[0]}`) : null) : playTempo(t, it);
     return bpm
-      ? html`<button class="tempo-chip" aria-label="Tempo ${bpm} bpm, open metronome" @click=${open}>${raw(ICON.quarter)}<span>${bpm}</span></button>`
+      ? html`<button class="tempo-chip" aria-label="Tempo ${bpm} bpm${byKey ? ' (each key its own)' : ''}, open metronome" @click=${open}>${raw(ICON.quarter)}<span>${bpm}</span></button>`
       : html`<button class="tempo-chip empty" aria-label="Set a tempo" @click=${open}>${raw(ICON.metro)}</button>`;
   }
 }

@@ -4,7 +4,8 @@ import { uid } from '../util.js';
 import { VARY, SHAPES, SCALES, CHORDS, typeInfo, parsePattern } from '../theory.js';
 import { itemById, setLevel, deleteItem as dropItem } from '../practice.js';
 import { setItemStatus, refreshKeys, refreshTypes, addToToday as addItem } from '../plan.js';
-import { setTempo, clampBpm } from '../tempo.js';
+import { setTempo, setKeyTempo, tempoByKey, clampBpm } from '../tempo.js';
+import { keyName } from '../keys.js';
 import { isBuiltin } from '../builtins.js';
 import { command, f, CommandError, type Field } from './core.js';
 import type { Category, Chart, Exercise, Id, Item, Key, KeyMode, Level, Priority, Shape, Tune, Vary } from '../types.js';
@@ -33,6 +34,7 @@ export interface ItemFields {
   tempo?: number;
   /** The tempo played at today (on the metronome): today's session changes too. Otherwise it's for next time. */
   tempo_today?: boolean;
+  tempo_key?: number;
   goal_tempo?: number;
   keys?: Key[];
   key_mode?: KeyMode;
@@ -62,6 +64,7 @@ const itemFields = (): { [K in keyof ItemFields]-?: Field<NonNullable<ItemFields
   status: f.opt(f.oneOf(STATUS, 'focus: comes first in the set, a few a day (Settings), taking turns; on: can be picked; off: left out of the pool (not picked, and for exercises not offered as a warm-up)')),
   tempo: f.opt(f.int('Working tempo, quarter-note BPM')),
   tempo_today: f.opt(f.app()),
+  tempo_key: f.opt(f.root('With tempo, for a scale or arpeggio exercise: the key it’s for (each keeps its own tempo; keys without one start at the exercise’s)')),
   goal_tempo: f.opt(f.int('Goal tempo, quarter-note BPM (0 clears it)')),
   keys: f.opt(f.list(f.key(), 'Tunes: the usual keys, most common first. Exercises: the keys for key_mode fixed (giving keys sets it, unless key_mode is given).')),
   key_mode: f.opt(f.oneOf(KEY_MODE_IDS, 'Exercises: weak = weakest keys; fourths/chromatic continue around; random; fixed = only `keys`; none = no key (played as written)')),
@@ -131,7 +134,11 @@ export function applyItem(t: Item, a: ItemFields): string[] {
   if (a.level != null) { setLevel(t, a.level); did.push(`level → ${['don’t know', 'familiar', 'proficient', 'mastered'][a.level]}`); }
   if (a.priority != null) { t.priority = a.priority; did.push(`priority → ${['critical', 'high', 'medium', 'low'][a.priority - 1]}`); }
   if (a.status) { setItemStatus(t, a.status); did.push({ focus: 'focus on', on: 'turned on', off: 'turned off (left out of the pool)' }[a.status]); }
-  if (a.tempo) { setTempo(t, a.tempo, { nextTime: !a.tempo_today }); did.push(`tempo → ${t.tempo}`); }
+  if (a.tempo_key != null && !a.tempo) throw new CommandError('tempo_key goes with a tempo.');
+  if (a.tempo && a.tempo_key != null && tempoByKey(t)) {
+    setKeyTempo(t, a.tempo_key, a.tempo, { nextTime: !a.tempo_today });
+    did.push(`tempo in ${keyName(a.tempo_key, store.state.settings.view)} → ${t.tempo}`);
+  } else if (a.tempo) { setTempo(t, a.tempo, { nextTime: !a.tempo_today }); did.push(`tempo → ${t.tempo}`); }
   if (a.goal_tempo != null) { t.goalTempo = a.goal_tempo ? clampBpm(a.goal_tempo) : null; did.push(t.goalTempo ? `goal tempo → ${t.goalTempo}` : 'no goal tempo'); }
   if (t.type === 'tune' && a.keys) { t.keys = [...new Set(a.keys)]; did.push('usual keys'); }
   if (x) {
@@ -170,8 +177,9 @@ export const updateItem = command<UpdateInput>({
   fields: { item: f.item(), ...itemFields() },
   // Typing into a field (or the notation), or nudging a tempo: one undo for it.
   coalesce(a) {
-    const set = Object.keys(a).filter((k) => k !== 'item' && k !== 'tempo_today');
+    const set = Object.keys(a).filter((k) => k !== 'item' && k !== 'tempo_today' && k !== 'tempo_key');
     if (set.length && set.every((k) => ['abc', 'meter', 'home'].includes(k))) return `notation:${a.item}`;
+    if (a.tempo_key != null) return set.length === 1 && set[0] === 'tempo' ? `tempo:${a.item}:${a.tempo_key}` : undefined; // (a key's)
     return set.length === 1 && ['name', 'notes', 'tempo', 'goal_tempo'].includes(set[0]) ? `${set[0]}:${a.item}` : undefined;
   },
   run(a, { note }) {

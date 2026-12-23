@@ -3,6 +3,7 @@ import { BASE_INTERVAL, MAX_INTERVAL, LEVELS, SOLID_TO_LEVEL_UP, ROUGH_TO_LEVEL_
 import { dateStr, daysBetween, addDays } from './dates.js';
 import { uid } from './util.js';
 import { entryKeys } from './keystats.js';
+import { tempoByKey, keyTempo } from './tempo.js';
 import type { Id, Item, ItemStats, Level, LogEntry, PlanItem, Rating } from './types.js';
 
 // A plan item, or as much of one as identifies its log entry.
@@ -82,12 +83,14 @@ export function planEntry(it: PlanRef): LogEntry | null {
 const entryFor = (itemId: Id, planItem: Partial<PlanItem> | null | undefined) => (planItem?.pid ? planEntry({ ...planItem, itemId }) : todaysEntry(itemId));
 export const isPlanItemPlayed = (it: PlanRef): boolean => !!planEntry(it);
 
-// The tempo an item's played at: its working tempo, or a warm-up's own (it starts at its tune's
-// warm-up tempo, or the tune's own tempo; then changing one doesn't change the other).
+// The tempo an item's played at: its working tempo (a scale or arpeggio's in the key, given one), or
+// a warm-up's own (it starts at its tune's warm-up tempo, or the tune's own tempo; then changing one
+// doesn't change the other).
 export const warmupTempo = (tune: Item): number | null => (tune.type === 'tune' && tune.warmupTempo) || tune.tempo || null;
-export function playTempo(t: Item, planItem?: Partial<PlanItem> | null): number | null {
+export function playTempo(t: Item, planItem?: Partial<PlanItem> | null, root?: number | null): number | null {
   const tune = planItem?.warmup ? itemById(planItem.warmup) : null;
-  return tune ? planItem!.tempo || warmupTempo(tune) : t.tempo || null;
+  if (tune) return planItem!.tempo || warmupTempo(tune);
+  return root != null ? keyTempo(t, root) : t.tempo || null; // (in a key: a scale or arpeggio's tempo in it)
 }
 
 export function markPlayed(itemId: Id, planItem?: Partial<PlanItem> | null): void {
@@ -105,6 +108,8 @@ export function markPlayed(itemId: Id, planItem?: Partial<PlanItem> | null): voi
     ...(planItem?.prog ? { progName: planItem.prog.name } : {}),
     rating: 'ok', prev: earlier ? { ...earlier.prev } : { ivl: t.ivl, due: t.due },
     ...(playTempo(t, planItem) ? { bpm: playTempo(t, planItem) } : {}),
+    // A scale or arpeggio: its tempo in each key.
+    ...(tempoByKey(t) && !planItem?.warmup && planItem?.keys?.length && planItem.keys.some((k) => keyTempo(t, k)) ? { keyBpm: planItem.keys.map((k) => keyTempo(t, k)) } : {}),
     ...(planItem?.warmup ? { warmup: planItem.warmup } : {}), // played as a warm-up for that tune
   };
   store.state.log.push(entry);
