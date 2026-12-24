@@ -1,13 +1,14 @@
 # Syncing between devices: the design
 
-For review; nothing is built yet. What it's for: the phone and the Mac (and later the iPhone shell in
+Reviewed (`SYNC-REVIEW.md`, on the `sync-review` branch) and agreed; nothing is built yet. What it's for: the phone and the Mac (and later the iPhone shell in
 `NATIVE.md`) show the same practice data, and nothing logged is ever lost. One person now, perhaps two
 friends soon. Read `CLAUDE.md` first for how the app is built.
 
 **In short.** Each device keeps its whole copy and works offline, as now. A small Postgres database
 (Supabase) holds the shared copy, as one row per tune, log entry, note and so on. A device finds what
 to send by comparing its data with the last version the server confirmed, so there's no separate queue
-to lose. When two devices changed the same thing, the app merges them field by field.
+to lose. When two devices changed the same thing, the app merges them field by field. Practice is never
+dropped to settle a conflict.
 
 ## What it has to do
 
@@ -25,17 +26,19 @@ Not in it: working together on shared data, live cursors, web sockets, video, th
 ### Finding what changed
 
 Today all the data is one object, saved whole to IndexedDB within 250 ms of a change. Next to it we'd
-keep the **base**: each record as the server last confirmed it, with its version number; and, for
-records that differ from it, when they were last changed here.
+keep the **base**: each record as the server last confirmed it (deleted ones too, marked), how far
+this device has fetched, and, for what differs, when each field (or group, below) was changed here.
 
     to send = the data now, compared with the base
 
 - Everything is covered without touching the commands: taps, the assistant, undo, a restored backup,
   the timer.
 - Killed before sending: both are on disk, so the next start finds the same difference.
-- Killed after sending, before the answer: it's sent again, the server says its version has moved on,
-  the merge finds both sides equal, and nothing changes.
-- **Only the fields that changed are sent,** so an older app can't wipe a field it doesn't know about.
+- Killed after sending, before the answer: it's sent again, the server says there's something newer, the
+  device fetches its own change back, finds both sides equal, and nothing changes.
+- **Only the fields that changed are sent,** as two lists: `set` and `unset`. The app turns many things off by
+  removing the field (`off`, `always`, `solo`, `tunesOnly`, `timer`, `lesson`…), and merging what's set into
+  the row can't take one out: a tune put back to On would stay Off elsewhere.
 - The data and the base are written in **one IndexedDB transaction** when something arrives, so they
   can't disagree.
 
@@ -45,7 +48,9 @@ adds about 420 KB. Comparing all of that took about 6 ms in Node on a server; th
 ### When it sends and fetches
 
 - **Sends** about a second after a change is saved, and at once when the app is hidden (`fetch` with
-  `keepalive`, which allows about 64 KB; anything bigger waits for the next start).
+  `keepalive`, which allows about 64 KB; anything bigger waits for the next start). Not each time the
+  running timer writes its time, every 30 seconds: that's `flush()` without `save()`, and the hook has to
+  tell the two apart.
 - **Fetches** on opening, on coming back to the front, when the connection returns, after a send that
   was refused, and about every 30 seconds while the app is in front.
 - Failures are tried again with growing gaps, up to five minutes, and on the next of those moments.
@@ -58,7 +63,7 @@ later without changing anything else.
 One general table, not one per kind of thing:
 
     accounts  user_id (key) · rev · schema · ready
-    records   user_id · kind · id (key, together) · data (jsonb) · rev · edited_at · deleted
+    records   user_id · kind · id (key, together) · data (jsonb) · times (jsonb) · rev · deleted_at
               index on (user_id, rev)
 
 - **Why general:** the app's data model has changed 17 times. This way the app's own checks
@@ -66,14 +71,18 @@ One general table, not one per kind of thing:
   can still be queried with SQL. The price is that the database can't check a tune's fields itself.
 - **Fetching** is a plain read: my records with `rev` above the last one I have, in order, in pages. It's
   applied only once the last page is in, so a tune and its history arrive together.
-- **Sending** is one function, `push(schema, changes)`, where each change says which `rev` it was based on:
+- **Sending** is one function, `push(schema, seen, changes)`, where `seen` is how far this device has fetched:
   1. lock the account's row, so one person's sends go one at a time;
-  2. if any change is based on an old `rev`, write nothing and return the current rows for the app to
-     merge and try again;
-  3. otherwise write them all (the changed fields into each row), giving each the account's next `rev`.
+  2. if **anything** in the account is newer than `seen`, write nothing: the device fetches, merges and tries
+     again;
+  3. otherwise write them all, giving each the account's next `rev`.
+- The check is on the whole account, not record by record, because records depend on each other. One device
+  deletes a tune while another logs practice of it: different records, so checking each on its own would let
+  both through. For one person the extra fetch is rare and small.
 - Numbering inside that lock matters. With an ordinary sequence, 12 can become visible before 11, and a
   device that fetched up to 12 would never see 11.
-- **Deleting** marks the row (`deleted`) and keeps its data for 90 days.
+- **Deleting** marks the row for good, so a device away for a year still learns of it. Its data is cleared
+  after 90 days (`push` does that as it goes).
 
 ### Why Postgres, for what's mostly JSON
 
@@ -92,16 +101,21 @@ against each other, and mostly leaves fields it doesn't know alone, which older 
 be a second definition of the same data, or a rewrite of the first, at the moment it matters most.
 The wrapper around each record (`kind`, `id`, `rev`…) is small enough to check by hand.
 
+- **Inside `chart`, `vary` and a note's `media`,** and in sessions, long tones and memory notes, unknown fields
+  aren't kept: they're rebuilt from the ones it knows. An older app editing a chart would drop what a newer
+  one had added inside. So a new field in any of those always raises the schema number.
 - What it's missing: nothing makes `types.ts` and `validate.ts` agree. A test with one of everything,
-  every field filled in, that must come through unchanged, covers that. It's part of step 1.
+  every field filled in (the nested ones too), that must come through unchanged, covers that. It's part of
+  step 1.
 - The database checks only the outside: a known `kind`, an id of the right form, an object, and a size
   limit (a bad app shouldn't be able to fill it).
 
 ### Merging
 
 Three versions are compared: the base, mine and theirs. A field only one side changed takes that
-change. If both changed it, the record edited later wins, by when it was edited, not when it arrived.
-(That trusts the devices' clocks, which is fine for one person's.)
+change. If both changed it, the later edit wins, by when it was made, not when it arrived. The time is kept
+for each field, or group: with one for the whole record, changing a tempo would make that device's older
+level win too. (This trusts the devices' clocks, which is fine for one person's.)
 
 Some fields only make sense together, so they're taken as a group:
 
@@ -112,24 +126,41 @@ Some fields only make sense together, so they're taken as a group:
 | `ivl`, `due` | One review date |
 | `level`, `levelSetAt` · `tempo`, `tempoSetAt` | A value and when it was set |
 | `chart`, `chartEdited` · `abc`, `meter`, `home` | One piece of music |
+| `keyMode`, `keys` (exercises) | Fixed keys need their keys |
+| `keys`, `types`, `keyBpm` (log) | Lists that line up; `validate.ts` drops `keyBpm` if they don't |
+| `key`, `alt`, `shift` (log) | One choice of key |
+| `lesson`, `lessonMs` (diary) | A length only counts with a lesson |
+| `keys`, `types`, `key`, `alt`, `shift`, `prog`, `over`, `overKey`, `parts`, `form` (a card in the set) | What to play: one decision. Its tempo and `how` are apart |
 
 And by kind:
 
 | Data | Rule |
 |---|---|
-| Practice log, long tones | Mostly added; ratings edited. Merge by field |
+| Practice log, long tones | Mostly added; ratings edited. Merge by field; if both are new, `prev` is the earlier one's |
 | Diary | Merge by field; if both changed the **text**, keep both, one under the other |
 | Tunes and exercises | Merge by field; same for their notes. `keyTempos` merges key by key |
-| Practice sessions | Sent when they start and end, and every few minutes between. Time two devices both counted is counted once |
+| Practice sessions | Sent when they start and end, and every few minutes between; kept in order of start (`awayStop` and `awayGap` look at the last ones). Time two devices both counted is counted once: `practicedMs` and `practicedByDay` add up lengths now, so they need to handle overlaps |
 | The assistant's memory and ideas | Added and deleted; ideas need ids first |
 | Settings | Merge by field |
 
-**A delete beats an edit.** Simple to predict, and deleting something with history already asks first.
-What another device logged offline against a deleted tune goes with it, as it does now.
+**A delete beats an edit, but not practice.** Deleting something with history already asks first, so a change
+made elsewhere without knowing goes with it. But if another device logged practice the deleting one hadn't
+seen, the tune comes back:
 
-**Undoing a delete** has to work even once the delete has been sent, so the base remembers deleted
-records and their version. One that's there again after its delete was confirmed here is a deliberate
-return, and it's brought back; an edit made without knowing about the delete isn't.
+- with its whole history and its links from diary notes, which the delete took away; both devices still
+  have them, one in its data and the other in its base (after 90 days, only the one that was away does);
+- and the app says so: “Kept Solar: you'd practiced it on another device.”
+
+It works whichever arrives first, as every send is on top of everything before it (above): the device that
+finds both is the one that puts it back.
+
+**Undoing a delete** has to work even once the delete has been sent. The base remembers deleted records, so
+one that's there again after its delete was confirmed here is a deliberate return, and it's brought back.
+
+**The same card ticked on two devices is played once.** A log entry's id is random now, so two offline ticks
+would be two entries: counted twice, and still played after one is taken back. Instead it's made from the
+card's own id (or, played without a card, the day and the item), so both are the same record. Ticked on a
+device that never saw it ticked, it comes back even if it was unticked elsewhere: that's practice too.
 
 **When an edit loses,** the losing value is kept in a short list on that device (the last 50), shown in
 Settings. It should stay empty.
@@ -139,8 +170,11 @@ Settings. It should stay empty.
 The hard one: each device makes the day's set itself, with random picks, on its first look after 4 am.
 
 - When a new day starts online, the app fetches first and waits **up to two seconds** before making a set.
+  That has to come before the first draw: `ensurePlan()` makes the set on the spot, and it's called as Today
+  is drawn, and by the welcome, the commands and the assistant.
 - If two were made anyway, the first to reach the server wins. If something in the other was already
-  played, it's added to the winner.
+  played, it's added to the winner; or, if the winner has it too, its log entry is given to that card (so
+  played on both, it's still once).
 - After that it merges by its entries (each has its own id): added, taken out, or changed.
 - What's been played comes from the log, which is never dropped, so a swapped set can't lose practice.
 
@@ -155,12 +189,23 @@ the earlier copies, and undo. Signed in on a new device, you type the Anthropic 
 - Changes that arrive are put into the existing objects, so open details stay open and are redrawn.
 - They wait while you're typing in a field, and until an assistant's turn is over.
 - Undo puts back a copy of everything from before a change, so it would also take back something that
-  arrived since. The offered Undo is withdrawn when changes arrive (`dataChanged()` does this today).
+  arrived since. The offered Undo is withdrawn when changes arrive (`dataChanged()` does this today), except
+  for practice sessions alone, which an undo leaves as they are: a timer running on the other device mustn't
+  take away your Undo every few minutes. (An Undo of the timer's own commands is withdrawn even then.)
 
 ## Signing in for the first time
 
-Every device makes its starting tunes with **its own random ids**, so simply adding two devices together
-would give two of all 301 tunes.
+Every device makes its starting tunes with **its own random ids** now, so adding two devices together would
+give two of all 301 tunes. **First, they get fixed ids,** as the built-in exercises have, so two devices match by
+themselves, and a reset is edits rather than 316 deletes and 316 additions:
+
+- The ids are written out in the starting lists, and a test checks they're all different. (Making them from the
+  names showed that Monk's Mood is in the list twice, with a straight and a curly apostrophe: one goes, and
+  in existing data the two become one, keeping what's been done with either.)
+- An update changes the ids in existing data by starting name (exercises by name), everywhere they're used,
+  the exercise timer's own storage included; if two have the same one, the first gets it. Earlier copies and old backups go through it when put back.
+- `reId` in `store.ts` does the changing, but misses `warmup` in the log and in today's set, and
+  `validate.ts` then drops the link. That's fixed first.
 
 | This device | The account | What happens |
 |---|---|---|
@@ -168,9 +213,12 @@ would give two of all 301 tunes.
 | Not used yet (nothing played, written or changed) | Has data | The account's data replaces it |
 | Used | Has data | It asks: use the account's, or combine the two |
 
-Combining matches tunes by id, then by starting name, then by name, and gives this device's the
-account's ids (`reId` in `store.ts` does this for one item already). A copy is kept first (`keepCopy`)
-in every case.
+Combining matches by id, then, for what you've added yourself, by kind and name, giving this device's the
+account's ids. With no base to compare, the later edit of each field wins. A copy is kept first in every case.
+
+**Recordings:** when the account's data replaces a device's, its notes with recordings are kept, as restoring a
+backup does. And `cleanupMedia`, which deletes recordings in no note after 30 days, has to look at the new
+sync copies too: it spares only what the three earlier copies refer to.
 
 - **Signing out** leaves the data on the device. Signing in as someone else never merges: it replaces,
   after asking.
@@ -201,6 +249,9 @@ A sync bug can spread damage to every device, so:
 - **App versions differ.** The account has a schema number. An older app stops syncing and says it needs
   updating; it still works on its own. A newer one fetches everything, migrates it, sends the result and
   raises the number.
+- **An update isn't an edit.** The base goes through the same migration as the data, so what an update changed
+  has no edit time and never beats a real edit. It still has to be sent: what's compared for that is the
+  rows as the server has them, or they'd stay old under a new number.
 - **Migrations have to give the same result on every device** from now on: no random ids for anything they
   add (the built-in exercises already have fixed ones).
 - **A copy before the first sync and once a week**, in a place of its own (only three are kept today, and
@@ -224,10 +275,11 @@ which must never run twice at once.
 
 ## Testing
 
-- **Merging:** each rule above, in Vitest.
+- **Merging:** each rule above, in Vitest. Among them: everything that's turned off by removing its field; a
+  delete against practice, in both orders; and the same card ticked twice.
 - **Many devices:** a pretend server and three devices doing random things, with sends lost, answers lost
-  and apps killed at any step. At the end all must be equal and every log entry present. Seeded, so a
-  failure can be repeated.
+  and apps killed at any step. At the end all must be equal and every tick not taken back present. Seeded,
+  so a failure can be repeated.
 - **The SQL:** run against a real Postgres in the tests (PGlite, as a development dependency), including
   one user trying to read and write another's rows.
 - **In the browser:** two pages as two devices, in Playwright.
@@ -235,7 +287,9 @@ which must never run twice at once.
 
 ## Order of work
 
-1. **Before any server:** the window lock; ids for ideas; `diff.ts` and `merge.ts` with their tests.
+1. **Before any server:** the window lock; the `reId` fix, then fixed ids for the starting tunes and exercises;
+   ids for ideas; log entry ids from their cards; overlapping practice time; the test with every field; and
+   `diff.ts` and `merge.ts` with their tests. All but the last is worth having without syncing.
 2. **The server and signing in,** then sending and fetching, behind Settings → Sync.
 3. **Your phone and Mac.**
 4. **Audio recordings.**
@@ -258,33 +312,30 @@ transfer a month. Two catches on the free plan: **no backups** (each device has 
 Export), and a project **unused for a week is paused** until it's resumed in the dashboard. The app keeps
 working and says that syncing has stopped; what's waiting goes once it's back. Pro is $25 a month.
 
-## For you to decide
+## Decided
 
-1. **Password or emailed code?** I'd start with passwords.
-2. **Does a delete always win?** The other choice is that a later edit brings the thing back.
-3. **Which instrument's keys are shown: per device?** I've assumed so (tenor on the phone, piano at the
-   Mac, say). It could follow you instead.
-4. **Take video out of the recorder** too, now that you use another app for it? Not needed for syncing.
+1. **Signing in:** a password, with accounts made by hand.
+2. **Deletes** beat edits, but not practice the deleting device didn't know about.
+3. **Which instrument's keys are shown** is each device's own.
+4. **Video** stays in the recorder for now, and isn't synced.
+5. **No library** for signing in or for checking data. A refresh whose answer is lost is allowed for (Supabase
+   takes the previous token once more), but only one may run at a time.
 
-## For reviewers
+## The iPhone app
 
-In general:
-- Is finding changes by comparing with a base sound, or is there a case where it sends the wrong thing?
-- Is one general table the right trade, against a table per kind?
-- Is the day's set rule good enough, and is anything in the merge groups missing?
-- Plain `fetch` for signing in and refreshing, or Supabase's own library?
-
-From the iPhone shell's side:
-- Does the page's origin stay the same between builds? The base and the sign-in live in its storage.
-- Do `visibilitychange` and `pagehide` fire in the web view when the app goes to the background, and does
-  a `keepalive` request finish? If not, should the shell ask iOS for a little time to send?
-- Is the web view's storage safe for the sign-in, or should that be in the Keychain?
-- Will password autofill work in the web view?
-- A shell starting empty would join as “not used yet”, which replaces the backup route in
-  `NATIVE.md`. Is anything missing for that?
+- **It should load the live site,** not carry its own copy of the web files. An app that's out of date stops
+  syncing, so with a copy, every change to the schema would stop the phone until it's rebuilt in Xcode;
+  there were two on 23 December. Offline then depends on the service worker, so the trial has to show that
+  the app opens in airplane mode after being closed. If it doesn't: its own copy, with a way to update it.
+- That's settled before real use, as changing it later changes the origin and leaves the stored data behind.
+- It joins like any new device, by signing in. Recordings come over only in step 4, and video never, so the
+  Home Screen app stays until those are saved. The Anthropic key and the microphone are set again.
+- The sign-in is kept in web storage, as the Anthropic key is. Password autofill may not work there.
 
 ## Not checked yet
 
+- On the iPhone app: whether `visibilitychange` and `pagehide` come in the background, and `keepalive` requests
+  finish. Nothing is lost if not; the other device just hears later.
 - How long the comparison takes on the phone.
 - That a Mac Dock app keeps its storage apart from Safari's (it's treated as another device either way).
 - Supabase's limits and prices are from its documentation and pricing page as of December 2026.
