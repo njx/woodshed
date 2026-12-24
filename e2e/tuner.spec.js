@@ -75,15 +75,17 @@ test('long tones: with tracking on, each held note is saved, and its chart shows
   await expect(track).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#t-hist')).toBeVisible();
   // The fake mic: B♭3 for 2.5 s, a rest, D4 (E5) for 3 s: each is saved as it ends.
-  // (The first can be cut short: the tuner may start partway through a note.)
+  // (The first can be cut short: the tuner may start partway through a note. And a note measures a
+  // little short, more so on a slow machine: it's from one look at the sound to another. The timing
+  // itself is tested in test/pitch.test.js.)
   const longest = async (midi) => Math.max(0, ...(await tones()).filter((t) => t.midi === midi && !t.id.startsWith('lt')).map((t) => t.ms));
-  await expect.poll(() => longest(58), { timeout: 15_000 }).toBeGreaterThanOrEqual(2300);
-  await expect.poll(() => longest(62), { timeout: 15_000 }).toBeGreaterThanOrEqual(2800);
+  await expect.poll(() => longest(58), { timeout: 15_000 }).toBeGreaterThanOrEqual(2150);
+  await expect.poll(() => longest(62), { timeout: 15_000 }).toBeGreaterThanOrEqual(2650);
   expect(await longest(58)).toBeLessThanOrEqual(2600); // (not counting the rest after it)
   expect(await longest(62)).toBeLessThanOrEqual(3100);
   // How steady each was: B♭ 8 cents sharp throughout; D sagging 25 cents over its 3 seconds.
   const whole = async (midi, min) => (await tones()).find((t) => t.midi === midi && t.ms >= min && !t.id.startsWith('lt')).steady;
-  const bb = await whole(58, 2300), d = await whole(62, 2800);
+  const bb = await whole(58, 2150), d = await whole(62, 2650);
   expect(bb.avg).toBeGreaterThan(5); expect(bb.avg).toBeLessThan(11);
   expect(Math.abs(bb.drift)).toBeLessThan(4);
   expect(bb.wobble).toBeLessThan(4);
@@ -103,8 +105,8 @@ test('long tones: with tracking on, each held note is saved, and its chart shows
       tries: [...document.querySelectorAll('#t-tries .t-try')].map((li) => li.querySelector('b').textContent),
     };
   });
-  await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · longest each day', bars: ['1.9', '2.1', expect.stringMatching(/^2\.[3-6]\*$/)] });
-  expect((await chart()).vs).toMatch(/^Today 2\.[3-6] s · before 2\.1 s$/);
+  await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · longest each day', bars: ['1.9', '2.1', expect.stringMatching(/^2\.[1-6]\*$/)] });
+  expect((await chart()).vs).toMatch(/^Today 2\.[1-6] s · before 2\.1 s$/);
   // Today’s tries at C5, each with its steadiness.
   expect((await chart()).tries).toContain((await longest(58) / 1000).toFixed(1) + ' s');
   await expect(page.locator('#t-tries .t-try small').first()).toHaveText(/^[+−]?\d+¢ avg · drift [+−]?\d+¢ · wobble ±\d+¢$/);
