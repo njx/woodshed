@@ -1,6 +1,7 @@
 # Syncing between devices: the design
 
-Reviewed (`SYNC-REVIEW.md`, on the `sync-review` branch) and agreed; nothing is built yet. What it's for: the phone and the Mac (and later the iPhone shell in
+Updated after a review (`SYNC-REVIEW.md`, on the `sync-review` branch), and still being read through;
+nothing is built yet. What it's for: the phone and the Mac (and later the iPhone shell in
 `NATIVE.md`) show the same practice data, and nothing logged is ever lost. One person now, perhaps two
 friends soon. Read `CLAUDE.md` first for how the app is built.
 
@@ -123,7 +124,6 @@ Some fields only make sense together, so they're taken as a group:
 |---|---|
 | `focus`, `always`, `off` | One choice; mixed, `validate.ts` would drop one |
 | `solo`, `tunesOnly` | Can't both be true |
-| `ivl`, `due` | One review date |
 | `level`, `levelSetAt` · `tempo`, `tempoSetAt` | A value and when it was set |
 | `chart`, `chartEdited` · `abc`, `meter`, `home` | One piece of music |
 | `keyMode`, `keys` (exercises) | Fixed keys need their keys |
@@ -136,10 +136,11 @@ And by kind:
 
 | Data | Rule |
 |---|---|
-| Practice log, long tones | Mostly added; ratings edited. Merge by field; if both are new, `prev` is the earlier one's |
+| Practice log, long tones | Mostly added; ratings edited. Merge by field |
 | Diary | Merge by field; if both changed the **text**, keep both, one under the other |
 | Tunes and exercises | Merge by field; same for their notes. `keyTempos` merges key by key |
 | Practice sessions | Sent when they start and end, and every few minutes between; kept in order of start (`awayStop` and `awayGap` look at the last ones). Time two devices both counted is counted once: `practicedMs` and `practicedByDay` add up lengths now, so they need to handle overlaps |
+| Wrap-ups (end of a session) | One for each session, under its id. Merge by field, tune by tune; if both changed the note, keep both |
 | The assistant's memory and ideas | Added and deleted; ideas need ids first |
 | Settings | Merge by field |
 
@@ -167,16 +168,41 @@ Settings. It should stay empty.
 
 ### Today's set
 
-The hard one: each device makes the day's set itself, with random picks, on its first look after 4 am.
+How the set is picked is changing first (see “The day's set” in `IDEAS.md`), which makes this easier: **what
+you're working on is worked out from the log and the wrap-ups, not stored,** so there's no schedule to
+merge. (The review dates, `ivl` and `due`, and the log's `prev` go.)
+
+The app picks a set at once, and saves it. The assistant may then go over it, which can take a minute or a
+whole conversation. **Its changes are edits to the saved set,** like yours. So the slow part never holds
+anything up, and there's only ever one set to edit.
+
+Making it:
 
 - When a new day starts online, the app fetches first and waits **up to two seconds** before making a set.
   That has to come before the first draw: `ensurePlan()` makes the set on the spot, and it's called as Today
   is drawn, and by the welcome, the commands and the assistant.
-- If two were made anyway, the first to reach the server wins. If something in the other was already
-  played, it's added to the winner; or, if the winner has it too, its log entry is given to that card (so
-  played on both, it's still once).
-- After that it merges by its entries (each has its own id): added, taken out, or changed.
-- What's been played comes from the log, which is never dropped, so a swapped set can't lose practice.
+- If two were made anyway (both offline, say), the first to reach the server wins. If something in the other
+  was already played, it's added to the winner; or, if the winner has it too, its log entry is given to that
+  card (so played on both, it's still once).
+
+Changing it:
+
+- It merges by its cards (each has its own id): added, taken out, or changed. Its order is a number on each
+  card, so moving one doesn't touch the rest.
+- When the assistant lays out a set, the app fetches first, then applies it to the set as it is by then: cards
+  played or added meanwhile stay.
+- Started with the assistant on the phone, then moved to the Mac? What it had already changed is there. What
+  it was still working out isn't; ask again on the Mac.
+
+What's been played comes from the log, which is never dropped, so a swapped set can't lose practice.
+
+Each day's set is a record of its own, kept for a month or so with what became of it (played, swapped, taken
+out), for the assistant to learn from.
+
+**Not a lock.** We thought about one device claiming the day while it makes the set, with a time limit in case
+it dies. It would only help with two devices setting up at the same moment, which hardly happens; it does
+nothing offline; and the second device would have to wait for a conversation to end. Saving the app's own
+set at once needs none of that.
 
 ### What stays on the device
 
@@ -238,6 +264,33 @@ sync copies too: it spares only what the three earlier copies refer to.
 - The data isn't encrypted against the project's owner: **you could read a friend's diary** in the
   dashboard. Say so to them. Deleting an account deletes its rows.
 
+### Secrets
+
+| What | Where it is | Who may read it |
+|---|---|---|
+| The Anthropic key | Its own record on the device (`src/assistant/key.ts`) | The code that calls Anthropic. **Never** synced, in a backup, or read by the assistant |
+| The sync sign-in | The same way, in a record of its own | `src/sync/server.ts` only. Same rule. The password isn't kept |
+| Supabase's secret key, the deploy key | Not in the app or the repository | You |
+
+**The assistant can't get at a secret.** In place now for the Anthropic key, and the sign-in joins it:
+
+- No command or assistant tool may use the modules or the database the secrets are in; a test fails if one
+  does. What the tools read is the practice data, which has no secrets in it.
+- Whatever is sent to the model has anything that looks like a key taken out first, in case one was pasted
+  into a note.
+- The page may connect only to its own address and Anthropic (a Content-Security-Policy, in
+  `vite.config.js`), and runs no script but its own files. That stops the usual ways of getting a key out;
+  not every way (a page can still be sent to another address). Supabase's address is added there, the
+  project's own and no wider.
+- In the iPhone app, nothing native offers the page's scripts a way to read secrets, or the other way round.
+
+**Check it at every review** that touches the assistant, storing, syncing or hosting: what new place holds a
+secret, who can read it, and could it reach the model, a backup, a log or another server?
+
+Not secret, but private: what's said in the background of a recording, diary notes about other people (a
+teacher), and links that open a private file, whose addresses the assistant's reading tools leave out.
+Recordings aren't sent to the assistant. Diary notes and practice are, when you use it.
+
 ## Guarding against ourselves
 
 A sync bug can spread damage to every device, so:
@@ -286,6 +339,8 @@ which must never run twice at once.
 - **For real:** the Mac first, with the phone on a backup, for a week before relying on it.
 
 ## Order of work
+
+First, the new way of picking the set (`IDEAS.md`): it takes away data that would otherwise need merging. Then:
 
 1. **Before any server:** the window lock; the `reId` fix, then fixed ids for the starting tunes and exercises;
    ids for ideas; log entry ids from their cards; overlapping practice time; the test with every field; and

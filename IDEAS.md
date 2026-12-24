@@ -3,37 +3,66 @@
 A running list of feature ideas and known follow-ups. Rough size: S (an evening), M (a few
 sessions), L (a big piece, or needs a native app).
 
-## The day's set: something old, something new (next, once agreed)
+## The day's set: a few days on each tune (next, once agreed)
 
-In place of spaced repetition: nothing is ever “due”. The app still makes a set by itself, at once and
-without the assistant; the assistant reshapes it when asked.
+In place of spaced repetition, and of picking a tune for one day. You **invest a few days in a tune, let it
+rest, and come back to it** before long. Nothing is ever “due”.
 
-- **The mix.** Each place in the set is for something from **this week**, from **a couple of weeks ago** (8–30
-  days), or that's **been a while** (over 30 days, or known and never played here) **or is new**. With four
-  tunes: two, one, one. Focus ones count as this week's. Exercises the same way, with their kinds still
-  mixed.
-- **Loosely.** About one place in seven is from anywhere, and an empty group borrows from the next. Within
-  one it's luck, leaning toward higher priority and what went rough, away from yesterday's and from what's
-  come up several times in two weeks.
-- **New** ones take one in four of the “been a while” places (Settings → New tunes changes it): otherwise the
-  260 tunes not known yet crowd out the ones that are.
-- Tried in a simulation (four tunes, 40 known, most days, four months): about 46 different tunes a month, none
-  more than 4 or 5 times, 6 or 7 of them new, and 37 of the 40 known ones played in the last two months.
-  With half new instead: 13 new a month, and only 26 of the 40.
-- **On the card:** “This week”, “A couple of weeks ago”, “Been a while” or “New”, in place of Hone, Learn, New
-  and “overdue”. The Library's Due filter becomes Been a while.
-- **What goes:** `ivl` and `due`, `prev` in the log, the review dates, Settings → Priority matters. Ratings
-  stay. Best done before syncing is built: that's less to merge.
+### How the app picks
 
-**Ways into a tune.** Its card says one, the one longest ago for that tune, kept in its history: roots in half
-notes; a guide tone line (3rds and 7ths); arpeggios through the changes; the melody from memory; the melody in
-another key; two choruses with chord tones on the strong beats; a solo from one short idea. A list you can
-edit. These take over from most warm-ups (the present ones aren't used much).
+- **Working on it.** Playing a tune you don't have down, for the first time in a while or ever, starts a few
+  days on it: it's in the next set too, and the next, without setting Focus.
+- **It fades** after about four days of playing it (days practiced, not calendar days), or when you say
+  you're done for now. Rating it solid doesn't end it, and it needn't be solid to end: people tire of a
+  tune first. Saying “keep going” gives it a few more.
+- **It comes back** for another few days about two weeks later, then after longer. Loosely, with luck in it.
+  This includes a tune you've just made a video of: that's when it tends to be dropped, and shouldn't be.
+- **Tunes you have down** come up for one day, perhaps in another key, and go away again.
+- **A set of four:** about three you're working on, and one to look back at (a tune you have down, or one
+  that's been a while). When one of the three ends, its place goes to one coming back or a new one. That's
+  about 20 spells of a few days a month, so with each tune coming back three times or so, about 5 new ones.
+- **Focus** stays, as “keep this in until I say so”, but should seldom be needed.
+- **Worked out, not stored:** what you're working on comes from the log and the wrap-ups, so there's no
+  schedule to go wrong or to sync.
+- On the card: “Day 2”, “Back after 2 weeks”, “Been a while” or “New”. `ivl`, `due`, the log's `prev`, the review
+  dates and the Library's Due filter go. Ratings stay.
 
-**For the assistant to pick a set:** lay out a whole set in one step (in order, with keys, how, and why; one
-Undo; what's played stays); draw at random from a description (“8 tunes half known, not played in 3 weeks”),
-with the app's own code, as a model picks the same famous ones; what became of the last month's sets (what
-was swapped or skipped); a tune's ways in, and when each was used; how long things usually take.
+### Ending a session: the wrap-up
+
+When you end practice, a short look back. A few taps, all optional; it works offline and without the
+assistant.
+
+- For each tune played: **keep going** or **done for now**.
+- A note: what got better, what didn't, what to think about next time. It's at the top of Today when you next
+  practice, and in the diary.
+- Skipped, the picking above goes on by itself.
+- With the assistant, you can just talk: it asks, and fills in the same thing.
+
+### The assistant, on top
+
+- The app's set is made and saved at once. The assistant may then go over it, before you've said anything,
+  from your history, the last wrap-up and what it remembers. Its changes are edits to that set, with the
+  reasons and one Undo; what's played stays. A switch in Settings, as each time costs something.
+- The wrap-up is strong guidance, not the whole plan: it also brings up what you weren't thinking of.
+- **It teaches the picker.** What it, and you, change in the app's sets is kept for a month or so. If it's the
+  same change again and again, it suggests changing the picker's own numbers (how many days, how many at
+  once, how soon back, how many new). So the plain picker comes to fit you, and needs the assistant less.
+- Tools: lay out a whole set in one step (in order, with keys, how, and why); draw at random from a
+  description, with the app's own code, as a model picks the same famous ones; what became of recent sets;
+  the wrap-ups; a tune's ways in, and when each was used; how long things usually take.
+
+### Ways into a tune
+
+Its card says one, the one longest ago for that tune, kept in its history: roots in half notes; a guide tone
+line (3rds and 7ths); arpeggios through the changes; the melody from memory; the melody in another key; two
+choruses with chord tones on the strong beats; a solo from one short idea. A list you can edit. A few days on
+one tune gives these their point: a different one each day. These take over from most warm-ups.
+
+### To settle
+
+- Do exercises work the same way, a few days on each? Or stay as they are?
+- Four days, three at once, two weeks: a first guess at each.
+- Without the timer, there's no End to tap. Offer the wrap-up on Today once something's been played?
 
 ## Backing tracks and other apps
 
