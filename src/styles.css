@@ -180,6 +180,7 @@ h1 { margin: 2px 0 0; font: 600 32px/1.1 var(--serif); letter-spacing: -.01em; }
 .b-learn .bucket i { background: var(--learn); }
 .b-fresh .bucket i { background: var(--fresh); }
 .b-exercise .bucket i { background: var(--exercise); }
+.b-always .bucket i { background: var(--exercise); box-shadow: 0 0 0 3px color-mix(in srgb, var(--exercise) 25%, transparent); }
 .b-focus .bucket i { background: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent); }
 .card-top .style { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card h2 { margin: 6px 0 4px; font: 600 23px/1.18 var(--serif); letter-spacing: -.005em; }
@@ -779,7 +780,7 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .suggest.tempo.up { background: color-mix(in srgb, var(--exercise) 16%, var(--surface)); }
 .suggest.tempo.up .pill-btn { background: var(--exercise); color: #fff; }
 
-.tempo-row {
+.tempo-row, .timer-row {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   min-height: 52px; padding: 0 14px; border-radius: 14px; background: var(--surface); text-align: left;
 }
@@ -1060,6 +1061,35 @@ textarea.mono { font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
   backdrop-filter: saturate(1.4) blur(16px); -webkit-backdrop-filter: saturate(1.4) blur(16px);
   transition: padding .2s;
 }
+/* An exercise's timer: its pill (above the metronome's, where that shows), and its alarm, over everything. */
+.timer-chip { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border-radius: 14px; background: var(--surface-2); font-size: 13px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.timer-chip svg { width: 15px; height: 15px; }
+.timer-chip.on { background: var(--ink); color: var(--bg); }
+.extimer-pill {
+  position: fixed; left: 12px; z-index: 25;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+  border-radius: 22px; background: var(--ink); color: var(--bg); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}
+.extimer-pill button { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px 0 12px; color: inherit; font-variant-numeric: tabular-nums; }
+.extimer-pill svg { width: 18px; height: 18px; }
+.extimer-pill.paused { opacity: .75; }
+body:not(:has(#view[data-tab="today"])):has(.metro-pill:not([hidden])) .extimer-pill { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 64px); }
+.extimer-done {
+  position: fixed; z-index: 70; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 10px);
+  max-width: 536px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 14px;
+  border-radius: 18px; background: var(--ink); color: var(--bg); box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+}
+.extimer-done > svg { flex: none; width: 24px; height: 24px; }
+.extimer-done > div { flex: 1; min-width: 0; }
+.extimer-done b, .extimer-done span { display: block; }
+.extimer-done span { font-size: 13px; opacity: .8; }
+.extimer-done .pill-btn { flex: none; background: color-mix(in srgb, var(--bg) 20%, transparent); }
+.extimer-done .pill-btn.stop { background: var(--accent); color: var(--accent-ink); }
+.extimer-done.ringing > svg { animation: ringing .5s ease-in-out infinite alternate; }
+@keyframes ringing { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+#xt-stop:disabled { opacity: .4; }
+#xt-time { font-size: 38px; font-variant-numeric: tabular-nums; } /* (room for over an hour) */
+#x-timer-min + .setting { margin-top: 8px; }
 body.scrolled .today-top { padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 body.scrolled .today-top h1 { font-size: 24px; }
 body.scrolled .today-top .tt-sub { display: none; }
@@ -1166,10 +1196,11 @@ body:has(#view[data-tab="today"]) .metro-pill, body:has(#view[data-tab="today"])
 .card .add-warm { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 14px; }
 .card .add-warm svg { width: 15px; height: 15px; }
 
-/* Exercises: focus, on or off (left out of the pool for now). */
+/* Exercises: always, focus, on or off (left out of the pool for now). */
 .item-status { margin-top: 12px; }
 .item-status button svg { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2; }
 .item-status + .fine { margin-top: 6px; }
+.off-mark.always { color: var(--exercise); border-color: currentColor; }
 .row.off b, .row.off .row-sub { color: var(--ink-3); }
 .off-mark { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; margin-left: 4px; }
 

@@ -35,11 +35,13 @@ function item(t: Raw, ids: Set<Id>): Item | null {
   t.level = int(t.level, 0, LEVELS.length - 1) ?? 0; // unrated = don't know
   t.notes = str(t.notes);
   t.focus = !!t.focus;
+  if (t.type === 'exercise' && t.always && !t.focus) t.always = true; // in every day's set (see plan.js itemStatus)
+  else delete t.always;
   if (t.type === 'exercise' && t.solo) t.solo = true; // not for tunes: technical, on its own only
   else delete t.solo;
   if (t.type === 'exercise' && t.tunesOnly && !t.solo) t.tunesOnly = true; // only over a tune's chords (see plan.js)
   else delete t.tunesOnly;
-  if (t.off && !t.focus) t.off = true; // left out of the pool (see plan.js itemStatus)
+  if (t.off && !t.focus && !t.always) t.off = true; // left out of the pool (see plan.js itemStatus)
   else delete t.off;
   t.ivl = num(t.ivl, 0, 3650);
   t.due = isDate(t.due) ? t.due : null;
@@ -61,6 +63,7 @@ function item(t: Raw, ids: Set<Id>): Item | null {
     if (int(t.home, 1, 23) == null) delete t.home; // the key it's written in (see abc.js homeKey)
     if (t.asWritten) t.asWritten = true; // notation shown only in C (see ui/exercise.js)
     else delete t.asWritten;
+    if (int(t.timer, 1, 180) == null) delete t.timer; // minutes (see extimer.ts)
     // A scale or arpeggio's tempo in each key (see tempo.ts).
     if (t.keyTempos && typeof t.keyTempos === 'object') {
       const kt: Record<number, number> = {};

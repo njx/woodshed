@@ -63,18 +63,18 @@ export const addToToday = command<AddInput>({
   },
 });
 
-// Its place in today's set goes: a focus item for today, a warm-up, or a pick (not suggested
+// Its place in today's set goes: a focus or always item for today, a warm-up, or a pick (not suggested
 // again today). A tune's warm-ups go with it.
 export const removeFromToday = command<{ entry: Id }>({
   name: 'remove_from_today',
-  description: "Take something out of today's set (it won't be suggested again today). Not once it's been played.",
+  description: "Take something out of today's set (it won't be suggested again today; a focus or always one is back tomorrow). Not once it's been played.",
   fields: { entry: f.entry() },
   undoToast: true,
   run({ entry }, { note }) {
     const { it, t } = entryOf(entry);
     if (isPlanItemPlayed(it)) throw new CommandError(`${t.name} has been played today, so it stays.`);
     const plan = store.state.plan!;
-    if (it.bucket === 'focus') plan.focusSkipped.push(it.itemId);
+    if (it.bucket === 'focus' || it.bucket === 'always') plan.focusSkipped.push(it.itemId);
     else if (!it.warmup) plan.skipped.push(it.itemId);
     plan.items = plan.items.filter((i) => i !== it);
     dropOrphanWarmups();
@@ -87,7 +87,7 @@ export const removeFromToday = command<{ entry: Id }>({
 // focus one, anything else for a pick from its group.
 export const swapInToday = command<{ entry: Id }>({
   name: 'swap_in_today',
-  description: "Swap something in today's set for another, picked by the app: a warm-up for another warm-up for the same tune, a focus item for another focus one, a tune or exercise for another from its group. Not once it's been played.",
+  description: "Swap something in today's set for another, picked by the app: a warm-up for another warm-up for the same tune, a focus item for another focus one, a tune or exercise for another from its group. Not an always one (it can be taken out for today), nor once it's been played.",
   fields: { entry: f.entry() },
   undoToast: true,
   run({ entry }, { note }) {
@@ -100,6 +100,7 @@ export const swapInToday = command<{ entry: Id }>({
       note(`Swapped the ${t.name} warm-up`);
       return { swapped: t.name, for: itemById(plan.items[i].itemId)?.name };
     }
+    if (it.bucket === 'always') throw new CommandError(`${t.name} is always in the set: take it out for today instead.`);
     const focus = it.bucket === 'focus';
     const other = focus ? pickFocus(t) : pickItem(it.bucket, excludedIds(), itemStats());
     if (!other) {

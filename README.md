@@ -17,6 +17,10 @@ it for just today. On (the default) means it can be picked for the set (and, for
 offered as a warm-up). Off leaves it out of the pool for now, to work from a smaller set of tunes
 or exercises for a while. The library filters by each.
 
+An exercise can also be **Always**: in every day's set, however many there are, on top of the day's
+number of exercises (and of focus ones' share of it). Always exercises come first. Swipe one's card
+left to take it out for just today.
+
 Swipe a card **right** (or tap ✓) when you've played it, and **left** to swap in a different
 suggestion. To add a particular tune or exercise, swipe it **right** in the library (a ✓ shows it's
 in today's set), or tap **Add to today's set** in its details. To get to one quickly, the library's
@@ -196,6 +200,17 @@ heatmap, with lessons' time (see Diary). A day counts toward the streak and *day
 marked something played, ran the timer five minutes or more, or had a lesson. The assistant sees it
 too.
 
+## Exercise timer
+
+An exercise can have a **timer**: how long it usually runs is in its settings (**Timer**), and its
+card in today's set then shows it. Tap that to start it, or to change the time: before it starts,
+for today only; while it's running, adding or taking off minutes. Any exercise's details have one
+to start too, with or without a usual time. One runs at a time, counting down in a pill on every
+screen, and it rings when it's done until you tap **Stop** (or **+1 min**), for up to 30 seconds.
+
+It keeps the screen on, since a web app on a phone can't ring from the background: with the phone
+locked, or in another app, you won't hear it. It still goes by the clock, and says so when you're back.
+
 ## Metronome and tempo
 
 Open the **metronome** from Today, or from the tempo button on any tune or exercise card (or its
@@ -245,7 +260,7 @@ Everything saves as you go: details, notes, notation (with **Undo changes** to g
 was when you opened the editor) and chord charts (each edit is kept once it reads as a chart). A
 new tune or exercise is added when you close it, once it has a name (with Undo).
 
-A tune's or exercise's details start with Focus / On / Off and a **⋯** menu: **Add to today's set**,
+A tune's or exercise's details start with Focus / On / Off (and Always, for an exercise) and a **⋯** menu: **Add to today's set**,
 **Try it through a tune** (exercises), **Delete**. What's set once and seldom changed — how well
 you know it, priority, usual keys and style; for an exercise its kind, the chords it goes with, use
 with tunes, what it varies, its pattern and how keys are chosen — is a list of rows, each showing
@@ -521,8 +536,9 @@ Layout:
 - `src/keys.ts`, `src/dates.ts`: key names and transposition, calendar-day helpers
 - `src/keystats.ts`: key familiarity and choosing exercise keys
 - `src/tempo.ts`, `src/metronome.ts`: working tempos (and scales' and arpeggios' in each key) and suggestions; the metronome engine
+- `src/extimer.ts`: the exercise timer and its alarm
 - `src/audio.ts`, `src/audiosession.ts`: the one AudioContext everything plays and listens through
-  (metronome, bass, notation, tuner, recorder), kept running through the phone's interruptions; the
+  (metronome, bass, notation, tuner, recorder, timer), kept running through the phone's interruptions; the
   iPhone's audio session
 - `src/pitch.ts`, `src/tuning.ts`, `src/longtones.ts`: pitch detection, the trace and note timing;
   the tuner's listening; long tones over time

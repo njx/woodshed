@@ -3,7 +3,7 @@ import { CATEGORIES, KEY_MODES } from '../constants.js';
 import { uid } from '../util.js';
 import { VARY, SHAPES, SCALES, CHORDS, typeInfo, parsePattern } from '../theory.js';
 import { itemById, setLevel, deleteItem as dropItem } from '../practice.js';
-import { setItemStatus, refreshKeys, refreshTypes, addToToday as addItem } from '../plan.js';
+import { setItemStatus, isAlways, refreshKeys, refreshTypes, addToToday as addItem } from '../plan.js';
 import { setTempo, setKeyTempo, tempoByKey, clampBpm } from '../tempo.js';
 import { keyName } from '../keys.js';
 import { isBuiltin } from '../builtins.js';
@@ -12,7 +12,7 @@ import type { Category, Chart, Exercise, Id, Item, Key, KeyMode, Level, Priority
 
 // The library: tunes and exercises, made, changed and deleted.
 
-const STATUS = ['focus', 'on', 'off'] as const;
+const STATUS = ['always', 'focus', 'on', 'off'] as const;
 const METERS = ['4/4', '3/4', '5/4', '6/8', '2/4'] as const;
 const CATEGORY_IDS = Object.keys(CATEGORIES) as Category[];
 const KEY_MODE_IDS = Object.keys(KEY_MODES) as KeyMode[];
@@ -36,6 +36,7 @@ export interface ItemFields {
   tempo_today?: boolean;
   tempo_key?: number;
   goal_tempo?: number;
+  timer?: number;
   keys?: Key[];
   key_mode?: KeyMode;
   keys_per_session?: number;
@@ -61,11 +62,12 @@ const itemFields = (): { [K in keyof ItemFields]-?: Field<NonNullable<ItemFields
   notes_append: f.opt(f.text('Text to add to its notes')),
   level: f.opt(f.level()),
   priority: f.opt(f.priority()),
-  status: f.opt(f.oneOf(STATUS, 'focus: comes first in the set, a few a day (Settings), taking turns; on: can be picked; off: left out of the pool (not picked, and for exercises not offered as a warm-up)')),
+  status: f.opt(f.oneOf(STATUS, 'always (exercises only, not ones only for tunes): in every day\'s set, on top of the day\'s number of exercises; focus: comes first in the set, a few a day (Settings), taking turns; on: can be picked; off: left out of the pool (not picked, and for exercises not offered as a warm-up)')),
   tempo: f.opt(f.int('Working tempo, quarter-note BPM')),
   tempo_today: f.opt(f.app()),
   tempo_key: f.opt(f.root('With tempo, for a scale or arpeggio exercise: the key it’s for (each keeps its own tempo; keys without one start at the exercise’s)')),
   goal_tempo: f.opt(f.int('Goal tempo, quarter-note BPM (0 clears it)')),
+  timer: f.opt(f.int('Exercises: how long its practice timer is set for, in minutes (0: none). The user starts it, from its card in today\'s set or its details.')),
   keys: f.opt(f.list(f.key(), 'Tunes: the usual keys, most common first. Exercises: the keys for key_mode fixed (giving keys sets it, unless key_mode is given).')),
   key_mode: f.opt(f.oneOf(KEY_MODE_IDS, 'Exercises: weak = weakest keys; fourths/chromatic continue around; random; fixed = only `keys`; none = no key (played as written)')),
   keys_per_session: f.opt(f.int('Exercises: how many keys each time (1–12)')),
@@ -120,10 +122,14 @@ function varyFrom(t: { vary: Vary | null }, a: ItemFields): Vary | null {
  */
 export function applyItem(t: Item, a: ItemFields): string[] {
   const x = t.type === 'exercise' ? t : null;
-  const exerciseOnly = (['key_mode', 'keys_per_session', 'category', 'use', 'vary', 'types', 'shape', 'pattern', 'abc', 'meter', 'harmony', 'as_written', 'home'] as const).filter((k) => a[k] != null);
+  const exerciseOnly = (['key_mode', 'keys_per_session', 'category', 'use', 'vary', 'types', 'shape', 'pattern', 'abc', 'meter', 'harmony', 'as_written', 'home', 'timer'] as const).filter((k) => a[k] != null);
   if (!x && exerciseOnly.length) throw new CommandError(`Only exercises have ${exerciseOnly.join(', ')}.`);
   if (a.name != null && !a.name.trim()) throw new CommandError('The name is empty.');
   if (a.name != null && isBuiltin(t.id) && a.name.trim() !== t.name) throw new CommandError(`${t.name} is built in: its name stays.`);
+  if (a.status === 'always') {
+    if (!x) throw new CommandError('Only exercises can be Always.');
+    if (x.fromTune || (a.use ? a.use === 'tunes' : x.tunesOnly)) throw new CommandError(`${t.name || 'It'} only goes with a tune, so it can’t be in every day’s set on its own.`);
+  }
   const vary = x && (a.vary || a.types || a.shape || a.pattern != null) ? varyFrom(x, a) : undefined;
 
   const did: string[] = [];
@@ -133,7 +139,7 @@ export function applyItem(t: Item, a: ItemFields): string[] {
   if (a.notes_append) { t.notes = [t.notes, a.notes_append].filter(Boolean).join('\n'); did.push('notes added'); }
   if (a.level != null) { setLevel(t, a.level); did.push(`level → ${['don’t know', 'familiar', 'proficient', 'mastered'][a.level]}`); }
   if (a.priority != null) { t.priority = a.priority; did.push(`priority → ${['critical', 'high', 'medium', 'low'][a.priority - 1]}`); }
-  if (a.status) { setItemStatus(t, a.status); did.push({ focus: 'focus on', on: 'turned on', off: 'turned off (left out of the pool)' }[a.status]); }
+  if (a.status) { setItemStatus(t, a.status); did.push({ always: 'always in the set', focus: 'focus on', on: 'turned on', off: 'turned off (left out of the pool)' }[a.status]); }
   if (a.tempo_key != null && !a.tempo) throw new CommandError('tempo_key goes with a tempo.');
   if (a.tempo && a.tempo_key != null && tempoByKey(t)) {
     setKeyTempo(t, a.tempo_key, a.tempo, { nextTime: !a.tempo_today });
@@ -146,12 +152,16 @@ export function applyItem(t: Item, a: ItemFields): string[] {
     if (a.keys) { x.keys = [...new Set(a.keys.map((k) => k % 12))]; if (!a.key_mode) x.keyMode = 'fixed'; keysChanged = true; did.push('keys'); }
     if (a.key_mode) { x.keyMode = a.key_mode; keysChanged = true; did.push(`keys: ${KEY_MODES[a.key_mode].label.toLowerCase()}`); }
     if (a.keys_per_session != null) { x.keysPerSession = Math.max(1, Math.min(12, a.keys_per_session)); keysChanged = true; did.push(`${x.keysPerSession} keys a session`); }
+    if (a.timer != null) { if (a.timer > 0) x.timer = Math.min(180, a.timer); else delete x.timer; did.push(x.timer ? `timer → ${x.timer} min` : 'no timer'); }
     if (a.category) { x.category = a.category; did.push(CATEGORIES[a.category].toLowerCase()); }
     if (a.use) {
       delete x.solo;
       delete x.tunesOnly;
       if (a.use === 'own') x.solo = true;
-      if (a.use === 'tunes') x.tunesOnly = true;
+      if (a.use === 'tunes') {
+        x.tunesOnly = true;
+        if (isAlways(x)) setItemStatus(x, 'on'); // (no longer one for the day's exercises)
+      }
       did.push({ either: 'on its own and with tunes', own: 'on its own only', tunes: 'only with a tune' }[a.use]);
     }
     if (a.abc != null) { x.abc = a.abc.trim(); did.push('notation'); }
@@ -180,7 +190,7 @@ export const updateItem = command<UpdateInput>({
     const set = Object.keys(a).filter((k) => k !== 'item' && k !== 'tempo_today' && k !== 'tempo_key');
     if (set.length && set.every((k) => ['abc', 'meter', 'home'].includes(k))) return `notation:${a.item}`;
     if (a.tempo_key != null) return set.length === 1 && set[0] === 'tempo' ? `tempo:${a.item}:${a.tempo_key}` : undefined; // (a key's)
-    return set.length === 1 && ['name', 'notes', 'tempo', 'goal_tempo'].includes(set[0]) ? `${set[0]}:${a.item}` : undefined;
+    return set.length === 1 && ['name', 'notes', 'tempo', 'goal_tempo', 'timer'].includes(set[0]) ? `${set[0]}:${a.item}` : undefined;
   },
   run(a, { note }) {
     const t = itemById(a.item)!; // (checked by its field, or by the app)

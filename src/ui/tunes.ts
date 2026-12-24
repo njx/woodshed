@@ -74,8 +74,9 @@ const SORTS: Record<string, { label: string; fn: (a: Item, b: Item, s: Stats) =>
 const EXERCISE_FILTERS: Filter<Exercise>[] = [
   { id: 'all', label: 'All', fn: () => true },
   { id: 'due', label: 'Due', fn: isDue },
+  { id: 'always', label: 'Always', fn: (t) => t.always },
   { id: 'focus', label: 'Focus', fn: (t) => t.focus },
-  { id: 'on', label: 'On', fn: (t) => !t.focus && !t.off && !t.fromTune },
+  { id: 'on', label: 'On', fn: (t) => !t.always && !t.focus && !t.off && !t.fromTune },
   { id: 'off', label: 'Off', fn: (t) => t.off },
   ...Object.entries(CATEGORIES).map(([k, label]) => ({ id: `c-${k}`, label: `${label}s`, fn: (t: Exercise) => t.category === k })),
 ];

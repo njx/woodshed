@@ -93,6 +93,10 @@ export interface Vary {
 
 export interface Exercise extends ItemBase {
   type: 'exercise';
+  /** In every day's set, on top of the day's number of exercises (see plan.ts itemStatus). */
+  always?: boolean;
+  /** How long its timer is set for, in minutes (see extimer.ts); none if unset. */
+  timer?: number;
   category: Category;
   keyMode: KeyMode;
   keysPerSession: number;
@@ -161,6 +165,7 @@ export interface Plan {
   mode: 'own' | 'day' | 'tunes' | null;
   dayKeys?: Key[];
   skipped: Id[];
+  /** Focus and Always ones taken out for today. */
   focusSkipped: Id[];
   /** Made since sets had exercises (see plan.ts ensurePlan). */
   withExercises?: boolean;

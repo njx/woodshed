@@ -7,7 +7,7 @@ import { toneDays } from '../longtones.js';
 import { keyName } from '../keys.js';
 import { itemStats, itemById, isDue, planEntry, playTempo } from '../practice.js';
 import { tempoByKey, keyTempo } from '../tempo.js';
-import { ensurePlan } from '../plan.js';
+import { ensurePlan, itemStatus } from '../plan.js';
 import { chartFor } from '../charts.js';
 import { chartToText, chartShift, usesSharps, progressions, noteName } from '../chords.js';
 import { SHAPES, typeInfo } from '../theory.js';
@@ -57,13 +57,14 @@ function itemSummary(t: Item, stats: ReturnType<typeof itemStats>) {
       category: CATEGORIES[t.category],
       key_mode: KEY_MODES[t.keyMode]?.label,
       keys_per_session: t.keyMode === 'none' ? 0 : t.keysPerSession,
+      ...(t.timer ? { timer_minutes: t.timer } : {}),
       has_notation: !!(t.abc || t.vary),
       ...varySummary(t),
       use: t.solo ? 'own' : t.tunesOnly || t.fromTune ? 'tunes' : 'either',
     }),
     level: levelLabel(t.level),
     priority: PRIORITIES[(t.priority || 3) - 1].label.toLowerCase(),
-    status: t.focus ? 'focus' : t.off ? 'off' : 'on',
+    status: itemStatus(t),
     last_played: s?.last || null,
     times_played: s?.count || 0,
     due: isDue(t, stats),
@@ -151,7 +152,7 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '
 export const QUERIES: Command[] = [
   query<Record<string, never>>({
     name: 'get_today',
-    description: "Today's practice set: each item with its entry_id (for the commands that change today's set), its group (focus, exercise, hone = proficient/mastered, learn = familiar, fresh = new), suggested key(s), working tempo, and whether it's been played and how it was rated.",
+    description: "Today's practice set: each item with its entry_id (for the commands that change today's set), its group (always = an exercise in every day's set, focus, exercise, hone = proficient/mastered, learn = familiar, fresh = new), suggested key(s), working tempo, and whether it's been played and how it was rated.",
     fields: {},
     run: () => ({ items: planSummary(), minutes_practiced_today: Math.round(practicedMs() / 60000), timer_running: !!running() }),
   }),

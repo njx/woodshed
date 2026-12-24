@@ -120,7 +120,7 @@ export function haptic(): void {
 // ---------- Small view helpers ----------
 
 type IconName = 'tuner' | 'check' | 'swap' | 'shuffle' | 'plus' | 'key' | 'skip' | 'focus' | 'search' | 'play' | 'out'
-  | 'pin' | 'teacher' | 'lesson' | 'mic' | 'share' | 'rec' | 'video' | 'quarter' | 'ask' | 'send' | 'stop' | 'metro' | 'note';
+  | 'pin' | 'teacher' | 'lesson' | 'mic' | 'share' | 'rec' | 'video' | 'quarter' | 'ask' | 'send' | 'stop' | 'metro' | 'note' | 'timer';
 // (The second lot are added below, as the module loads.)
 export const ICON = {
   tuner: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16a8 8 0 1 1 15 0"/><path d="M12 16l3.5-6"/><circle cx="12" cy="16" r="1.4"/></svg>',
@@ -380,6 +380,7 @@ export function attachSwipe(card: SwipeCard, opts: () => SwipeOpts): void {
 
 // Banner suggesting a level change, shown on played cards and in the detail sheet.
 Object.assign(ICON, {
+  timer: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 3h5M12 3v3"/></svg>',
   pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg>',
   lesson: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9.5 12 5l10 4.5-10 4.5zM6 11.3V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.7M22 9.5V15"/></svg>',
   teacher: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>',
@@ -395,8 +396,9 @@ Object.assign(ICON, {
   note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 10h6M9 14h6M9 18h3"/></svg>',
 });
 
-// Focus / On / Off for a tune or exercise (see plan.js itemStatus), with what it means.
+// (Always /) Focus / On / Off for a tune or exercise (see plan.js itemStatus), with what it means.
 export const STATUS_HINTS = {
+  always: 'In every day’s set, on top of the day’s number of exercises.',
   focus: 'Comes up first: a few focus items a day (Settings), taking turns.',
   on: { tune: 'Picked for your set when it’s due.', exercise: 'Picked for your set now and then, and offered as a warm-up.' },
   off: { tune: 'Left out for now: not picked for your set.', exercise: 'Left out for now: not picked, and not offered as a warm-up.' },

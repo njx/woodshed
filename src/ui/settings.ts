@@ -143,7 +143,7 @@ export class SettingsView extends View {
       </section>
 
       <section class="panel">
-        <ws-heading label="Daily mix" help="Focus exercises and tunes come first, up to half of each, taking turns (least recently played first); then the most pressing of the rest, by priority and how overdue they are, mixing the kinds of exercise, and tunes to hone (proficient &amp; mastered), to learn (familiar) and new ones, from day to day. Changes apply to tomorrow’s set, or tap <b>Rebuild today’s set</b>."></ws-heading>
+        <ws-heading label="Daily mix" help="Focus exercises and tunes come first, up to half of each, taking turns (least recently played first); then the most pressing of the rest, by priority and how overdue they are, mixing the kinds of exercise (Always exercises are extra, every day), and tunes to hone (proficient &amp; mastered), to learn (familiar) and new ones, from day to day. Changes apply to tomorrow’s set, or tap <b>Rebuild today’s set</b>."></ws-heading>
         ${stepper('exercises', 'Exercises', 'Focus exercises first, up to half')}
         ${stepper('tunes', 'Tunes', 'Focus tunes first, up to half')}
         <div class="setting"><div><b>Tune order</b><span>Mixed up each day, or hone, then learn, then new</span></div>

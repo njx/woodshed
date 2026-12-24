@@ -15,6 +15,8 @@ import { addEntry } from './diary.js';
 import { dataChanged } from './commands/index.js';
 import { mountMetronomePill } from './ui/metronome.js';
 import { mountTunerPill } from './ui/tuner.js';
+import { mountExTimer } from './ui/extimer.js';
+import { exTimer } from './extimer.js';
 import { heartbeat, HEARTBEAT_MS } from './practicetime.js';
 import { metronome } from './metronome.js';
 import { tuner } from './tuning.js';
@@ -79,6 +81,7 @@ loadState().then(
   () => {
     heartbeat(); // carries on a running timer, or stops it if the app was closed a while
     render();
+    mountExTimer();
     maybeGreet();
     // A take cut off last time (the app closed while recording, or before it was kept): in a note.
     recoverTakes(addEntry).then((ids) => {
@@ -105,12 +108,12 @@ loadState().then(
 
 // Updates: a home-screen app restored from memory keeps running the old version, so check for a
 // new one whenever the app comes back, and when it's installed reload — straight away if nothing
-// is going on (no sheet open, metronome and tuner off), otherwise offer it and do it the next time
+// is going on (no sheet open, metronome, tuner and exercise timer off), otherwise offer it and do it the next time
 // the app comes back.
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   let hadController = !!navigator.serviceWorker.controller;
   let pendingReload = false;
-  const idle = () => !document.querySelector('#sheet-root.open') && !metronome.state.running && !tuner.state.running && !savingMedia();
+  const idle = () => !document.querySelector('#sheet-root.open') && !metronome.state.running && !tuner.state.running && !exTimer.busy && !savingMedia();
   // Whatever hasn't been written yet is saved first (a reload mid-save would lose it); if it
   // can't be, no reload (it would lose what's only in memory).
   const reload = () => flush().then((saved) => { if (saved) location.reload(); });

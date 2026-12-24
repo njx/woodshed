@@ -71,9 +71,12 @@ export function chooseKey(t: Tune, stats: Stats): Pick<PlanItem, 'key' | 'alt' |
 // so): it comes up as a warm-up or through a tune, never in a key on its own.
 export const onlyWithTunes = (t: Item): boolean => t.type === 'exercise' && (!!t.fromTune || !!t.tunesOnly);
 
+// One picked for the day's set now and then: not Focus or Always (which get in their own way), nor Off.
+const pickable = (t: Item): boolean => itemStatus(t) === 'on' && !onlyWithTunes(t);
+
 export function pickItem(bucket: Bucket, exclude: Set<Id>, stats: Stats): Item | null {
   for (const b of [bucket, ...BUCKETS[bucket].fallback]) {
-    const pool = store.state.items.filter((t) => !t.focus && !t.off && !onlyWithTunes(t) && bucketOf(t) === b && !exclude.has(t.id));
+    const pool = store.state.items.filter((t) => pickable(t) && bucketOf(t) === b && !exclude.has(t.id));
     const t = weightedPick(pool, (t) => weightFor(t, stats, b));
     if (t) return t;
   }
@@ -88,6 +91,7 @@ export function pickItem(bucket: Bucket, exclude: Set<Id>, stats: Stats): Item |
 // little), less for each of today's already from it and for each of the last few days one came
 // up — so the groups mix, within a day and across days, but a critical one still gets in.
 // (Picking from all tunes at once would mostly pick new ones: the starting list has hundreds.)
+// Always exercises are on top of all this: they take no place, and don't count toward the mix.
 const RECENT_DAYS = 6;
 type Kind = Item['type'];
 const groupOf = (t: Item): string => (t.type === 'tune' ? bucketOf(t) : t.category || 'other');
@@ -111,16 +115,18 @@ function recentGroups(kind: Kind): Map<string, number> {
   for (const e of store.state.log) {
     if (e.date >= today || e.date < from || e.warmup) continue;
     const t = itemById(e.itemId);
-    if (t?.type !== kind) continue;
+    if (t?.type !== kind || isAlways(t)) continue;
     const g = groupOf(t);
     if (!days.has(g)) days.set(g, new Set());
     days.get(g)!.add(e.date);
   }
   return new Map([...days].map(([g, d]) => [g, d.size]));
 }
-const pickPool = (kind: Kind, exclude: Set<Id>) => store.state.items.filter((t) => t.type === kind && !t.focus && !t.off
-  && !onlyWithTunes(t) && !exclude.has(t.id));
-const inSetOf = (plan: Plan, kind: Kind) => plan.items.filter((i) => !i.warmup && itemById(i.itemId)?.type === kind);
+const pickPool = (kind: Kind, exclude: Set<Id>) => store.state.items.filter((t) => t.type === kind && pickable(t) && !exclude.has(t.id));
+const inSetOf = (plan: Plan, kind: Kind) => plan.items.filter((i) => {
+  const t = itemById(i.itemId);
+  return !i.warmup && t?.type === kind && !isAlways(t);
+});
 
 // One more tune or exercise for today's set (plan), not one of `exclude`; null if there are none.
 export function pickNext(plan: Plan, kind: Kind, exclude: Set<Id>, stats: Stats): Item | null {
@@ -201,9 +207,9 @@ export function addToToday(t: Item): boolean {
   ensurePlan();
   const plan = store.state.plan!;
   if (inToday(t)) return false;
-  plan.items.push(makePlanItem(t, itemStats(), t.focus ? 'focus' : bucketOf(t)));
+  plan.items.push(makePlanItem(t, itemStats(), isAlways(t) ? 'always' : t.focus ? 'focus' : bucketOf(t)));
   plan.skipped = (plan.skipped || []).filter((id) => id !== t.id);
-  plan.focusSkipped = (plan.focusSkipped || []).filter((id) => id !== t.id); // (a focus one taken out earlier)
+  plan.focusSkipped = (plan.focusSkipped || []).filter((id) => id !== t.id); // (a focus or always one taken out earlier)
   orderPlan(plan);
   save();
   return true;
@@ -282,7 +288,7 @@ export function dropOrphanWarmups(plan: Plan = store.state.plan!): void {
   plan.items = plan.items.filter((it) => !it.warmup || tunes.has(it.warmup) || isPlanItemPlayed(it));
 }
 
-// The order of today's set: exercises, then tunes, focus ones first; the rest mixed up (each tune
+// The order of today's set: exercises (always ones first), then tunes, focus ones first; the rest mixed up (each tune
 // has a random `mix` for the day, so the order holds) or by group (hone, learn, new), as set.
 // Each tune's warm-ups go just before it. Warm-ups for a tune that isn't in the set go with the
 // exercises.
@@ -293,7 +299,7 @@ export function orderPlan(plan: Plan = store.state.plan!): void {
   for (const it of plan.items) if (typeof it.mix !== 'number') it.mix = Math.random();
   const mixed = (tuneOrder || 'mixed') === 'mixed';
   const rank = (it: PlanItem) => {
-    if (!isTune(it)) return it.bucket === 'focus' ? -2 : -1; // exercises up top (focus ones first)
+    if (!isTune(it)) return it.bucket === 'always' ? -3 : it.bucket === 'focus' ? -2 : -1; // exercises up top (always, then focus ones first)
     if (mixed && isTune(it) && it.bucket !== 'focus') return 2 + it.mix!; // after focus and exercises
     return BUCKET_ORDER[it.bucket] ?? 9;
   };
@@ -426,18 +432,27 @@ export function setFocus(t: Item, on: boolean): void {
   syncFocus();
 }
 
-type ItemStatus = 'focus' | 'on' | 'off';
+type ItemStatus = 'always' | 'focus' | 'on' | 'off';
 
+// An exercise can be 'always': in every day's set, on top of the day's number of exercises.
+export const isAlways = (t: Item): boolean => t.type === 'exercise' && !!t.always;
 // A tune or exercise is 'focus' (comes up first, a few a day), 'on' (can be picked) or 'off' (left out:
 // not picked, nor offered as a warm-up), for practicing from a smaller pool for a while.
-export const itemStatus = (t: Item): ItemStatus => (t.focus ? 'focus' : t.off ? 'off' : 'on');
+export const itemStatus = (t: Item): ItemStatus => (isAlways(t) ? 'always' : t.focus ? 'focus' : t.off ? 'off' : 'on');
 export function setItemStatus(t: Item, status: ItemStatus): void {
   if (status === 'off') t.off = true;
   else delete t.off;
+  if (t.type === 'exercise') {
+    if (status === 'always') t.always = true;
+    else delete t.always;
+  }
   setFocus(t, status === 'focus');
+  // (In today's set straight away, even if it was taken out earlier.)
+  if (status === 'always' && store.state.plan?.date === dateStr()) addToToday(t);
 }
 
-// Focus items are in every day's set (among the day's number of each) unless skipped for today.
+// Focus items are in every day's set (among the day's number of each) unless skipped for today, and
+// always ones too (on top of that number).
 export function syncFocus(): void {
   const plan = store.state.plan!;
   plan.focusSkipped ||= [];
@@ -445,8 +460,13 @@ export function syncFocus(): void {
   for (const it of plan.items) {
     const t = itemById(it.itemId);
     if (!t || it.warmup) continue;
-    if (t.focus) it.bucket = 'focus';
-    else if (it.bucket === 'focus') it.bucket = bucketOf(t);
+    if (isAlways(t)) it.bucket = 'always';
+    else if (t.focus) it.bucket = 'focus';
+    else if (it.bucket === 'focus' || it.bucket === 'always') it.bucket = bucketOf(t);
+  }
+  for (const t of store.state.items) {
+    if (!isAlways(t) || onlyWithTunes(t) || plan.focusSkipped.includes(t.id) || plan.items.some((i) => i.itemId === t.id && !i.warmup)) continue;
+    plan.items.push(makePlanItem(t, stats, 'always'));
   }
   // Up to half the day's tunes and exercises (rounded up), taking turns.
   const s = store.state.settings;

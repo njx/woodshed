@@ -27,6 +27,7 @@ import { tuner } from '../tuning.js';
 import { writtenName } from '../pitch.js';
 import { tempoSuggestion, tempoByKey, keyTempo } from '../tempo.js';
 import { openAssistant } from './assistant.js';
+import './extimer.js';
 import { canRecord } from '../media.js';
 import { chartFor } from '../charts.js';
 import { greeted } from './greet.js';
@@ -191,7 +192,7 @@ export class Card extends View {
           <span class="style">${it.warmup ? `for ${itemById(it.warmup)?.name || 'a tune'}` : t.type === 'exercise' ? CATEGORIES[t.category] || '' : t.style}</span>
           ${late ? html`<em class="late">overdue</em>` : nothing}
           ${priBadge(t.priority)}
-          <span class="card-tools">${t.id === LONG_TONES ? this.toneChip() : nothing}${this.noteChip(t)}${this.recChip(t)}${this.tempoChip(t, it)}</span>
+          <span class="card-tools">${t.type === 'exercise' && !it.warmup ? html`<ws-ex-timer-chip .item=${t}></ws-ex-timer-chip>` : nothing}${t.id === LONG_TONES ? this.toneChip() : nothing}${this.noteChip(t)}${this.recChip(t)}${this.tempoChip(t, it)}</span>
         </div>
         ${chip !== nothing ? name : nothing}
         <div class="card-actions">
@@ -223,9 +224,10 @@ export class Card extends View {
   }
 
   // What a left swipe offers, the same on every card: Swap, and Remove (for today) at the edge,
-  // which a long swipe does. (A focus item swaps for another focus one.)
+  // which a long swipe does. (A focus item swaps for another focus one; an always one isn't swapped.)
   actions(): ['swap' | 'remove', () => void][] {
-    return [['swap', () => swapInToday(this.item)], ['remove', () => removeFromToday(this.item)]];
+    const remove: ['remove', () => void] = ['remove', () => removeFromToday(this.item)];
+    return this.item.bucket === 'always' ? [remove] : [['swap', () => swapInToday(this.item)], remove];
   }
   toggle() {
     const item = this.item;

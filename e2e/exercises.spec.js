@@ -468,3 +468,98 @@ test('an exercise that only goes with a tune: not in a key on its own; it goes i
   await ui.swipe(page.locator('#tune-list .row').first(), 160);
   await expect(page.locator('#pick-q')).toBeVisible();
 });
+
+test('an always exercise is in today’s set, on top of the others; it can be taken out for today @narrow', async ({ page, ui }) => {
+  await ui.start();
+  const cards = page.locator('.card'), before = await cards.count();
+  // One not in today's set.
+  const inSet = await page.locator('.card h2').allTextContents();
+  await ui.tab('tunes');
+  await page.click('[data-lib="exercises"]');
+  const names = await page.locator('#tune-list .row b').evaluateAll((els) => els.map((b) => b.textContent.replace('♪', '').trim()));
+  const name = names.find((n) => !inSet.includes(n));
+  const row = page.locator('#tune-list .row', { hasText: name }).first();
+  await row.click();
+  await page.click('#item-status [data-v="always"]');
+  await expect(page.locator('#item-status-hint')).toContainText('every day');
+  await ui.expectNoSideScroll();
+  await ui.backdrop();
+  await expect(row.locator('.off-mark.always')).toBeVisible();
+  await page.click('.chip[data-f="always"]');
+  await expect(page.locator('#tune-list .row')).toHaveCount(1);
+
+  await ui.tab('today');
+  await expect(cards).toHaveCount(before + 1);
+  await expect(cards.first()).toContainText(name);
+  await expect(cards.first().locator('.bucket')).toHaveText('Always');
+  const wrap = page.locator('.card-wrap').first();
+  await ui.swipe(cards.first(), -80);
+  await expect(wrap.locator('.swipe-actions button')).toHaveText(['Remove']); // (nothing to swap it for)
+  await wrap.locator('.sa-remove').click();
+  await expect(cards).toHaveCount(before);
+  await expect.poll(async () => (await ui.saved()).state.plan.focusSkipped).toHaveLength(1);
+  await page.reload();
+  await expect(cards).toHaveCount(before);
+  // A tune has no Always.
+  await ui.tab('tunes');
+  await page.click('[data-lib="tunes"]');
+  await page.locator('#tune-list .row').first().click();
+  await expect(page.locator('#item-status button')).toHaveText(['Focus', 'On', 'Off']);
+});
+
+test('an exercise’s timer: its usual time, changed for today, counting down, and its alarm @narrow', async ({ page, ui }) => {
+  await page.clock.install({ time: new Date('2026-10-06T10:00:00') });
+  await ui.start();
+  const card = page.locator('.card.b-exercise').first();
+  const chip = card.locator('.timer-chip');
+  await expect(chip).toHaveCount(0); // (none set)
+  await card.locator('h2').click();
+  await ui.setting('timer');
+  await page.click('#x-timer-min [data-min="5"]');
+  await ui.panelDone();
+  await expect(page.locator('.sheet [data-open="timer"]')).toContainText('5 min');
+  await expect(page.locator('#x-timer')).toContainText('5 min');
+  await ui.backdrop();
+  await expect(chip).toHaveText('5:00');
+
+  // Changed for today.
+  await chip.click();
+  await page.click('[data-step="1"]');
+  await expect(page.locator('#xt-time')).toHaveText('6:00');
+  await ui.expectNoSideScroll();
+  await page.click('#xt-go');
+  await page.clock.fastForward(60_000);
+  await expect(page.locator('#xt-time')).toHaveText('5:00');
+  await page.click('[data-step="-1"]'); // (while it's going)
+  await expect(page.locator('#xt-time')).toHaveText('4:00');
+  await page.click('#xt-go'); // paused
+  await page.clock.fastForward(60_000);
+  await expect(page.locator('#xt-time')).toHaveText('4:00');
+  await page.click('#xt-go');
+  await ui.backdrop();
+  await expect(chip).toHaveText('4:00');
+
+  // On other screens, and through a reload.
+  await ui.tab('diary');
+  const pill = page.locator('.extimer-pill');
+  await expect(pill).toHaveText('4:00');
+  await page.reload();
+  await expect(pill).toHaveText(/^(4:00|3:5\d)$/);
+  await page.clock.fastForward(4 * 60_000);
+  const done = page.locator('.extimer-done');
+  await expect(done).toContainText('Time’s up');
+  await expect(done).toContainText('5 min');
+  await expect(done).toHaveClass(/ringing/);
+  await expect(pill).toHaveCount(0);
+  await ui.expectNoSideScroll();
+  await page.click('#xt-more');
+  await expect(pill).toHaveText('1:00');
+  await page.clock.fastForward(61_000);
+  await page.click('#xt-done');
+  await expect(done).toHaveCount(0);
+
+  // Its usual time is as it was; today's is kept.
+  expect((await ui.saved()).state.items.filter((x) => x.timer).map((x) => x.timer)).toEqual([5]);
+  await ui.tab('today');
+  await expect(chip).toHaveText('6:00');
+});

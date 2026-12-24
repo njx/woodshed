@@ -28,6 +28,7 @@ import { isBuiltin, LONG_TONES } from '../builtins.js';
 import { LONG_TONE_MS } from '../tuning.js';
 import { tempoRow, tempoSuggestionPart, openMetronome } from './metronome.js';
 import { tempoSuggestion, tempoByKey } from '../tempo.js';
+import { openExTimer } from './extimer.js';
 import { CYCLE_OF_FOURTHS } from '../constants.js';
 import { SOUNDS } from '../sounds.js';
 import { metronome } from '../metronome.js';
@@ -327,6 +328,7 @@ export class ExerciseSheet extends View {
         ? html`<div data-item-id=${t.id}>${tempoRow({ id: t.id, tempo: this.tempo() }, () => this.openMetronome(), 'warm-up tempo')}<p class="fine">It started at ${this.forTune.name}’s tempo; changing one doesn’t change the other.</p></div>`
         : tempoByKey(t as Item) ? html`<div data-item-id=${t.id}>${tempoRow({ id: t.id, tempo: this.tempo(), goalTempo: t.goalTempo }, () => this.openMetronome(), `in ${kn(this.previewRoot)}`)}${this.keyTempos()}</div>`
         : html`<div data-item-id=${t.id}>${tempoRow(t, () => this.openMetronome())}${tempoSuggestionPart(t, tempoSuggestion(t), () => this.requestUpdate())}</div>`}
+      ${isNew ? nothing : html`<ws-ex-timer-row .item=${t} .open=${() => this.goTo(() => openExTimer(t, this.back))}></ws-ex-timer-row>`}
       ${isNew || !canRecord() ? nothing : this.takes()}
       <ws-exercise-settings .sheet=${this}></ws-exercise-settings>
       ${isNew ? html`<button class="primary-btn" id="x-save" @click=${() => this.add()}>Add exercise</button>` : this.history()}
@@ -538,7 +540,7 @@ export class ExerciseSheet extends View {
     const t = this.t, planItem = this.planItem;
     const card = this.opts.pid && planItem?.pid === this.opts.pid && !isPlanItemPlayed(planItem) ? planItem : null;
     openMenu(anchor, [
-      card && { label: 'Swap for another', fn: () => { closeSheet(); swapInToday(card); } },
+      card && card.bucket !== 'always' && { label: 'Swap for another', fn: () => { closeSheet(); swapInToday(card); } },
       card && { label: 'Take out of today’s set', fn: () => { closeSheet(); removeFromToday(card); } },
       !t.solo && !onlyWithTunes(t) && { label: 'Try it through a tune…', fn: () => this.tryThroughTune() }, // (otherwise it's the button)
       !isBuiltin(t.id) && { label: 'Delete exercise', danger: true, fn: () => {
@@ -557,7 +559,7 @@ export function exerciseRow(t: Exercise, stats: Map<Id, ItemStats>): TemplateRes
   const s = stats.get(t.id);
   const mode = t.keyMode === 'none' ? 'No key' : `${t.keysPerSession} key${t.keysPerSession > 1 ? 's' : ''} · ${KEY_MODES[t.keyMode].label.toLowerCase()}`;
   return itemRow(t, html`
-      <b>${t.focus ? html`<span class="focus-mark" title="Focus">${raw(ICON.focus)}</span>` : nothing}${t.name}${t.abc ? html` <span class="has-abc" title="Has notation">♪</span>` : nothing}${t.off ? html` <span class="off-mark">off</span>` : nothing}</b>
+      <b>${t.focus ? html`<span class="focus-mark" title="Focus">${raw(ICON.focus)}</span>` : nothing}${t.name}${t.abc ? html` <span class="has-abc" title="Has notation">♪</span>` : nothing}${t.always ? html` <span class="off-mark always">always</span>` : nothing}${t.off ? html` <span class="off-mark">off</span>` : nothing}</b>
       <span class="row-sub">${CATEGORIES[t.category] || 'Other'} · ${mode} · ${ago(s?.last)}</span>`,
   priBadge(t.priority));
 }

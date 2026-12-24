@@ -13,13 +13,14 @@ export const PRIORITIES = [
   { v: 4, label: 'Low' },
 ] as const;
 export const BUCKETS = {
+  always: { label: 'Always', fallback: [] },
   focus: { label: 'Focus', fallback: [] },
   exercise: { label: 'Exercise', fallback: [] },
   hone: { label: 'Hone', fallback: ['learn', 'fresh'] },
   learn: { label: 'Learn', fallback: ['fresh', 'hone'] },
   fresh: { label: 'New', fallback: ['learn', 'hone'] },
 } as const;
-export const BUCKET_ORDER = { focus: 0, exercise: 1, hone: 2, learn: 3, fresh: 4 };
+export const BUCKET_ORDER = { always: -1, focus: 0, exercise: 1, hone: 2, learn: 3, fresh: 4 };
 export const PRIORITY_WEIGHTS = {
   off: [1, 1, 1, 1],
   some: [3, 2, 1.4, 1],

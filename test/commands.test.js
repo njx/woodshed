@@ -199,6 +199,24 @@ describe('commands', () => {
   });
 });
 
+describe('an exercise’s timer', () => {
+  it('is set in minutes, 0 for none; only for exercises; nudged, one undo; checked on load', () => {
+    const ex = (over) => tune({ type: 'exercise', category: 'scale', keyMode: 'none', ...over });
+    setState([ex({ id: 'x' }), ex({ id: 'y', timer: 'soon' }), ex({ id: 'z', timer: 12 }), tune({ id: 't', name: 'Solar' })]);
+    const x = () => store.state.items[0];
+    expect(store.state.items.map((i) => i.timer)).toEqual([undefined, undefined, 12, undefined]);
+    exec(updateItem, { item: 'x', timer: 10 });
+    const last = exec(updateItem, { item: 'x', timer: 11 });
+    expect(x().timer).toBe(11);
+    undo(last.undo);
+    expect(x().timer).toBeUndefined();
+    exec(updateItem, { item: 'x', timer: 10 });
+    exec(updateItem, { item: 'x', timer: 0 });
+    expect(x()).not.toHaveProperty('timer');
+    expect(() => exec(updateItem, { item: 't', timer: 5 })).toThrow('Only exercises');
+  });
+});
+
 describe('long tones', () => {
   const longTones = () => tune({ id: 'long-tones', type: 'exercise', name: 'Long tones', category: 'other', keyMode: 'none', keysPerSession: 1, keys: [], abc: '' });
   it('each is practice of the built-in Long tones: played today, once (from today’s set, if it’s there)', () => {

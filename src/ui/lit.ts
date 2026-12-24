@@ -111,7 +111,8 @@ export function subPanel(title: string, body: unknown, done: () => void) {
     <div class="sub-body">${body}</div></div>`;
 }
 
-// At the top of a tune's or exercise's details: Focus / On / Off, and a ⋯ menu for the rest. What
+// At the top of a tune's or exercise's details: Focus / On / Off (and Always, for an exercise that
+// isn't only for tunes), and a ⋯ menu for the rest. What
 // Focus or Off means shows under it (On is the usual, and says nothing).
 // Under it, in a details sheet: that it's in today's set (inSet: how), or a button to add it
 // (label: for one added another way, like an exercise that only goes with a tune).
@@ -123,8 +124,9 @@ export function todayPart(inSet: string | null, add: () => void, label = 'Add to
 type Status = ReturnType<typeof itemStatus>;
 export function statusControl(t: Item, status: Status, set: (s: Status) => void, menu: (anchor: HTMLElement) => void) {
   const hint = STATUS_HINTS[status];
-  return html`<div class="item-top"><div class="seg item-status" id="item-status" role="group" aria-label="In the pool">${segButtons(
-    [['focus', html`${raw(ICON.focus)}Focus`], ['on', 'On'], ['off', 'Off']] as const, status, set)}</div>
+  const always = t.type === 'exercise' && !t.fromTune && !t.tunesOnly;
+  return html`<div class="item-top"><div class="seg item-status ${always ? 'four' : ''}" id="item-status" role="group" aria-label="In the pool">${segButtons(
+    [...(always ? [['always', 'Always']] as const : []), ['focus', html`${raw(ICON.focus)}Focus`], ['on', 'On'], ['off', 'Off']] as const, status, set)}</div>
     <button class="icon-btn small item-menu" id="item-menu" aria-label="More" @click=${(e: Event) => menu(e.currentTarget as HTMLElement)}>⋯</button></div>
     ${status === 'on' ? nothing : html`<p class="fine" id="item-status-hint">${typeof hint === 'string' ? hint : hint[t.type]}</p>`}`;
 }

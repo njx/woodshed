@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { store } from '../src/store.js';
-import { buildPlan, chooseKey, ensurePlan, syncFocus, weightFor } from '../src/plan.js';
+import { buildPlan, chooseKey, ensurePlan, itemStatus, syncFocus, weightFor } from '../src/plan.js';
+import { exec } from '../src/commands/core.js';
+import { updateItem, removeFromToday, swapInToday } from '../src/commands/index.js';
 import { itemStats, markPlayed } from '../src/practice.js';
 import { isMinor } from '../src/keys.js';
 import { freezeToday, tune, setState, entry, TODAY } from './helpers.js';
@@ -196,5 +198,83 @@ describe('key choice', () => {
     const c = chooseKey(t, itemStats());
     expect(c.key).toBe(null);
     expect(c.shift).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('always exercises', () => {
+  const ex = (over = {}) => tune({ type: 'exercise', category: 'scale', keyMode: 'weak', keysPerSession: 1, ...over });
+  const set = () => store.state.plan.items;
+  const status = (id, status) => exec(updateItem, { item: id, status });
+
+  it('are all in every day’s set, first, on top of the day’s number of exercises', () => {
+    const items = [...library(), ex({ id: 'f', focus: true }), ...Array.from({ length: 6 }, () => ex()), ex({ id: 'a1', always: true }), ex({ id: 'a2', always: true }), ex({ id: 'a3', always: true })];
+    for (const exercises of [2, 0]) {
+      setState(items, { settings: { exercises, tunes: 4 } });
+      for (const day of ['2026-10-07', '2026-10-08']) {
+        freezeToday(day);
+        ensurePlan();
+        expect(set().slice(0, 3).map((i) => i.itemId)).toEqual(['a1', 'a2', 'a3']);
+        expect(buckets(store.state.plan).filter((b) => ['focus', 'exercise'].includes(b))).toEqual(exercises ? ['focus', 'exercise'] : []);
+        expect(set()).toHaveLength(3 + exercises + 4);
+      }
+    }
+  });
+  it('don’t hold back others of their kind, in today’s set or played every day', () => {
+    for (const log of [[], [1, 2, 3, 4, 5].map((d) => entry('a1', `2026-10-0${d}`))]) {
+      let n = 0;
+      for (let i = 0; i < 300; i++) {
+        setState([ex({ id: 'a1', always: true }), ex({ id: 'a2', always: true }), ex({ id: 's' }), ex({ id: 'p', category: 'pattern' })], { settings: { exercises: 1, tunes: 0 }, log });
+        buildPlan();
+        if (set().some((x) => x.itemId === 's')) n++;
+      }
+      expect(n).toBeGreaterThan(110); // (even: about 150. Counted in today's, about 25; in the days before, about 85)
+    }
+  });
+  it('stay when the set’s picked again, unless taken out for today; back tomorrow; not swapped', () => {
+    setState([ex({ id: 'a', always: true }), ex(), ex(), ex()], { settings: { exercises: 1, tunes: 0 } });
+    buildPlan();
+    buildPlan(true);
+    expect(set().map((i) => i.bucket)).toEqual(['always', 'exercise']);
+    expect(() => exec(swapInToday, { entry: set()[0].pid })).toThrow('always in the set');
+    exec(removeFromToday, { entry: set()[0].pid });
+    ensurePlan();
+    buildPlan(true);
+    expect(buckets(store.state.plan)).toEqual(['exercise']); // (its place isn't filled either)
+    freezeToday('2026-10-07');
+    ensurePlan();
+    expect(set().map((i) => i.bucket)).toEqual(['always', 'exercise']);
+  });
+  it('made one, it’s in today’s set straight away (even if taken out earlier); no longer one, it stays for today as an ordinary one', () => {
+    setState([ex({ id: 'a' }), ex({ id: 'b' })], { settings: { exercises: 0, tunes: 0 } });
+    buildPlan();
+    status('a', 'always');
+    exec(removeFromToday, { entry: set()[0].pid });
+    status('a', 'on');
+    expect(set()).toHaveLength(0);
+    status('a', 'always');
+    expect(set().map((i) => [i.itemId, i.bucket])).toEqual([['a', 'always']]);
+    status('a', 'on');
+    expect(set().map((i) => [i.itemId, i.bucket])).toEqual([['a', 'exercise']]);
+  });
+  it('is one of four: always, focus, on, off', () => {
+    setState([ex({ id: 'a' })]);
+    buildPlan();
+    for (const s of ['always', 'focus', 'always', 'off', 'always', 'on']) {
+      status('a', s);
+      const x = store.state.items[0];
+      expect(itemStatus(x)).toBe(s);
+      expect([x.always, x.focus, x.off].filter(Boolean)).toHaveLength(s === 'on' ? 0 : 1);
+    }
+  });
+  it('not for a tune, or an exercise that only goes with tunes', () => {
+    setState([tune({ id: 't' }), ex({ id: 'g', tunesOnly: true }), ex({ id: 'a', always: true })], { settings: { exercises: 0, tunes: 0 } });
+    buildPlan();
+    expect(() => status('t', 'always')).toThrow('Only exercises');
+    expect(() => status('g', 'always')).toThrow('only goes with a tune');
+    exec(updateItem, { item: 'a', use: 'tunes' });
+    expect(itemStatus(store.state.items[2])).toBe('on');
+    // Loaded: kept for an exercise, dropped for a tune.
+    setState([tune({ id: 't', always: true }), ex({ id: 'a', always: true })]);
+    expect(store.state.items.map((t) => t.always)).toEqual([undefined, true]);
   });
 });

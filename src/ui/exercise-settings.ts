@@ -4,6 +4,7 @@ import { writtenToConcert } from '../keys.js';
 import { chordsFromText } from '../chords.js';
 import { SHAPES, PATTERN_PAD, typesOf, typeInfo, parsePattern, patternText } from '../theory.js';
 import { rootName } from './exercise.js';
+import { MAX_MINUTES } from '../extimer.js';
 import { customElement, property, state } from 'lit/decorators.js';
 import { View, html, nothing, raw, segButtons, stepperButtons, settingRows, subPanel } from './lit.js';
 import type { ExerciseSheet } from './exercise.js';
@@ -13,9 +14,9 @@ import type { Category, KeyMode, Priority, Shape, Vary } from '../types.js';
 // with its controls over the sheet (a new exercise's too, as it will be once it's added).
 // Changes go through the sheet (its edit, keysChanged and varyChanged), which shows what follows.
 
-type PanelKey = 'harmony' | 'kind' | 'use' | 'vary' | 'keys' | 'level' | 'priority';
+type PanelKey = 'harmony' | 'kind' | 'use' | 'vary' | 'keys' | 'timer' | 'level' | 'priority';
 const PANEL_LABELS: Record<PanelKey, string> = {
-  harmony: 'Chords it goes with', kind: 'Kind', use: 'Use', vary: 'Each session', keys: 'Keys', level: 'How well you know it', priority: 'Priority',
+  harmony: 'Chords it goes with', kind: 'Kind', use: 'Use', vary: 'Each session', keys: 'Keys', timer: 'Timer', level: 'How well you know it', priority: 'Priority',
 };
 // How it's used (see plan.ts onlyWithTunes): its button, its row's value, and what it means.
 type Use = 'either' | 'own' | 'tunes';
@@ -61,6 +62,7 @@ export class ExerciseSettings extends View {
       case 'use': return USES[useOf(t)].label;
       case 'vary': return t.keyMode === 'none' ? 'No key' : !t.vary ? 'Key only' : `${t.vary.types.map((id) => typeInfo(t.vary!.kind, id)?.short || id).join(' ')} · ${(SHAPES[t.vary.shape]?.label || '').toLowerCase()}`;
       case 'keys': return `${t.keysPerSession} · ${KEY_MODES[t.keyMode].label.toLowerCase()}${t.keyMode === 'fixed' && t.keys.length ? `: ${t.keys.map((k) => rootName(k)).join(' ')}` : ''}`;
+      case 'timer': return t.timer ? `${t.timer} min` : 'None';
       case 'level': return LEVELS[t.level ?? 0].label;
       case 'priority': return PRIORITIES[(t.priority || 3) - 1].label;
     }
@@ -83,6 +85,10 @@ export class ExerciseSettings extends View {
       case 'kind': return html`<div class="chips wrap" id="x-cat">${(Object.entries(CATEGORIES) as [Category, string][]).map(([c, l]) => html`<button class="chip ${t.category === c ? 'on' : ''}" data-cat=${c} @click=${() => this.sheet.edit({ category: c })}>${l}</button>`)}</div>`;
       case 'vary': return this.varyBody();
       case 'keys': return this.keysBody();
+      case 'timer': return html`<div class="chips wrap" id="x-timer-min">${[0, 1, 2, 3, 5, 10, 15, 20, 30].map((n) => html`<button class="chip ${(t.timer ?? 0) === n ? 'on' : ''}" data-min=${n} @click=${() => this.sheet.edit({ timer: n })}>${n ? `${n} min` : 'None'}</button>`)}</div>
+        <div class="setting"><div><b>Minutes</b><span>0 for no timer</span></div>
+          <div class="stepper" id="x-timer-step">${stepperButtons(t.timer ?? 0, (v) => this.sheet.edit({ timer: v }), 0, MAX_MINUTES)}</div></div>
+        <p class="fine">Its card in today’s set gets a timer set for this long: tap it to start, or to change the time for today. It rings when it’s done.</p>`;
       case 'level': return html`<div class="seg four" data-field="level">${segButtons(LEVELS.map((l) => [l.v, l.label] as const), t.level, (v) => this.sheet.edit({ level: v }))}</div>`;
       case 'priority': return html`<div class="seg four" data-field="priority">${segButtons(PRIORITIES.map((p) => [p.v, p.label] as const), t.priority, (v) => this.sheet.edit({ priority: v as Priority }))}</div>`;
     }
