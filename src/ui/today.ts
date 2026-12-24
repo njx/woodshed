@@ -8,7 +8,7 @@ import {
 import { ensurePlan } from '../plan.js';
 import {
   $, ICON, render, toast, perform, haptic, attachSwipe, closeSwipes, kn, keysText,
-  switchView, hintDone, overLabel,
+  goTo, hintDone, overLabel,
 } from './shell.js';
 import * as cmd from '../commands/index.js';
 import { tuneRow } from './tunes.js';
@@ -26,7 +26,6 @@ import { metronome } from '../metronome.js';
 import { tuner } from '../tuning.js';
 import { writtenName } from '../pitch.js';
 import { tempoSuggestion, tempoByKey, keyTempo } from '../tempo.js';
-import { openAssistant } from './assistant.js';
 import './extimer.js';
 import { canRecord } from '../media.js';
 import { chartFor } from '../charts.js';
@@ -59,15 +58,9 @@ export class TodayView extends View {
     return html`
       <header class="top today-top">
         <div class="tt-row">
-          <p class="eyebrow tt-date"><span class="tt-wd">${niceDate(today, { weekday: 'short' })}, </span>${niceDate(today, { month: 'short', day: 'numeric' })}</p>
+          <h1 class="eyebrow tt-date"><span class="sr">Today’s set, </span>${niceDate(today, { month: 'short', day: 'numeric' })}</h1>
+          ${progressRing(done, items.length)}
           ${toolsHtml()}
-        </div>
-        <div class="tt-row">
-          <h1 class="tt-title">Today’s set</h1>
-          <div class="top-actions">
-            ${progressRing(done, items.length)}
-            <button class="icon-btn" id="reshuffle" aria-label="New set (keeps what you've played)" @click=${() => perform(cmd.newSet, {})}>${raw(ICON.shuffle)}</button>
-          </div>
         </div>
         ${dayNote()}
       </header>
@@ -100,12 +93,8 @@ function toolsHtml() {
   const tool = (id: string, icon: string, label: string, fn: () => void) => html`<button class="hd-tool" id=${id} aria-label=${label} @click=${fn}><span class="hd-icon">${raw(icon)}</span></button>`;
   const live = (id: string, icon: string, label: string, fn: () => void) => html`<button class="hd-tool ${id}" id=${id} aria-label=${label} @click=${fn}>
     <span class="hd-icon">${raw(icon)}</span><b class="hd-live" aria-hidden="true"></b></button>`;
-  const s = store.state.settings;
-  const multi = s.instruments.length > 1;
   return html`<div class="hd-tools" role="toolbar" aria-label="Tools">
-    ${multi ? html`<button class="hd-tool" id="transpose" aria-label="Keys for ${TRANSPOSITIONS[s.view].label}. Tap to switch" @click=${switchView}>
-      <span class="hd-icon hd-key">${TRANSPOSITIONS[s.view].key}</span></button>` : nothing}
-    ${tool('today-ask', ICON.ask, 'Ask the assistant', () => openAssistant())}
+    ${tool('today-settings', ICON.settings, 'Settings', () => goTo('settings'))}
     ${tool('today-note', ICON.note, 'New note', () => openNote(null))}
     ${canRecord() ? tool('today-rec', ICON.rec, 'Record', () => openRecorder()) : nothing}
     ${live('today-metro', ICON.metro, 'Metronome', () => openMetronome())}

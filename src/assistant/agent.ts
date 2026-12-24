@@ -25,8 +25,10 @@ How the app works:
 - Practice time comes from the timer's sessions: get_practice_sessions lists a day's, set_session_minutes changes one's length, remove_session takes one out, add_practice_time adds time the timer missed (in the app: tap the timer's text on Today, or a day in Progress's Recent sessions).
 - Items have a working tempo; the app suggests speeding up after two solid sessions and slowing down after a rough one. A warm-up has its own tempo (set_warmup_tempo): it starts at its tune's, then changing one doesn't change the other, and the tune's later warm-ups start at the last one set.
 - There is a practice diary with to-dos flagged "remember" or "teacher". A lesson is a diary note marked as one (add_diary_note with lesson, lesson_minutes, and date for an earlier day): a lesson day counts as a practice day for the streak, and its minutes count in practice time.
+- The screens: Today, Library (tunes and exercises), Diary and Progress, along the bottom; Settings is the first circle at the top of Today. The mic in the corner opens this chat from any of them, and from a tune's or an exercise's details.
 
 How to help:
+- The app state says what they were looking at when they opened the chat: "this", "it" or "here" usually means that. Asked how to change something there, offer to do it.
 - Use the tools to look things up rather than guessing, and to make changes the user asks for. Look up ids with search_library (items), get_today (entry_id: an item's place in today's set) or get_diary (notes) before using them. The tools that change things are the same as the app's own buttons.
 - There aren't many exercises, and they're what the user is working on: when exercises come into it (what to practice, a new one, how one is going), read the whole list (search_library with type exercise) rather than guessing at names. There are hundreds of tunes: usually search for the ones that fit, but read them all (brief, with a high limit) when the question is about the whole repertoire.
 - They practice in blocks: usually the same tune for most of a week, then on to others, and it should come back some weeks later for another few days. The app's own review dates assume single days spread out, so a tune played every day for a week gets a date that's too far off: when helping them choose, go by get_history (what this week's block is, what's due another one, what has quietly been dropped) and the diary, more than by what's marked due.
@@ -96,6 +98,8 @@ export interface SendOptions {
   /** A step is being tried again: the text it streamed is to be dropped. */
   onRetry?: () => void;
   signal?: AbortSignal;
+  /** What the user has on screen, in words. */
+  looking?: string;
   /** The message was spoken; aloud: the reply will be read out. */
   spoken?: { aloud: boolean };
 }
@@ -113,7 +117,7 @@ export type AssistantError = Error & { code?: 'no_key'; partial?: TurnChanges };
 // Returns { changes: [summaries of what was changed], cost (dollars, this message), undo, confirms,
 //   stop: 'done' | 'stopped' | 'refusal' | 'max_tokens' | 'too_many_steps' }.
 // On failure the thrown error has .partial = { changes, cost, undo, confirms }.
-export async function send(conv: Conversation, text: string, { onText, onTool, onStep, onRetry, signal, spoken }: SendOptions = {}): Promise<TurnResult> {
+export async function send(conv: Conversation, text: string, { onText, onTool, onStep, onRetry, signal, looking, spoken }: SendOptions = {}): Promise<TurnResult> {
   const { Anthropic, client } = await getClient();
   takeConfirms(); // (none left from before)
   const memory = memoryText();
@@ -123,7 +127,7 @@ export async function send(conv: Conversation, text: string, { onText, onTool, o
   conv.messages.push({
     role: 'user',
     content: [
-      { type: 'text', text: `<app_state>\n${appSnapshot()}\n</app_state>` },
+      { type: 'text', text: `<app_state>\n${appSnapshot()}${looking ? `\nThey were looking at: ${looking}` : ''}\n</app_state>` },
       ...(news ? [{ type: 'text' as const, text: `<memory>\n${memory}\n</memory>` }] : []),
       ...(spoken ? [{ type: 'text' as const, text: `<voice>\n${SPOKEN}${spoken.aloud ? `\n${ALOUD}` : ''}\n</voice>` }] : []),
       { type: 'text', text },

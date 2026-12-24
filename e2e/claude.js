@@ -21,7 +21,7 @@ export function message(blocks, stop) {
 
 // Opens the assistant for the first time, giving it a key.
 export async function connect(page) {
-  await page.click('#today-ask');
+  await page.click('#talk');
   await page.fill('#key-input', 'sk-ant-test-1234');
   await page.click('#key-save');
   await expect(page.locator('[data-suggest]').first()).toBeVisible();

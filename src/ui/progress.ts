@@ -71,7 +71,7 @@ export class ProgressView extends View {
     const selNames = sel ? namesOn(sel) : [];
 
     return html`
-      <header class="top"><div><p class="eyebrow">Your practice</p><h1>Progress</h1></div></header>
+      <h1 class="sr">Progress</h1>
       <div class="tiles">
         <div class="tile"><b>${streak}</b><span>day streak</span></div>
         <div class="tile"><b>${days30}</b><span>days practiced<br>in last 30</span></div>

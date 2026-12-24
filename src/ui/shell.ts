@@ -50,7 +50,11 @@ export function render(): void {
   $$('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
   window.scrollTo(0, same ? y : 0);
 }
+let cameFrom = 'today'; // where Settings was opened from
+/** Out of Settings, back to the screen it was opened from. */
+export const leaveSettings = (): void => goTo(cameFrom);
 export function goTo(tab: string): void {
+  if (tab === 'settings' && ui.tab !== 'settings') cameFrom = ui.tab;
   ui.tab = tab;
   saveUi();
   closeSheet();
@@ -119,10 +123,11 @@ export function haptic(): void {
 
 // ---------- Small view helpers ----------
 
-type IconName = 'tuner' | 'check' | 'swap' | 'shuffle' | 'plus' | 'key' | 'skip' | 'focus' | 'search' | 'play' | 'out'
+type IconName = 'settings' | 'tuner' | 'check' | 'swap' | 'shuffle' | 'plus' | 'key' | 'skip' | 'focus' | 'search' | 'play' | 'out'
   | 'pin' | 'teacher' | 'lesson' | 'mic' | 'share' | 'rec' | 'video' | 'quarter' | 'ask' | 'send' | 'stop' | 'metro' | 'note' | 'timer' | 'speaker' | 'muted';
 // (The second lot are added below, as the module loads.)
 export const ICON = {
+  settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   tuner: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16a8 8 0 1 1 15 0"/><path d="M12 16l3.5-6"/><circle cx="12" cy="16" r="1.4"/></svg>',
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   swap: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-3.5-3.5M20 15H7l3.5 3.5"/></svg>',
@@ -389,7 +394,6 @@ Object.assign(ICON, {
   rec: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg>',
   video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="13" height="11" rx="2"/><path d="m16 10.5 5-3v9l-5-3"/></svg>',
   quarter: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="10" cy="18" rx="4.2" ry="3.1" transform="rotate(-20 10 18)" fill="currentColor" stroke="none"/><path d="M13.9 17V4"/></svg>',
-  ask: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.6 4.2 4.2 1.6-4.2 1.6L12 15.1l-1.6-4.2-4.2-1.6 4.2-1.6zM18.5 14l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8zM6 15.5l.6 1.4 1.4.6-1.4.6L6 19.5l-.6-1.4-1.4-.6 1.4-.6z"/></svg>',
   speaker: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>',
   muted: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>',
   send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>',

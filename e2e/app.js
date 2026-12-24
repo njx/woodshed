@@ -53,6 +53,12 @@ function helpers(page) {
       await expect(page.locator('.card').first()).toBeVisible();
     },
     async tab(name) {
+      if (name === 'settings') { // (from Today's header)
+        if (!await page.locator('#today-settings').isVisible()) await ui.tab('today');
+        await page.click('#today-settings');
+        await expect(page.locator('#settings-done')).toBeVisible();
+        return;
+      }
       await page.locator(`.tab[data-tab="${name}"]`).click();
       await expect(page.locator(`.tab[data-tab="${name}"]`)).toHaveClass(/\bon\b/);
     },

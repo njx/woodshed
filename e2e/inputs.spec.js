@@ -55,7 +55,7 @@ test('text fields and menus are at least 16px everywhere @narrow', async ({ page
   await expect(page.locator('#rec-keep')).toBeVisible();
   await check('recorder');
   await page.click('#rec-discard');
-  await page.click('#today-ask');
+  await page.click('#talk');
   await check('assistant key');
   await page.fill('#key-input', 'sk-ant-test');
   await page.click('#key-save');

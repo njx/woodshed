@@ -62,9 +62,9 @@ For each exercise you choose:
 toward its key, recent sessions count more (a session counts half as much after about three
 weeks), and rough ones less. The Progress tab charts it around the circle of fifths.
 
-Today's header stays on screen as you scroll (shrinking to the title and progress), with the tools
-as circles at its top right: the keys shown (C, B♭, E♭ or F; tap to switch), Ask, Note, Record,
-Metronome and Tuner. While the metronome runs its
+Today's header stays on screen as you scroll: the date, how much of the set is played, and the tools
+as circles: Settings, Note, Record, Metronome and Tuner. The other screens (Library, Diary, Progress)
+are along the bottom, with the assistant's mic in the corner. While the metronome runs its
 circle shows the tempo and flashes on the beat; while the tuner listens (**Mini tuner** in the
 tuner), its circle shows the note, green when in tune. On other tabs they show as small pills.
 
@@ -85,7 +85,7 @@ Settings → *Exercises on a day*:
 
 - **Each its own** (the default): every exercise picks its own keys and types.
 - **Key of the day**: one or two keys (weak keys come up more) for every exercise that picks keys
-  by weak keys or at random, so a day has a centre. Shown under *Today's set*.
+  by weak keys or at random, so a day has a centre. Shown under the date on Today.
 
 ### Warm-ups for a tune
 
@@ -341,7 +341,9 @@ full tuner; the pill's × stops it.
 
 ## Assistant
 
-Tap **Ask** on the Today screen to chat with Claude about your practice. It can look things up and
+Tap the mic in the bottom right corner, on any screen or over a tune's or an exercise's details, to
+talk with Claude about your practice (or tap the text field to type). It's told what you had open, so
+"change this one" works, and closing the chat goes back there. It can look things up and
 make changes for you, for example:
 
 - "Build me a set for tonight", "add a couple of ballads in flat keys", "drop the exercises today"
@@ -367,7 +369,7 @@ put it right. Settings → Assistant → **Memory and ideas** lists them, to cha
 along with its ideas for the app and what you asked for that it can't do yet. **Share with Claude
 Code** there hands both lists over as one file (they're in backups too).
 
-**Talking to it:** the mic in the middle of the tab bar opens the chat already listening. Tap again to
+**Talking to it:** the mic in the corner opens the chat already listening. Tap again to
 send what you said, and the reply is read aloud, a sentence at a time as it arrives (**Stop** hushes
 it; tapping the mic talks over it). It listens only between those two taps, so it never hears you
 play, and starting to talk stops the metronome and the tuner. What you type is answered quietly;
@@ -427,7 +429,7 @@ which don't cover it. The Anthropic console has the official numbers.
 - **Instruments.** Pick the instruments you play (Concert, soprano, tenor, alto or baritone sax,
   trumpet, clarinet, French horn). Keys and notes are shown as written for whichever one is active —
   keys by its key (B♭, E♭, F), and octaves by the instrument (a tenor reads an octave below a
-  soprano); tap the key circle at the top of Today (or **Keys in …** on Tunes) to switch. Data from
+  soprano); pick which in Settings, under the instruments, or tap the key (B♭ ⇄) in the Library to switch. Data from
   before instruments were named carries over as tenor sax (B♭), alto sax (E♭) or French horn (F).
 
 ## Diary

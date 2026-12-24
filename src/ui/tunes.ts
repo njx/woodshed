@@ -135,17 +135,14 @@ export class LibraryView extends View {
     const show = (fn: () => void) => { fn(); saveUi(); this.requestUpdate(); };
 
     return html`
-      <header class="top">
-        <div>
-          <p class="eyebrow">${items.length} ${exercises ? 'exercises' : 'tunes'}</p>
-          <h1>${exercises ? 'Exercises' : 'Tunes'}</h1>
-        </div>
+      <h1 class="sr">Library</h1>
+      <div class="screen-top">
+        <div class="seg library-seg">${([['tunes', 'Tunes'], ['exercises', 'Exercises']] as const).map(([lib, label]) => html`<button class=${(exercises ? 'exercises' : 'tunes') === lib ? 'on' : ''} data-lib=${lib} @click=${() => show(() => { ui.library = lib; ui.query = ''; })}>${label}</button>`)}</div>
         <button class="icon-btn accent" id="add" aria-label="Add ${exercises ? 'an exercise' : 'a tune'}" @click=${() => (exercises ? openExercise(null) : openItem(null))}>${raw(ICON.plus)}</button>
-      </header>
-      <div class="seg library-seg">${([['tunes', 'Tunes'], ['exercises', 'Exercises']] as const).map(([lib, label]) => html`<button class=${(exercises ? 'exercises' : 'tunes') === lib ? 'on' : ''} data-lib=${lib} @click=${() => show(() => { ui.library = lib; ui.query = ''; })}>${label}</button>`)}</div>
+      </div>
       <div class="searchbar">
         ${raw(ICON.search)}
-        <input id="q" type="search" placeholder="Search ${exercises ? 'exercises' : 'tunes'}" .value=${live(ui.query)} autocomplete="off" enterkeyhint="search"
+        <input id="q" type="search" placeholder="Search ${items.length} ${exercises ? 'exercises' : 'tunes'}" .value=${live(ui.query)} autocomplete="off" enterkeyhint="search"
           @input=${(e: Event) => { ui.query = (e.target as HTMLInputElement).value; this.requestUpdate(); }}>
       </div>
       <div class="chips" role="tablist">${filters.map((x) => html`<button class="chip ${filter === x.id ? 'on' : ''}" data-f=${x.id} @click=${() => show(() => { ui[filterKey] = x.id; })}>${x.label}${x.id === 'focus' ? focusCount : nothing}</button>`)}</div>

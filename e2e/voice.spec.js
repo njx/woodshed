@@ -89,7 +89,7 @@ test('a typed question is answered quietly; Listen reads it; the speaker button 
   await fakeVoice(page);
   const asked = await mockReply(page, 'Try Solar.');
   await start(page, ui);
-  await page.click('#today-ask');
+  await page.click('#talk');
   await page.fill('#chat-text', 'what next');
   await page.click('#chat-send');
   await expect(page.locator('.bot-text')).toHaveText('Try Solar.');
@@ -112,7 +112,7 @@ test('a typed question is answered quietly; Listen reads it; the speaker button 
   expect(asked[1].join('\n')).not.toContain('read aloud');
   await page.reload(); // remembered
   await expect(page.locator('.card').first()).toBeVisible();
-  await page.click('#today-ask');
+  await page.click('#talk');
   await expect(page.locator('#chat-aloud')).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -165,4 +165,62 @@ test('nothing heard sends nothing; a phone that won’t speak says so', async ({
   await mic(page).click();
   await expect(page.locator('#toast')).toContainText('Couldn’t read that aloud', { timeout: 7000 });
   await expect(page.locator('#chat-status')).toHaveCount(0);
+});
+
+test('the mic is on every screen and over a tune’s details; the assistant hears what was open, and it’s there again after @narrow', async ({ page, ui }) => {
+  await fakeVoice(page);
+  const asked = await mockReply(page, 'Done.');
+  await start(page, ui);
+  const talk = page.locator('#talk');
+  const ask = async (n) => {
+    await talk.click();
+    await page.waitForTimeout(50);
+    await page.evaluate(() => window.hear('change this'));
+    await mic(page).click();
+    await expect.poll(() => asked.length).toBe(n);
+    await expect(mic(page)).toBeEnabled();
+  };
+  for (const t of ['tunes', 'diary', 'progress', 'settings']) { await ui.tab(t); await talk.click({ trial: true }); }
+  await ui.tab('tunes');
+  await page.locator('#tune-list .row').first().click();
+  const name = await page.locator('#f-name').inputValue();
+  await ask(1);
+  expect(asked[0].join('\n')).toContain(`On the Library screen (tunes), with the details of ${name} (id `);
+  await ui.backdrop();
+  await expect(page.locator('#f-name')).toHaveValue(name); // (back where it was)
+  // Nothing at the end of the details is left under it.
+  await page.locator('.sheet-body').evaluate((b) => { b.scrollTop = b.scrollHeight; });
+  const gap = await page.evaluate(() => document.querySelector('#talk').getBoundingClientRect().top - document.querySelector('ws-tune-sheet').getBoundingClientRect().bottom);
+  expect(gap).toBeGreaterThan(0);
+  await ui.backdrop();
+  await ui.tab('today');
+  const card = page.locator('.card').first();
+  await card.locator('h2').click();
+  await ask(2);
+  expect(asked[1].join('\n')).toContain(`with the card of ${await card.locator('h2').textContent()} (id `);
+  await ui.backdrop();
+  await expect(page.locator('#sheet-root.open')).toHaveCount(0);
+});
+
+test('a new tune half made isn’t lost to the mic', async ({ page, ui }) => {
+  await fakeVoice(page);
+  await start(page, ui);
+  await ui.tab('tunes');
+  await page.click('#add');
+  await page.fill('#f-name', 'Half Made');
+  await page.click('#talk');
+  await expect(mic(page)).toBeVisible();
+  await expect.poll(async () => (await ui.saved()).state.items.some((t) => t.name === 'Half Made')).toBe(true);
+  await ui.backdrop();
+  await expect(page.locator('#f-name')).toHaveValue('Half Made');
+});
+
+test('tapping the text field after the mic stops the listening, to type instead', async ({ page, ui }) => {
+  await fakeVoice(page);
+  await start(page, ui);
+  await page.click('#talk');
+  await expect(mic(page)).toHaveClass(/\bon\b/);
+  await page.click('#chat-text');
+  await expect(mic(page)).not.toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => window.listeners)).toBe(0);
 });

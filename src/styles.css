@@ -26,6 +26,7 @@
   --shadow: 0 1px 2px rgba(60, 40, 10, .06), 0 4px 16px rgba(60, 40, 10, .06);
   --radius: 18px;
   --tabbar-h: 64px;
+  --corner: calc(64px + env(safe-area-inset-bottom) * .7); /* the mic in the corner */
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, ui-serif, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light;
@@ -286,7 +287,7 @@ h1 { margin: 2px 0 0; font: 600 32px/1.1 var(--serif); letter-spacing: -.01em; }
 .list.with-az { margin-right: 10px; }
 .az {
   position: fixed; z-index: 5; right: 0; width: 24px;
-  top: max(var(--az-top, 50vh), calc(env(safe-area-inset-top) + 8px)); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);
+  top: max(var(--az-top, 50vh), calc(env(safe-area-inset-top) + 8px)); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
   display: flex; flex-direction: column; align-items: center; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 body.has-tuner-pill .az { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 64px); } /* (clear of the mini tuner) */
@@ -451,16 +452,20 @@ body.has-tuner-pill .az { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   display: flex; justify-content: space-around;
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: 0 calc(var(--corner) - 10px) env(safe-area-inset-bottom) 0;
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   backdrop-filter: saturate(1.4) blur(16px); -webkit-backdrop-filter: saturate(1.4) blur(16px);
   border-top: 1px solid var(--line);
 }
 .tab { flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--ink-3); font-size: 11.5px; font-weight: 600; }
 .tab.on { color: var(--accent); }
-.talk { flex: none; align-self: center; width: 50px; height: 50px; margin: 0 4px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
-.talk svg { width: 24px; height: 24px; }
-.talk:active { transform: scale(.94); }
+/* The assistant's mic: a quarter circle in the bottom right corner, on every screen; over a tune's or
+   an exercise's details too (which leave room for it at the end), but behind any other sheet. */
+.talk { position: fixed; z-index: 21; right: 0; bottom: 0; width: var(--corner); height: var(--corner); border-radius: 100% 0 0 0; background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 16px rgba(0, 0, 0, .16); }
+.talk svg { position: absolute; right: 27%; bottom: 27%; width: 26px; height: 26px; }
+.talk:active { background: color-mix(in srgb, var(--accent) 85%, #000); }
+body:has(#sheet-root.open :is(ws-tune-sheet, ws-exercise-sheet)) .talk { z-index: 31; }
+.sheet-body:has(> :is(ws-tune-sheet, ws-exercise-sheet)) { padding-bottom: calc(var(--corner) + 12px); }
 
 /* ---------- Toast ---------- */
 .toast {
@@ -726,7 +731,9 @@ body.has-tuner-pill .az { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
 #rec-discard { color: var(--danger); }
 
 /* ---------- Exercises & notation ---------- */
-.library-seg { margin-bottom: 12px; }
+.screen-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.screen-top .seg { flex: 1; }
+.screen-top .chips { flex: 1; min-width: 0; margin: 0 0 0 -16px; padding: 2px 0 2px 16px; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 .has-abc { color: var(--exercise); font-weight: 700; margin-left: 3px; }
 
@@ -1089,11 +1096,11 @@ textarea.mono { font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .note-rm svg { width: 16px; height: 16px; }
 .note-rm:active { background: var(--surface-2); color: var(--danger); }
 
-/* Today's header stays at the top; once scrolled it shrinks to the title and its controls. */
+/* Today's header stays at the top; once scrolled it shrinks a little. */
 .today-top {
   position: sticky; top: 0; z-index: 15;
   margin: calc(-1 * (env(safe-area-inset-top) + 12px)) -16px 0;
-  padding: calc(env(safe-area-inset-top) + 24px) 16px 12px;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px 10px;
   background: var(--bg);
   backdrop-filter: saturate(1.4) blur(16px); -webkit-backdrop-filter: saturate(1.4) blur(16px);
   transition: padding .2s;
@@ -1128,7 +1135,6 @@ body:not(:has(#view[data-tab="today"])):has(.metro-pill:not([hidden])) .extimer-
 #xt-time { font-size: 38px; font-variant-numeric: tabular-nums; } /* (room for over an hour) */
 #x-timer-min + .setting { margin-top: 8px; }
 body.scrolled .today-top { padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-body.scrolled .today-top h1 { font-size: 24px; }
 body.scrolled .today-top .tt-sub { display: none; }
 
 /* Mini tuner: on the right, across from the metronome's pill. */
@@ -1159,25 +1165,25 @@ body.scrolled .today-top .tt-sub { display: none; }
    (that undoes the scroll that shrank it, and it flickers back and forth). */
 html { overflow-anchor: none; }
 
-/* Today's header: date and tools, title with progress, then keys and the day's note. */
+/* Today's header: the date, how much is played, and tools; then the day's note. */
 .today-top { display: block; }
 .today-top .tt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.today-top .tt-row + .tt-row { margin-top: 4px; }
-.today-top .tt-date { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.today-top .tt-title { margin: 0; white-space: nowrap; }
+.today-top .tt-date { flex: 1; min-width: 0; font-family: inherit; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.today-top .ring, .today-top .ring svg { width: 38px; height: 38px; }
+.today-top .ring > span { padding-top: 10px; font-size: 14px; }
+.today-top .ring.complete > span { padding-top: 0; }
+.today-top .ring.complete > span svg { width: 20px; height: 20px; }
 .today-top .tt-sub { margin-top: 6px; }
 .today-top .tt-sub .day-note { flex-basis: 100%; }
-.hd-tools { display: flex; gap: 5px; }
+.hd-tools { display: flex; gap: 6px; }
 .hd-tool {
-  position: relative; width: 36px; height: 36px; border-radius: 50%; flex: none;
+  position: relative; width: 42px; height: 42px; border-radius: 50%; flex: none;
   display: grid; place-items: center; background: var(--surface); box-shadow: var(--shadow); color: var(--ink-2);
   transition: background .08s, transform .08s;
 }
 .hd-tool:active { transform: scale(.94); }
 .hd-icon { display: grid; place-items: center; }
-.hd-icon svg { width: 19px; height: 19px; }
-.hd-key { font: 700 14px/1 system-ui, sans-serif; color: var(--ink); letter-spacing: -.02em; }
-#today-ask .hd-icon { color: var(--fresh); }
+.hd-icon svg { width: 21px; height: 21px; }
 #today-rec .hd-icon { color: var(--danger); }
 #today-metro .hd-icon { color: var(--accent); }
 #today-tuner .hd-icon { color: var(--good); }
@@ -1195,7 +1201,7 @@ html { overflow-anchor: none; }
 .today-tuner.live.sharp { background: linear-gradient(var(--off) 50%, var(--ink) 50%); color: #fff; }
 .today-tuner.live.flat { background: linear-gradient(var(--ink) 50%, var(--off) 50%); color: #fff; }
 .today-tuner .hd-live { position: relative; text-shadow: 0 0 3px rgba(0, 0, 0, .55); }
-@media (max-width: 359px) { .hd-tool { width: 34px; height: 34px; } .hd-tools { gap: 3px; } .tt-wd { display: none; } }
+@media (max-width: 359px) { .hd-tool { width: 37px; height: 37px; } .hd-tools { gap: 3px; } .today-top .tt-date { font-size: 11px; letter-spacing: 0; } .today-top .tt-row { gap: 6px; } .today-top .ring, .today-top .ring svg { width: 34px; height: 34px; } .today-top .ring > span { padding-top: 9px; font-size: 13px; } }
 /* On Today the circles show the metronome and tuner, so their pills aren't needed there. */
 body:has(#view[data-tab="today"]) .metro-pill, body:has(#view[data-tab="today"]) .tuner-pill { display: none; }
 .add-today { margin-top: 10px; }

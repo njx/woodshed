@@ -130,14 +130,14 @@ export class DiaryView extends View {
     const todos = flag ? openTodos(flag) : [];
     const lessons = store.state.diary.filter((e) => e.lesson).length;
     return html`
-      <header class="top">
-        <div><p class="eyebrow">Practice notes</p><h1>Diary</h1></div>
+      <h1 class="sr">Diary</h1>
+      <div class="screen-top">
+        <div class="chips">${FILTERS.map((f) => html`<button class="chip ${filter === f.id ? 'on' : ''}" data-df=${f.id} @click=${() => { ui.diaryFilter = f.id; this.requestUpdate(); }}>${f.label}${counts[f.id] ? html` <span class="count">${counts[f.id]}</span>` : nothing}</button>`)}</div>
         <div class="top-actions">
           ${canRecord() ? html`<button class="icon-btn" id="diary-rec" aria-label="Record" @click=${() => openRecorder({ flag })}>${raw(ICON.rec)}</button>` : nothing}
           <button class="icon-btn accent" id="add-note" aria-label=${filter === 'lesson' ? 'Log a lesson' : 'Add a note'} @click=${() => openNote(null, { flag, lesson: filter === 'lesson' })}>${raw(ICON.plus)}</button>
         </div>
-      </header>
-      <div class="chips">${FILTERS.map((f) => html`<button class="chip ${filter === f.id ? 'on' : ''}" data-df=${f.id} @click=${() => { ui.diaryFilter = f.id; this.requestUpdate(); }}>${f.label}${counts[f.id] ? html` <span class="count">${counts[f.id]}</span>` : nothing}</button>`)}</div>
+      </div>
       ${flag ? html`
         <div class="todo-head">
           <span>${todos.length ? `${todos.length} open` : 'Nothing open'}</span>

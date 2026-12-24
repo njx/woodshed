@@ -87,7 +87,7 @@ test('no Undo for the assistant once you’ve changed things since', async ({ pa
   await expect(page.locator('[data-undo]')).toHaveCount(1);
   await ui.backdrop();
   await page.locator('.card .check').first().click(); // practice something
-  await page.click('#today-ask');
+  await page.click('#talk');
   await expect(page.locator('.changes li')).toHaveCount(2);
   await expect(page.locator('[data-undo]')).toHaveCount(0);
   await ui.backdrop();

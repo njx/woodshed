@@ -12,7 +12,6 @@ test('first run picks instruments and builds a set @narrow', async ({ page, ui }
   expect(buckets).toHaveLength(6);
   expect(buckets.slice(0, 2)).toEqual(['Exercise', 'Exercise']);
   expect(buckets).not.toContain('Warm-up');
-  await expect(page.locator('#transpose')).toContainText('B♭'); // the keys' circle, up top
   await ui.expectNoSideScroll();
 });
 
@@ -99,7 +98,7 @@ test('focus tunes lead the set; recordings and listening links', async ({ page, 
   await expect(page.locator('#listen .recordings li:not(.rec-more)')).toHaveCount(count - 1);
   // The listening service is chosen in Settings.
   await page.click('#listen-service');
-  await expect(page.locator('.tab[data-tab="settings"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#settings-done')).toBeVisible();
   await page.click('.seg[data-setting="listen"] button[data-v="spotify"]');
 
   await ui.tab('today');
@@ -338,4 +337,18 @@ test('a tap opens a card: how to practice it, its notes, diary and last time; it
   await expect(card.locator('.card-more')).toHaveCount(0);
   await card.locator('.keychip').click();
   await expect(page.locator('#x-notes')).toBeVisible();
+});
+
+test('Settings: from Today’s first circle, and Done goes back; which instrument’s keys are shown is there @narrow', async ({ page, ui }) => {
+  await ui.start({ instruments: ['tenor'] }); // (as well as concert)
+  await page.locator('#today-settings').click();
+  await expect(page.locator('h1')).toHaveText('Settings');
+  await expect(page.locator('#show-keys .on')).toHaveText('Tenor sax');
+  await page.click('#show-keys [data-view="c"]');
+  await expect(page.locator('#show-keys .on')).toHaveText('Concert');
+  await expect.poll(async () => (await ui.saved()).state.settings.view).toBe('c');
+  await ui.expectNoSideScroll();
+  await page.click('#settings-done');
+  await expect(page.locator('.card').first()).toBeVisible();
+  await expect(page.locator('#reshuffle')).toHaveCount(0);
 });

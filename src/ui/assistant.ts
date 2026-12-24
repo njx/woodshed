@@ -9,6 +9,7 @@ import { metronome } from '../metronome.js';
 import { tuner } from '../tuning.js';
 import { stopPlayback } from './notation.js';
 import { ICON, render, toast, offerUndo } from './shell.js';
+import { looking } from './looking.js';
 import { customElement, state } from 'lit/decorators.js';
 import { View, html, nothing, raw, openSheetView } from './lit.js';
 import type { AssistantError, Stop, TurnChanges } from '../assistant/agent.js';
@@ -80,10 +81,12 @@ try { aloud = localStorage.getItem(ALOUD_KEY) !== 'off'; } catch { /* (on) */ }
 getApiKey().catch(() => {}); // (so hasKey knows by the first tap)
 
 // talk: listening straight away (the Talk button).
-export async function openAssistant({ talk = false } = {}) {
-  if (!hasKey() && !(await getApiKey())) return openKeySetup(() => openAssistant());
+export async function openAssistant({ talk = false, at = looking() } = {}) {
+  if (!hasKey() && !(await getApiKey())) { at.leave(); return openKeySetup(() => openAssistant({ at })); }
+  at.leave();
   const el = document.createElement('ws-assistant') as AssistantSheet;
-  openSheetView(el, () => el.closed());
+  el.looking = at.text;
+  openSheetView(el, () => { el.closed(); at.back(); });
   if (talk && canDictate) el.updateComplete.then(() => el.talk());
 }
 
@@ -95,6 +98,7 @@ export class AssistantSheet extends View {
   @state() busy = false;
   @state() listening = false;
   @state() finishing = false; // the last words are coming in
+  looking = ''; // what was on screen when it was opened
   private gone = false;
   private controller: AbortController | null = null;
   private dictation = new Dictation(() => this.input, (on) => { this.listening = on; }, () => this.fit(), true);
@@ -141,7 +145,7 @@ export class AssistantSheet extends View {
             </div>`}</div>
         <form class="chat-input" id="chat-form" @submit=${(e: Event) => { e.preventDefault(); if (this.busy) this.halt(); else if (this.listening) this.talk(); else this.submit(this.input.value); }}>
           ${this.voiceStatus()}
-          <textarea id="chat-text" rows="1" placeholder="Ask about your practice…" enterkeyhint="send" @input=${() => { this.dictation.stop(); this.fit(); }}
+          <textarea id="chat-text" rows="1" placeholder="Ask about your practice…" enterkeyhint="send" @pointerdown=${() => this.dictation.stop()} @input=${() => { this.dictation.stop(); this.fit(); }}
             @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.querySelector<HTMLFormElement>('#chat-form')!.requestSubmit(); } }}></textarea>
           ${canDictate ? html`<button type="button" class="chat-mic ${this.listening ? 'on' : ''}" id="chat-mic" aria-label=${this.listening ? 'Send what I said' : 'Talk'} ?disabled=${this.busy} @click=${() => this.talk()}>${raw(this.listening ? ICON.send : ICON.mic)}</button>` : nothing}
           <button type="submit" class="chat-send" id="chat-send" aria-label=${this.busy ? 'Stop' : 'Send'}>${raw(this.busy ? ICON.stop : ICON.send)}</button>
@@ -247,6 +251,7 @@ export class AssistantSheet extends View {
     try {
       const result = await send(conv, message, {
         signal: this.controller.signal,
+        looking: this.looking,
         spoken: spoken ? { aloud: read } : undefined,
         onText: (d) => { reply.text += d; if (read && !this.halted()) this.speech.read(reply.text); this.requestUpdate(); },
         onStep: () => { if (reply.text && !reply.text.endsWith('\n')) reply.text += '\n\n'; stepAt = reply.text.length; },

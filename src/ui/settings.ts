@@ -11,7 +11,7 @@ import { openKeySetup, openAssistant } from './assistant.js';
 import { openMicTest } from './mictest.js';
 import { openMemory, memorySummary } from './memory.js';
 import { shareFile } from './share.js';
-import { ICON, render, toast, goTo, closeSheet, perform } from './shell.js';
+import { ICON, render, toast, goTo, leaveSettings, closeSheet, perform } from './shell.js';
 import * as cmd from '../commands/index.js';
 import { customElement, state } from 'lit/decorators.js';
 import { View, mount, html, nothing, live, raw, settingRows, segButtons, stepperButtons, openSheetView } from './lit.js';
@@ -131,16 +131,19 @@ export class SettingsView extends View {
     const spent = this.usage && Object.keys(this.usage.days).length ? summarize(this.usage) : null;
 
     return html`
-      <header class="top"><div><p class="eyebrow">Woodshed</p><h1>Settings</h1></div></header>
+      <header class="top"><div><p class="eyebrow">Woodshed</p><h1>Settings</h1></div><button class="pill-btn" id="settings-done" @click=${() => leaveSettings()}>Done</button></header>
 
       <section class="panel">
-        <ws-heading label="Instruments you play" help="Keys and notes are shown as written for these (a tenor sax reads in B♭, an octave below a soprano). With more than one, tap the key circle (B♭, E♭…) at the top of Today, or <b>Keys in …</b> on Tunes, to switch."></ws-heading>
+        <ws-heading label="Instruments you play" help="Keys and notes are shown as written for these (a tenor sax reads in B♭, an octave below a soprano). With more than one, pick which to show under them, or tap the key (B♭ ⇄) in the Library to switch."></ws-heading>
         <ul class="instruments">${(Object.entries(TRANSPOSITIONS) as [Transposition, (typeof TRANSPOSITIONS)[Transposition]][]).map(([id, tr]) => html`
           <li><label>
             <input type="checkbox" data-ins=${id} .checked=${live(s.instruments.includes(id))} @change=${(e: Event) => this.toggleInstrument(id, (e.target as HTMLInputElement).checked)}>
             <span class="ins-name">${tr.label}</span>
             <span class="ins-hint">${tr.hint}</span>
           </label></li>`)}</ul>
+        ${s.instruments.length > 1 ? html`
+        <h3 class="section-label">Show keys for</h3>
+        <div class="chips wrap" id="show-keys">${s.instruments.map((id) => html`<button class="chip ${s.view === id ? 'on' : ''}" data-view=${id} aria-pressed=${String(s.view === id)} @click=${() => { perform(cmd.changeSettings, { view: id }); this.requestUpdate(); }}>${TRANSPOSITIONS[id].label}</button>`)}</div>` : nothing}
       </section>
 
       <section class="panel">
