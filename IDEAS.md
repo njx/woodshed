@@ -67,8 +67,14 @@ sessions), L (a big piece, or needs a native app).
 
 ## Practice tools
 
-- **Transcription from the mic** (L). Play a phrase and get notation (sax first: one note at a
-  time is far easier than piano). The tuner's pitch detection is the starting point.
+- **Play a phrase to remember it** (L, parked: fun to try, not a focus). Play a phrase idea, or a
+  pattern a teacher suggests, and keep it as notation or scale degrees with its rhythm, in place of
+  typing "1 2 3 5" with none. Not for judging the playing.
+  - The app finds the notes and their timing itself (one note at a time on sax; the tuner's pitch
+    detection is the starting point) and gives the assistant those as text, a bit like MIDI, to
+    write up as a phrase.
+  - Bar lines are the tricky part. Often they don't matter: a phrase idea only needs its own
+    rhythm. Played with the metronome on, the app would know where the beats are.
 - **Practice-day rollover as a setting** (S). It's fixed at 4am now.
 - **USB mic monitoring** (parked). A Blue Yeti's own headphone monitoring stops whenever Safari
   listens to it (tuner, recorder), however the audio session and mic are set up (tried every
