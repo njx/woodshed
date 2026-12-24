@@ -1,4 +1,4 @@
-import { kvGet, kvSet } from '../db.js';
+import { getApiKey, withoutKeys } from './key.js';
 import { apiTools, runTool, isWriteTool, appSnapshot, takeConfirms, type ToolResult, type Confirm } from './tools.js';
 import { beginGroup, endGroup, type UndoEntry } from '../commands/index.js';
 import { memoryText } from './memory.js';
@@ -46,19 +46,6 @@ How to help:
 - If the user asks for something the tools can't do, call report_unsupported and tell them it isn't possible yet.
 - You can answer general music questions (theory, harmony, history, practice advice) from your own knowledge. Say so when you're unsure, especially about specific recordings.
 - Keep replies short and easy to read on a phone: a few sentences or a short list. Use **bold** sparingly and "- " for lists; no headings or tables.`;
-
-let known = false; // there was a key when it was last looked up
-/** Whether there's a key, without waiting to look (the mic has to start straight from a tap). */
-export const hasKey = (): boolean => known;
-export async function getApiKey(): Promise<string> {
-  const key = ((await kvGet('anthropicKey')) as string | undefined) || '';
-  known = !!key;
-  return key;
-}
-export async function setApiKey(key: string): Promise<void> {
-  await kvSet('anthropicKey', key || '');
-  known = !!key;
-}
 
 // Sent with a message that was spoken, and (aloud) whose reply will be read out.
 const SPOKEN = 'They said this aloud and the phone transcribed it, so tune names and musical terms may be misheard: go by what sounds alike in their library, and ask if it could be more than one.';
@@ -124,13 +111,15 @@ export async function send(conv: Conversation, text: string, { onText, onTool, o
   const news = memory !== conv.memory; // (it's sent once, and again after a change)
   conv.memory = memory;
   // The history is append-only: each message starts with a snapshot of the app's state.
+  // (Everything in it goes through withoutKeys.)
+  const say = (t: string) => ({ type: 'text' as const, text: withoutKeys(t) });
   conv.messages.push({
     role: 'user',
     content: [
-      { type: 'text', text: `<app_state>\n${appSnapshot()}${looking ? `\nThey were looking at: ${looking}` : ''}\n</app_state>` },
-      ...(news ? [{ type: 'text' as const, text: `<memory>\n${memory}\n</memory>` }] : []),
-      ...(spoken ? [{ type: 'text' as const, text: `<voice>\n${SPOKEN}${spoken.aloud ? `\n${ALOUD}` : ''}\n</voice>` }] : []),
-      { type: 'text', text },
+      say(`<app_state>\n${appSnapshot()}${looking ? `\nThey were looking at: ${looking}` : ''}\n</app_state>`),
+      ...(news ? [say(`<memory>\n${memory}\n</memory>`)] : []),
+      ...(spoken ? [say(`<voice>\n${SPOKEN}${spoken.aloud ? `\n${ALOUD}` : ''}\n</voice>`)] : []),
+      say(text),
     ],
   });
 
@@ -205,7 +194,7 @@ export async function send(conv: Conversation, text: string, { onText, onTool, o
         return {
           type: 'tool_result',
           tool_use_id: u.id,
-          content: JSON.stringify(result),
+          content: withoutKeys(JSON.stringify(result)),
           ...(result?.error ? { is_error: true } : {}),
         };
       });

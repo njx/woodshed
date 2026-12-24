@@ -5,7 +5,7 @@ import { clone } from '../util.js';
 import { loadSeedCharts } from '../charts.js';
 import { mediaStats, fmtSize, strayClips, restoreStrayClips } from '../media.js';
 import { addEntry } from '../diary.js';
-import { getApiKey, setApiKey } from '../assistant/agent.js';
+import { getApiKey, setApiKey } from '../assistant/key.js';
 import { getUsage, summarize, resetUsage, fmtCost, type Usage } from '../assistant/cost.js';
 import { openKeySetup, openAssistant } from './assistant.js';
 import { openMicTest } from './mictest.js';

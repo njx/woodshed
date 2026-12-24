@@ -110,8 +110,9 @@ loadState().then(
       <div class="load-error">
         <h2>Couldn’t open your practice data</h2>
         <p>Your saved data couldn’t be read just now. It’s usually still there — try again.</p>
-        <button class="primary-btn" onclick="location.reload()">Try again</button>
+        <button class="primary-btn">Try again</button>
       </div>`;
+    $('.load-error button').onclick = () => location.reload();
   },
 );
 

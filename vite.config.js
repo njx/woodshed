@@ -33,6 +33,28 @@ function serviceWorker() {
   };
 }
 
+// What the page may load and connect to (a Content-Security-Policy, in the built page): the app's own
+// files, and Anthropic's API. It stops the usual ways something that got into the page could run a script,
+// or quietly send the API key or the practice data elsewhere. Another service has to be added here.
+const ALLOWED = {
+  'default-src': "'self'",
+  'style-src': "'self' 'unsafe-inline'", // (styles set on elements)
+  'img-src': "'self' data: blob:",
+  'media-src': "'self' data: blob:",
+  'connect-src': "'self' data: blob: https://api.anthropic.com",
+  'object-src': "'none'",
+  'base-uri': "'none'",
+  'form-action': "'none'",
+};
+function contentPolicy() {
+  const content = Object.entries(ALLOWED).map(([k, x]) => `${k} ${x}`).join('; ');
+  return {
+    name: 'woodshed-content-policy',
+    apply: 'build',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }],
+  };
+}
+
 // virtual:seed-charts — chord charts for the starting tune list, from the JazzStandards git
 // submodule (vendor/JazzStandards), matched by title and converted at build time. They seed
 // each tune's chart; after that the chart is the tune's own.
@@ -64,6 +86,6 @@ export default defineConfig({
   base: './',
   // abcjs (notation) is ~500 KB, loaded separately and only when notation is shown.
   build: { target: 'es2020', chunkSizeWarningLimit: 600 },
-  plugins: [seedCharts(), serviceWorker()],
-  test: { environment: 'node', include: ['test/**/*.test.js'] },
+  plugins: [seedCharts(), contentPolicy(), serviceWorker()],
+  test: { environment: 'node', include: ['test/**/*.test.js'], setupFiles: ['test/seed.js'] },
 });

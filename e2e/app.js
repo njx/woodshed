@@ -117,16 +117,17 @@ function helpers(page) {
       };
     })),
     // Change saved state directly (then reload to see it): fn(state) runs in the page.
-    editSaved: (fn) => page.evaluate((src) => new Promise((resolve) => {
+    // (Written into the code that's run: the page's own policy doesn't let it run code from text.)
+    editSaved: (fn) => page.evaluate(`new Promise((resolve) => {
       const q = indexedDB.open('woodshed');
       q.onsuccess = () => {
         const t = q.result.transaction('kv', 'readwrite');
         const store = t.objectStore('kv');
         const g = store.get('state');
-        g.onsuccess = () => { const s = g.result; new Function('s', src)(s); store.put(s, 'state'); };
+        g.onsuccess = () => { const s = g.result; (${fn})(s); store.put(s, 'state'); };
         t.oncomplete = () => { resolve(); q.result.close(); };
       };
-    }), `(${fn})(s)`),
+    })`),
     // The same, with the app closed while it's changed (so it can't save over the change as it
     // goes), then opened again.
     async editSavedClosed(fn) {

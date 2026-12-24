@@ -1,6 +1,7 @@
 import { esc } from '../util.js';
 import { itemById } from '../practice.js';
-import { send, newConversation, getApiKey, setApiKey, hasKey, describeError } from '../assistant/agent.js';
+import { send, newConversation, describeError } from '../assistant/agent.js';
+import { getApiKey, setApiKey, hasKey } from '../assistant/key.js';
 import { fmtCost } from '../assistant/cost.js';
 import { canUndo, undo as undoChanges, CommandError, type UndoEntry } from '../commands/index.js';
 import { Dictation, canDictate } from './dictation.js';
@@ -365,7 +366,7 @@ export class KeySetup extends View {
   async saveKey() {
     const v = this.querySelector<HTMLInputElement>('#key-input')!.value.trim();
     if (!v.startsWith('sk-')) return toast('That doesn’t look like an Anthropic API key');
-    await setApiKey(v);
+    try { await setApiKey(v); } catch { return toast('Couldn’t save the key on this device'); }
     toast('Key saved');
     this.then?.();
   }
