@@ -29,6 +29,7 @@ import { LONG_TONE_MS } from '../tuning.js';
 import { tempoRow, tempoSuggestionPart, openMetronome } from './metronome.js';
 import { tempoSuggestion, tempoByKey } from '../tempo.js';
 import { openExTimer } from './extimer.js';
+import './links.js'; // (<ws-links>)
 import { CYCLE_OF_FOURTHS } from '../constants.js';
 import { SOUNDS } from '../sounds.js';
 import { metronome } from '../metronome.js';
@@ -329,6 +330,7 @@ export class ExerciseSheet extends View {
         : tempoByKey(t as Item) ? html`<div data-item-id=${t.id}>${tempoRow({ id: t.id, tempo: this.tempo(), goalTempo: t.goalTempo }, () => this.openMetronome(), `in ${kn(this.previewRoot)}`)}${this.keyTempos()}</div>`
         : html`<div data-item-id=${t.id}>${tempoRow(t, () => this.openMetronome())}${tempoSuggestionPart(t, tempoSuggestion(t), () => this.requestUpdate())}</div>`}
       ${isNew ? nothing : html`<ws-ex-timer-row .item=${t} .open=${() => this.goTo(() => openExTimer(t, this.back))}></ws-ex-timer-row>`}
+      ${isNew ? nothing : html`<ws-links .item=${t}></ws-links>`}
       ${isNew || !canRecord() ? nothing : this.takes()}
       <ws-exercise-settings .sheet=${this}></ws-exercise-settings>
       ${isNew ? html`<button class="primary-btn" id="x-save" @click=${() => this.add()}>Add exercise</button>` : this.history()}

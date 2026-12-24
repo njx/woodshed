@@ -1,4 +1,5 @@
-import { RECORDINGS, SEARCH_NAMES } from './data/recordings.js';
+import { RECORDINGS, SEARCH_NAMES, IREAL_NAMES } from './data/recordings.js';
+import { ALIASES } from './standards.js';
 import { normTitle } from './util.js';
 import type { ListenService, Recording, Tune } from './types.js';
 
@@ -29,6 +30,17 @@ export function searchUrl(service: ListenService, query: string): string {
   if (service === 'youtube') return `https://www.youtube.com/results?search_query=${q}`;
   return `https://music.apple.com/search?term=${q}`;
 }
+
+// A tune's title as iReal Pro has it, or the part of it that's the same however it's written there
+// ("Girl From Ipanema, The").
+const irealByTitle = new Map([...Object.entries(ALIASES), ...Object.entries(IREAL_NAMES).map(([k, v]) => [normTitle(k), v] as const)]);
+export function irealName(item: Tune): string {
+  const title = lookup(irealByTitle, item) || item.name;
+  return title.replace(/\(.*?\)/g, ' ').replace(/[‘’]/g, "'").replace(/,\s*(the|an?)\s*$/i, '').replace(/\s+/g, ' ').trim()
+    .replace(/^(the|an?)\s+/i, '') || item.name;
+}
+// Opens iReal Pro with that search (the app has to be on the phone).
+export const irealUrl = (item: Tune): string => `irealb://search?${encodeURIComponent(irealName(item))}`;
 
 export function recordingUrl(service: ListenService, item: Tune, rec?: Recording | null): string {
   return searchUrl(service, [searchName(item), rec?.artist].filter(Boolean).join(' '));

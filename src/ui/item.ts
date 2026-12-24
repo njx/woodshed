@@ -13,6 +13,7 @@ import { openExercise } from './exercise.js';
 import { openMetronome, tempoRow, tempoSuggestionPart } from './metronome.js';
 import { tempoSuggestion } from '../tempo.js';
 import './chart.js'; // (<ws-chart>)
+import './links.js'; // (<ws-links>)
 import { swapInToday, removeFromToday } from './today.js';
 import { canRecord } from '../media.js';
 import { autoStart } from '../practicetime.js';
@@ -83,6 +84,7 @@ export class TuneSheet extends View {
       ${isNew ? nothing : levelSuggestionPart(levelSuggestion(t), (l) => this.edit({ level: l }))}
       ${isNew ? nothing : html`<div data-item-id=${t.id}>${tempoRow(t, () => openMetronome({ itemId: t.id, back: this.back }))}${tempoSuggestionPart(t, tempoSuggestion(t), () => this.requestUpdate())}</div>`}
       ${isNew ? nothing : html`<div id="chart-box" class="chart-box"><ws-chart .tune=${t} .back=${this.back}></ws-chart></div>`}
+      ${isNew ? nothing : html`<ws-links .item=${t}></ws-links>`}
       <label class="field">
         <span class="field-label">Notes</span>
         <textarea id="f-notes" rows="2" placeholder="Tricky bars, ideas…" .value=${live(t.notes)} @input=${(e: Event) => this.edit({ notes: (e.target as HTMLTextAreaElement).value })}></textarea>

@@ -1,4 +1,5 @@
 import { uid } from './util.js';
+import { readLinks } from './links.js';
 import { VARY, SHAPES, CHORDS } from './theory.js';
 import { SOUNDS, SWING } from './sounds.js';
 import { LEVELS, BUCKETS, RATINGS, CATEGORIES, KEY_MODES, TRANSPOSITIONS, LEGACY_INSTRUMENTS, LISTEN_SERVICES, DEFAULT_SETTINGS } from './constants.js';
@@ -47,6 +48,8 @@ function item(t: Raw, ids: Set<Id>): Item | null {
   t.due = isDate(t.due) ? t.due : null;
   t.tempo = int(Math.round(t.tempo), 10, 400);
   t.goalTempo = int(Math.round(t.goalTempo), 10, 400);
+  if (t.links) t.links = readLinks(t.links);
+  if (!t.links?.length) delete t.links;
   if (t.type === 'tune' && t.warmupTempo != null) t.warmupTempo = int(Math.round(t.warmupTempo), 10, 400);
   if (t.warmupTempo == null) delete t.warmupTempo;
   if (t.type === 'exercise') {

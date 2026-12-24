@@ -7,6 +7,7 @@ import { setItemStatus, isAlways, refreshKeys, refreshTypes, addToToday as addIt
 import { setTempo, setKeyTempo, tempoByKey, clampBpm } from '../tempo.js';
 import { keyName } from '../keys.js';
 import { isBuiltin } from '../builtins.js';
+import { readLink, linkName, freeName } from '../links.js';
 import { command, f, CommandError, type Field } from './core.js';
 import type { Category, Chart, Exercise, Id, Item, Key, KeyMode, Level, Priority, Shape, Tune, Vary } from '../types.js';
 
@@ -292,6 +293,36 @@ export const removeRecording = command<{ tune: Id; artist: string; album?: strin
     if (i < 0) throw new CommandError(`No recording by ${artist} was added to ${t.name}.`);
     t.recordings = t.recordings!.filter((_, j) => j !== i);
     note(`${t.name}: took away ${artist}’s recording`);
+    return {};
+  },
+});
+
+// Links to play along with (see links.ts), on any tune or exercise.
+export const addLink = command<{ item: Id; url: string; name?: string }>({
+  name: 'add_link',
+  description: 'Put a link the user gives you on a tune or exercise (a backing track in Dropbox, an iReal Pro song, a video, a lesson), shown in its details under Play along. Only links they gave you: never one made up. (Every tune already has a search in iReal Pro there.)',
+  fields: { item: f.item(), url: f.str('https://…, or an irealb:// link', 20000), name: f.opt(f.str('What it’s shown as; left out, named from the link', 100)) },
+  run({ item, url, name }, { note }) {
+    const t = itemById(item)!, link = readLink(url);
+    if (!link) throw new CommandError('That doesn’t look like a link. Paste one that starts with https://');
+    if (t.links?.some((l) => l.url === link)) throw new CommandError(`${t.name} already has that link.`);
+    if ((t.links?.length || 0) >= 50) throw new CommandError(`${t.name} has as many links as it can.`);
+    const l = { name: freeName(t, name?.trim() || linkName(link)), url: link };
+    t.links = [...(t.links || []), l];
+    note(`${t.name}: added the link ${l.name}`);
+    return {};
+  },
+});
+export const removeLink = command<{ item: Id; name: string }>({
+  name: 'remove_link',
+  description: 'Take a link off a tune or exercise.',
+  undoToast: true,
+  fields: { item: f.item(), name: f.str('The link’s name (see get_item)') },
+  run({ item, name }, { note }) {
+    const t = itemById(item)!, links = (t.links || []).filter((l) => l.name !== name);
+    if (links.length === (t.links?.length || 0)) throw new CommandError(`${t.name} has no link called ${name}.`);
+    if (links.length) t.links = links; else delete t.links;
+    note(`${t.name}: removed the link ${name}`);
     return {};
   },
 });

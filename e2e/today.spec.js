@@ -89,14 +89,14 @@ test('focus tunes lead the set; recordings and listening links', async ({ page, 
   await page.fill('#rec-form input[name=artist]', 'Tommy Flanagan');
   await page.fill('#rec-form input[name=album]', 'Giant Steps');
   await page.click('#rec-form button');
-  await expect(page.locator('.recordings li:not(.rec-more) b')).toContainText(['Tommy Flanagan']);
+  await expect(page.locator('#listen .recordings li:not(.rec-more) b')).toContainText(['Tommy Flanagan']);
   await expect(page.locator('#rec-form')).toBeHidden(); // (and cleared for the next one)
   await page.click('#rec-add-toggle');
   await expect(page.locator('#rec-form input[name=artist]')).toHaveValue('');
   await page.click('#rec-add-toggle');
-  const count = await page.locator('.recordings li:not(.rec-more)').count();
-  await page.click('.recordings [data-rm="0"]');
-  await expect(page.locator('.recordings li:not(.rec-more)')).toHaveCount(count - 1);
+  const count = await page.locator('#listen .recordings li:not(.rec-more)').count();
+  await page.click('#listen .recordings [data-rm="0"]');
+  await expect(page.locator('#listen .recordings li:not(.rec-more)')).toHaveCount(count - 1);
   // The listening service is chosen in Settings.
   await page.click('#listen-service');
   await expect(page.locator('.tab[data-tab="settings"]')).toHaveClass(/\bon\b/);
@@ -105,7 +105,7 @@ test('focus tunes lead the set; recordings and listening links', async ({ page, 
   await ui.tab('today');
   await expect(page.locator('.card:not(.b-exercise) .bucket').first()).toHaveText('Focus');
   await page.locator('.card h2', { hasText: 'Giant Steps' }).click();
-  await expect(page.locator('.recordings a').first()).toHaveAttribute('href', /spotify\.com/);
+  await expect(page.locator('#listen .recordings a').first()).toHaveAttribute('href', /spotify\.com/);
 });
 
 test('every tab fits the screen @narrow', async ({ page, ui }) => {
@@ -265,4 +265,46 @@ test('a tune or exercise swiped right in the library goes into today’s set (wi
   await other.click();
   await page.click('#add-today');
   await expect(page.locator('.sheet .in-today')).toHaveText('In today’s set');
+});
+
+test('play along: a tune in iReal Pro, and links of your own on tunes and exercises @narrow', async ({ page, ui }) => {
+  await ui.start();
+  await ui.tab('tunes');
+  await page.fill('#q', 'girl from ipanema');
+  await page.locator('.row').first().click();
+  const links = page.locator('.links li');
+  await expect(links).toHaveCount(1);
+  await expect(links.first().locator('a')).toHaveAttribute('href', 'irealb://search?Girl%20From%20Ipanema');
+  await expect(links.first().locator('a')).not.toHaveAttribute('target');
+  // One pasted: named from its file.
+  await page.click('#link-add-toggle');
+  await page.fill('#link-form [name=url]', 'Autumn Leaves');
+  await page.click('#link-form button');
+  await expect(page.locator('#toast')).toContainText('doesn’t look like a link');
+  await page.fill('#link-form [name=url]', 'https://www.dropbox.com/scl/fi/a1/Ipanema%20slow.mp3?rlkey=x&dl=0');
+  await expect(page.locator('#link-form [name=name]')).toHaveAttribute('placeholder', 'Ipanema slow');
+  await ui.expectNoSideScroll();
+  await page.click('#link-form button');
+  await expect(page.locator('#link-form')).toHaveCount(0);
+  await expect(links.nth(1)).toContainText('Ipanema slow');
+  await expect(links.nth(1)).toContainText('Dropbox');
+  await expect(links.nth(1).locator('a')).toHaveAttribute('target', '_blank');
+  await expect.poll(async () => (await ui.saved()).state.items.filter((x) => x.links).map((x) => x.links.length)).toEqual([1]);
+  await ui.expectNoSideScroll();
+  // Taken off, and back with Undo.
+  await links.nth(1).locator('.rec-remove').click();
+  await expect(links).toHaveCount(1);
+  await page.locator('#toast button').click();
+  await expect.poll(async () => (await ui.saved()).state.items.filter((x) => x.links).length).toBe(1);
+  await expect(page.locator('#sheet-root.open')).toHaveCount(0); // (Undo closes it)
+  // An exercise has your links only.
+  await page.click('[data-lib="exercises"]');
+  await page.fill('#q', '');
+  await page.locator('#tune-list .row').first().click();
+  await expect(links).toHaveCount(0);
+  await page.click('#link-add-toggle');
+  await page.fill('#link-form [name=url]', 'youtu.be/abc');
+  await page.click('#link-form button');
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toContainText('YouTube');
 });

@@ -461,6 +461,14 @@ diary note: audio plays right from the list, and the note shows players for each
   "Recovered recording" note the next time the app opens.
 - iOS may ask for microphone/camera permission again after the app has been closed for a while.
 
+## Play along
+
+Every tune's details have **iReal Pro** under **Play along**: it opens iReal Pro with a search for
+the tune (as iReal Pro spells it). Put your own links there too, on any tune or exercise, with **Add
+a link**: a Dropbox file's share link, a video, a lesson. A link is named after its file if it has
+one, unless you name it. Tapping one opens it in its app or in the browser. Quartet has no link to
+open a song that we know of; tracks exported from it can go in Dropbox and be linked from there.
+
 ## Listening
 
 Each tune's detail sheet has a **Listen** section with classic recordings of it: 277 of the
@@ -552,6 +560,7 @@ Layout:
 - `src/abc.ts`: building notation (ABC), note lengths, transposition
 - `src/diary.ts`: practice notes and flagged to-dos
 - `src/media.ts`: recorded clips (formats, storage, cleanup)
+- `src/links.ts`: your links on tunes and exercises
 - `src/listen.ts`, `src/data/`: recordings and search links; the seed tunes and exercises
 - `src/ui/`: one module per screen (`today`, `tunes`, `diary`, `progress`, `settings`), the tune detail
   sheet (`item`), exercises (`exercise`, its settings in `exercise-settings`), notation and its editor (`notation`, `notation-editor`),

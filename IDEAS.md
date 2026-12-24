@@ -5,9 +5,10 @@ sessions), L (a big piece, or needs a native app).
 
 ## Backing tracks and other apps
 
-- **Links on any tune or exercise** (S). A list of labelled links per item: Dropbox share links
-  to backing tracks, Aebersold track pages, chart PDFs, lessons. Shown as buttons in the item's
-  details, and maybe as a small icon on Today's cards when an item has a backing track.
+- **Audio files on a tune or exercise** (M). Attach a file (from Files or Dropbox: a track exported
+  from Quartet, say) and play it in the app, later with looping and slowing down. Kept on the
+  phone, not in backups, like recordings. (Links on any tune or exercise are in: Play along.)
+- **Play-along links on Today's cards** (S). A small button on a card when its tune has a link.
 - **Aebersold search link** (S). If their site has a search page that takes a query in the URL, a
   "Find in Aebersold" link per tune, like the existing Apple Music / Spotify recording links. Needs
   a look at how their site's URLs work. Playing their tracks inside the app isn't possible without
@@ -23,7 +24,7 @@ sessions), L (a big piece, or needs a native app).
   - Or look at the app's settings / Shortcuts actions for a "copy link" or share option.
 
   If the scheme accepts a song title, each tune could get an "Open in Quartet" button, shown only
-  for tunes on a list of Quartet's tracks.
+  for tunes on a list of Quartet's tracks. (iReal Pro's search link, `irealb://search?…`, is in.)
 - **iReal Pro export** (M). Export an exercise (or a set) as an iReal Pro chart via its documented
   `irealbook://` / `irealb://` link format, so the backing track and changes play in iReal Pro.
   (Building our own backing-track generator was discussed and set aside in favour of this.)

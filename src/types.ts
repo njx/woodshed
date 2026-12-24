@@ -60,7 +60,12 @@ interface ItemBase {
   tempo?: number | null;
   goalTempo?: number | null;
   tempoSetAt?: number;
+  /** Backing tracks and the like you've linked to (see links.ts). */
+  links?: ItemLink[];
 }
+
+/** A link on a tune or exercise. Its name is its own among that item's. */
+export interface ItemLink { name: string; url: string }
 
 export interface Tune extends ItemBase {
   type: 'tune';

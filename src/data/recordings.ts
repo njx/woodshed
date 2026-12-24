@@ -303,3 +303,23 @@ export const SEARCH_NAMES = {
   'Mr PC': 'Mr. P.C.',
   'The Night Has 1000 Eyes': 'The Night Has a Thousand Eyes',
 };
+
+// Tunes whose title is written differently in iReal Pro (besides standards.ts's ALIASES).
+export const IREAL_NAMES = {
+  'Mr PC': 'Mr. P.C.',
+  'Softly as in a Morning Sunrise': 'Softly, As In A Morning Sunrise',
+  'C Jam Blues': 'C-Jam Blues',
+  'Pent-up House': 'Pent Up House',
+  'Take the “A” Train': 'Take The A Train',
+  'Tune-Up': 'Tune Up',
+  'ESP': 'E.S.P.',
+  'Ruby My Dear': 'Ruby, My Dear',
+  'Well, you Needn’t': "Well You Needn't",
+  'What’s New?': "What's New",
+  'Woody ‘n You': "Woody'n You",
+  'Bag’s Groove': "Bags' Groove",
+  'CTA': 'C.T.A.',
+  'Lover Come Back to Me': 'Lover, Come Back To Me',
+  'Loverman': 'Lover Man',
+  'Stardust': 'Star Dust',
+};

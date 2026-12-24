@@ -14,6 +14,7 @@ import { SHAPES, typeInfo } from '../theory.js';
 import { keyFamiliarity, keySessions, entryKeys } from '../keystats.js';
 import { openTodos, entriesFor, FLAGS } from '../diary.js';
 import { recordingsFor } from '../listen.js';
+import { linkSite } from '../links.js';
 import { COMMANDS, exec, type Done } from '../commands/index.js';
 import { command, f, toolSchema, forAssistant, readInput, CommandError, type Command } from '../commands/core.js';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -259,6 +260,8 @@ export const QUERIES: Command[] = [
         goal_tempo: t.goalTempo || null,
         next_review: t.due || null,
         notes: t.notes || '',
+        // (Names only: a link itself can be all it takes to open a private file.)
+        ...(t.links ? { links: t.links.map((l) => ({ name: l.name, site: linkSite(l.url) })) } : {}),
         ...(t.type === 'exercise' ? { notation_abc: t.abc || null, meter: t.meter, ...(t.harmony ? { harmony: t.harmony } : {}) } : {
           recordings: recordingsFor(t).map((r) => [r.artist, r.album, r.year].filter(Boolean).join(', ')),
           chords: chartText(t),

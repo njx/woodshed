@@ -20,7 +20,8 @@ test('text fields and menus are at least 16px everywhere @narrow', async ({ page
   await page.locator('.row').first().click();
   await check('tune');
   await page.click('#rec-add-toggle').catch(() => {});
-  await check('tune recordings');
+  await page.click('#link-add-toggle');
+  await check('tune recordings and links');
   await check('tune chart');
   await ui.backdrop();
   await page.fill('#q', 'Autumn Leaves');

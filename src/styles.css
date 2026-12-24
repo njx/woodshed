@@ -563,6 +563,12 @@ body.has-tuner-pill .az { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
   flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 1.5px solid var(--line);
   border-radius: 10px; background: var(--surface); font-size: 16px; outline: 0;
 }
+/* Links to play along with: the link on a line of its own, then its name and Add. */
+.link-form { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 8px; }
+.link-form input { min-width: 0; height: 40px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 16px; outline: 0; }
+.link-form input[name=url] { grid-column: 1 / -1; }
+.link-form input:focus { border-color: var(--accent); }
+.link-form .pill-btn { background: var(--accent); color: var(--accent-ink); }
 .rec-form input:focus { border-color: var(--accent); }
 .rec-form .pill-btn { background: var(--accent); color: var(--accent-ink); }
 
