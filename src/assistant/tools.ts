@@ -62,6 +62,7 @@ function itemSummary(t: Item, stats: ReturnType<typeof itemStats>) {
       ...(t.timer ? { timer_minutes: t.timer } : {}),
       has_notation: !!(t.abc || t.vary),
       ...varySummary(t),
+      ...(t.notes ? { notes: t.notes } : {}),
       use: t.solo ? 'own' : t.tunesOnly || t.fromTune ? 'tunes' : 'either',
     }),
     level: levelLabel(t.level),
@@ -116,6 +117,8 @@ function planSummary() {
       group: it.bucket,
       key: it.key != null ? writtenName(it.key) : null,
       new_key: !!it.alt,
+      ...(it.how ? { how_today: it.how } : {}),
+      ...(t.notes ? { notes: t.notes } : {}),
       keys: it.keys?.map(rootName),
       ...(it.types?.length && t.vary ? { types: it.types.map((id) => typeLabel(t.vary!.kind, id)) } : {}),
       tempo: playTempo(t, it), // (a warm-up's own)
@@ -288,7 +291,7 @@ export const QUERIES: Command[] = [
         .filter((e) => e.itemId === t.id)
         .sort((x, y) => y.date.localeCompare(x.date))
         .slice(0, 12)
-        .map((e) => ({ date: e.date, keys: entryKeys(e).map(t.type === 'tune' ? writtenName : rootName), rating: e.rating, tempo: e.bpm || null, ...(e.keyBpm ? { tempo_in_each_key: e.keyBpm } : {}) }));
+        .map((e) => ({ date: e.date, keys: entryKeys(e).map(t.type === 'tune' ? writtenName : rootName), rating: e.rating, tempo: e.bpm || null, ...(e.how ? { how: e.how } : {}), ...(e.keyBpm ? { tempo_in_each_key: e.keyBpm } : {}) }));
       return {
         ...itemSummary(t, stats),
         goal_tempo: t.goalTempo || null,

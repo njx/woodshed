@@ -204,7 +204,7 @@ test('try an exercise through a tune: it goes before the tune, with the tune’s
   await ui.tab('today');
   const card = page.locator('.card', { hasText: `for ${tune}` }).filter({ hasText: 'Cross-arpeggios' });
   await expect(card).toHaveCount(1);
-  await card.locator('h2').click();
+  await ui.details(card);
   await expect(page.locator('.in-today')).toContainText(`as a warm-up for ${tune}`);
   await expect(page.locator('#x-tune-chart .chart')).toBeVisible();
   await expect(page.locator('#x-tune-chart #chart-edit')).toHaveCount(0);
@@ -427,7 +427,7 @@ test('a warm-up opened from today says what it’s for, and has full screen', as
   await page.locator('.pick-list [data-pick]').first().click();
   const warm = page.locator('.card', { has: page.locator('.bucket', { hasText: 'Warm-up' }) }).first();
   const forTune = (await warm.locator('.style').textContent()).replace(/^for /, '');
-  await warm.locator('h2').click();
+  await ui.details(warm);
   await expect(page.locator('.in-today')).toHaveText(`In today’s set, as a warm-up for ${forTune}`);
   // Off to the metronome (the warm-up's) and back: still the warm-up, and still today's.
 
@@ -513,7 +513,7 @@ test('an exercise’s timer: its usual time, changed for today, counting down, a
   const card = page.locator('.card.b-exercise').first();
   const chip = card.locator('.timer-chip');
   await expect(chip).toHaveCount(0); // (none set)
-  await card.locator('h2').click();
+  await ui.details(card);
   await ui.setting('timer');
   await page.click('#x-timer-min [data-min="5"]');
   await ui.panelDone();

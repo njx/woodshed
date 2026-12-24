@@ -84,7 +84,7 @@ test('a tune’s settings: usual keys, level, priority; today’s key; log it; d
   accept(page);
   await ui.start();
   // From today's set: its key today.
-  await page.locator('.card:not(.b-exercise) h2').first().click();
+  await ui.details(page.locator('.card:not(.b-exercise)').first());
   const name = await page.locator('#f-name').inputValue();
   const tune = async () => (await ui.saved()).state.items.find((t) => t.name === name);
   const sel = page.locator('#f-todaykey');
@@ -265,7 +265,7 @@ test('an exercise in today’s set changed to No key: its card and notation lose
   await ui.start();
   const card = page.locator('.card.b-exercise:has(.keychip)').first();
   const name = await card.locator('h2').textContent();
-  await card.locator('h2').click();
+  await ui.details(card);
   await expect(page.locator('.key-strip')).toHaveCount(1);
   await ui.setting('vary');
   await page.click('#x-vary [data-vary="none"]');
@@ -284,7 +284,7 @@ test('an exercise in today’s set changed to No key: its card and notation lose
   };
   await expect.poll(planKeys).toEqual({ mode: 'none', keys: [] });
   // Back to keys: today gets some again.
-  await again.locator('h2').click();
+  await ui.details(again);
   await ui.setting('vary');
   await page.click('#x-vary [data-vary=""]');
   await ui.panelDone();

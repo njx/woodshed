@@ -68,6 +68,11 @@ Metronome and Tuner. While the metronome runs its
 circle shows the tempo and flashes on the beat; while the tuner listens (**Mini tuner** in the
 tuner), its circle shows the note, green when in tune. On other tabs they show as small pills.
 
+Tap a card to open it: your notes on how to practice it, the latest about it in your diary, and how
+it went last time. Its button there, or a tap on its key, opens its full details (chart or notation,
+and settings). The assistant can write how to practice something today on its card (a variation from
+your notes, say); once it's played, that's kept in its history.
+
 Each card has a **note** button (with today's count) that opens a new note on it, and the line
 under its name shows its level, when you last played it (not once it's today) and how many times.
 

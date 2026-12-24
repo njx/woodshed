@@ -173,6 +173,16 @@ h1 { margin: 2px 0 0; font: 600 32px/1.1 var(--serif); letter-spacing: -.01em; }
   cursor: pointer;
 }
 .card.dragging { transition: none; }
+/* How to practice it today; and, opened with a tap, its notes, diary and last time. */
+.card-how { margin: 10px 0 0; font-size: 15px; line-height: 1.4; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-more { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
+.card-more p { margin: 0 0 10px; }
+.card-more ul { list-style: none; margin: 0 0 10px; padding: 0; }
+.card-more .cm-notes, .card-more li span { white-space: pre-wrap; }
+.card-more li, .card-more .cm-last { display: flex; gap: 10px; }
+.card-more li + li { margin-top: 6px; }
+.card-more small { flex: none; width: 62px; padding-top: 2px; font-size: 12.5px; color: var(--ink-3); }
+.card-more .cm-none { color: var(--ink-3); }
 .card.done { background: color-mix(in srgb, var(--good-soft) 55%, var(--surface)); }
 .card-top { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); }
 .bucket { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; color: var(--ink-2); text-transform: uppercase; letter-spacing: .05em; font-size: 12px; }

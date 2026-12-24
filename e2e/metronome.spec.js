@@ -58,7 +58,7 @@ test('working tempo, and suggestions to speed up or slow down', async ({ page, u
   await expect(o.locator('.suggest.tempo')).toContainText(/slow/i);
 
   // The tune's details show its tempo and history; a goal tempo set from there sticks.
-  await c.locator('h2').click();
+  await ui.details(c);
   await expect(page.locator('.history-list li').first()).toContainText('bpm');
   await page.click('.tempo-row');
   await page.fill('#m-goal', '140');
@@ -112,7 +112,7 @@ test('a warm-up’s tempo starts at its tune’s; then changing one doesn’t ch
   await expect(tune.locator('.tempo-chip')).toHaveText(String(bpm + 5));
   await expect(warm.locator('.tempo-chip')).toHaveText(String(bpm - 10));
   // In the warm-up's details too.
-  await warm.locator('h2').click();
+  await ui.details(warm);
   await expect(page.locator('.sheet .tempo-row')).toContainText(`${bpm - 10} bpm warm-up tempo`);
 });
 
@@ -168,7 +168,7 @@ test('a scale or arpeggio keeps a tempo for each key @narrow', async ({ page, ui
   await ui.backdrop();
   await expect(card.locator('.tempo-chip')).toHaveText('95–105');
   // Its details: the tempo in the key shown, and each key's.
-  await card.locator('h2').click();
+  await ui.details(card);
   await expect(page.locator('.sheet .tempo-row')).toContainText('105 bpm in B');
   await expect(page.locator('#x-key-tempos')).toHaveText('Each key keeps its own tempo: F 95 · B 105. Keys new to it start at 95.');
   // Played: the session has each key's tempo.

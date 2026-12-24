@@ -99,7 +99,7 @@ test('today’s card names the scale or chord for each key, and the log keeps it
   const chip = await card.locator('.keychip span').first().textContent();
   await card.locator('.check').click();
   await expect.poll(async () => (await ui.saved()).state.log.find((e) => e.types)?.types.length).toBe(3);
-  await card.locator('h2').click();
+  await ui.details(card);
   await expect(page.locator('.sheet .fine', { hasText: 'Today:' })).toContainText(chip.replace(/^In /, ''));
   await expect(page.locator('.history-list li').first()).toContainText(chip.replace(/^In /, ''));
   await ui.expectNoSideScroll();
@@ -113,7 +113,7 @@ test('change today’s keys and types for an exercise, even after playing it @na
   await ui.tab('today');
   const card = page.locator('.card', { hasText: 'Seventh-chord arpeggios' }).filter({ hasNot: page.locator('.bucket', { hasText: 'Warm-up' }) });
   await card.locator('.check').click(); // played
-  await card.locator('h2').click();
+  await ui.details(card);
   const on = page.locator('.today-keys button.on');
   const n = await on.count();
   // Played in one more key: tap it, and pick its chord type.
@@ -134,7 +134,7 @@ test('change the key a tune is played in today', async ({ page, ui }) => {
   await ui.start();
   const card = page.locator('.card:not(.b-exercise)').first();
   const id = await card.getAttribute('data-item-id');
-  await card.locator('h2').click();
+  await ui.details(card);
   const sel = page.locator('#f-todaykey');
   const value = await sel.inputValue();
   const option = sel.locator(`option:not([value="${value}"]):not([value=""])`).first();

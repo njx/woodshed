@@ -161,6 +161,8 @@ export interface PlanItem {
   /** Through a tune's whole form. */
   form?: boolean;
   slot?: 'setup' | 'changes';
+  /** How to practice it today, in words (the assistant's pick of a variation, say): on its card. */
+  how?: string;
 }
 
 export interface Plan {
@@ -190,6 +192,8 @@ export interface LogEntry {
   keys?: Key[];
   types?: string[];
   progName?: string;
+  /** How it was practiced, in words (see PlanItem). */
+  how?: string;
   alt: boolean;
   shift: number | null;
   rating: Rating | null;

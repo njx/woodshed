@@ -131,6 +131,7 @@ function logEntry(e: Raw, ids: Set<Id>): LogEntry | null {
   if (e.keys != null) e.keys = keyList(e.keys, 11);
   if (e.types != null) e.types = typeList(e.types);
   if (e.progName != null) e.progName = str(e.progName, 60);
+  if (typeof e.how === 'string' && e.how) e.how = str(e.how, 500); else delete e.how;
   if (e.pid != null && !isId(e.pid)) delete e.pid;
   if (e.warmup != null && !ids.has(e.warmup)) delete e.warmup;
   e.rating = oneOf(e.rating, RATINGS.map((r) => r.v), null);
@@ -188,7 +189,7 @@ function longTone(x: Raw): LongTone | null {
 function plan(p: Raw, ids: Set<Id>): Plan | null {
   if (!p || typeof p !== 'object' || !isDate(p.date) || !Array.isArray(p.items)) return null;
   const pids = new Set<Id>();
-  p.items = p.items.filter((it: Raw) => it && ids.has(it.itemId)).map(({ warmup, tempo, ...it }: Raw) => ({
+  p.items = p.items.filter((it: Raw) => it && ids.has(it.itemId)).map(({ warmup, tempo, how, ...it }: Raw) => ({
     ...(ids.has(warmup) ? { warmup } : {}), // a warm-up for this tune
     ...it,
     pid: isId(it.pid) && !pids.has(it.pid) ? (pids.add(it.pid), it.pid) : (() => { const x = uid(); pids.add(x); return x; })(),
@@ -206,6 +207,7 @@ function plan(p: Raw, ids: Set<Id>): Plan | null {
     ...(ids.has(warmup) && int(Math.round(tempo), 10, 400) != null ? { tempo: Math.round(tempo) } : {}), // a warm-up's own
     ...(Array.isArray(it.parts) ? { parts: it.parts.slice(0, 12).map((n: Raw) => int(n, 1, 16)) } : {}),
     ...(['setup', 'changes'].includes(it.slot) ? { slot: it.slot } : {}),
+    ...(typeof how === 'string' && how ? { how: str(how, 500) } : {}),
   }));
   p.skipped = (Array.isArray(p.skipped) ? p.skipped : []).filter(isId);
   if (p.dayKeys != null) p.dayKeys = keyList(p.dayKeys, 11);

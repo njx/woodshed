@@ -83,7 +83,7 @@ test('warm up for a tune from its chart, or with + Warm-up on its card', async (
   // First, the written ii–V–I pattern over the tune's major ii–V–I, in B♭.
   await expect(warm.first().locator('h2')).toHaveText('ii–V–I, 1-2-3-5');
   await expect(warm.first().locator('.keychip')).toContainText('ii–V7–I in B♭');
-  await warm.first().locator('h2').click();
+  await ui.details(warm.first());
   await expect(page.locator('.sheet .fine', { hasText: 'Today:' })).toContainText('over ii–V7–I in B♭');
   await expect(page.locator('#x-notation svg').first()).toBeVisible();
   await ui.backdrop();
@@ -94,7 +94,7 @@ test('warm up for a tune from its chart, or with + Warm-up on its card', async (
   await expect(warm).toHaveCount(2);
   await expect(warm.nth(1).locator('h2')).toHaveText('Seventh-chord arpeggios');
   await expect(warm.nth(1).locator('.keychip')).toContainText(/m6|m7|ø7|7/);
-  await warm.nth(1).locator('h2').click();
+  await ui.details(warm.nth(1));
   await expect(page.locator('.sheet .fine', { hasText: 'Today:' })).toContainText(/m6/);
   await expect(page.locator('#x-notation svg').first()).toBeVisible();
   await ui.backdrop();
@@ -102,7 +102,7 @@ test('warm up for a tune from its chart, or with + Warm-up on its card', async (
   await page.locator('.card', { has: page.locator('h2', { hasText: /^Autumn Leaves$/ }) }).locator('[data-add-warm]').click();
   await page.locator('.pick-list [data-pick]', { hasText: 'Through the changes' }).first().click();
   const changes = warm.filter({ hasText: 'Through the changes' });
-  await changes.locator('h2').click();
+  await ui.details(changes);
   await page.click('#x-bass');
   await expect(page.locator('#x-bass')).toHaveClass(/\bon\b/);
   await page.click('#x-bass');

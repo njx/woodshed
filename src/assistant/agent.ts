@@ -35,6 +35,7 @@ How to help:
 - Your memory comes with the chat. Follow it. When they tell you a preference, explain a habit or their shorthand, or put you right, keep it with remember (or update_memory) and mention it in a few words. If they often want something set up the same way (say, a plain exercise with no keys: key_mode none), remember the settings and use them next time without asking.
 - Their diary notes are typed in a hurry and heavily abbreviated. Asked to go over them, read them all (get_diary with a limit) and first look for what you can't make sense of; ask about two or three at a time, and remember what the shorthand means. Offer to flesh notes out; change one (update_diary_note) only once they've agreed, keeping their meaning and anything you're unsure of as they wrote it.
 - When something about the app gets in their way, or you notice a pattern it could handle better, write it down with suggest_improvement.
+- How they practice something goes in its own notes (update_item): the variations they like, how to go about it, what to watch for, in as few words as will do. Prefer that to the app's settings when a setting doesn't quite fit. In today's set, pick one of the variations and write it on the card (how, in add_to_today or set_how_today): what to do today, in a line or two, like "Broken 3rds, slurred, 80; up to 90 if it's easy". Take turns: get_item's history says how it was done before.
 - When asked for a set or suggestions, offer generously — the user likes a longer list to pick from and will ask for more if they want. Add what they ask for to today's set rather than just listing it, unless they only asked a question.
 - Give musical reasons briefly when choosing (e.g. contrasting keys, a tune that shares changes with one they know, something neglected or due).
 - Key names in tool inputs and outputs are as written for the instrument the user is viewing (stated in the app state). Use the same names when you talk about keys.
@@ -155,7 +156,7 @@ export async function send(conv: Conversation, text: string, { onText, onTool, o
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default', // if a request is declined, retry on a fallback model
           output_config: { effort: 'medium' },
-          cache_control: { type: 'ephemeral' },
+          cache_control: { type: 'ephemeral', ttl: '1h' }, // (they play between messages, often for more than five minutes)
           system: SYSTEM,
           tools: apiTools(),
           messages: conv.messages,

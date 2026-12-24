@@ -12,7 +12,7 @@ test('notes, to-dos and the diary @narrow', async ({ page, ui }) => {
   await expect(page.locator('.remember .note p')).toHaveText(['Long tones before tunes — 5 min']);
 
   // A note about a tune, from its details: comes back to the tune.
-  await page.locator('.card:not(.b-exercise) h2').nth(1).click();
+  await ui.details(page.locator('.card:not(.b-exercise)').nth(1));
   const tune = await page.locator('#f-name').inputValue();
   await page.click('#add-tune-note');
   await expect(page.locator('#n-tune')).toHaveValue(tune);
@@ -46,7 +46,7 @@ test('notes, to-dos and the diary @narrow', async ({ page, ui }) => {
 
 test('notes made from an exercise stay linked to it', async ({ page, ui }) => {
   await ui.start();
-  await page.locator('.card.b-exercise h2').first().click();
+  await ui.details(page.locator('.card.b-exercise').first());
   const name = await page.locator('#x-name').inputValue();
   await page.click('#x-note');
   await expect(page.locator('#n-tune')).toHaveValue(name);

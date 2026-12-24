@@ -85,7 +85,7 @@ test('kept and discarded takes leave no pieces behind', async ({ page, ui }) => 
 
 test('video from a tune’s details returns to the tune', async ({ page, ui }) => {
   await ui.start();
-  await page.locator('.card:not(.b-exercise) h2').first().click();
+  await ui.details(page.locator('.card:not(.b-exercise)').first());
   const tune = await page.locator('#f-name').inputValue();
   await page.click('#rec-tune');
   await page.click('[data-kind="video"]');

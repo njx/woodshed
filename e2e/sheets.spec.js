@@ -24,7 +24,7 @@ async function touchDrag(page, selector, dy, { ms = 300, steps = 8, at = 0.5 } =
 test('a sheet closes with its ×, by pulling it down from anywhere at its top, or a flick @narrow', async ({ page, ui }) => {
   await ui.start();
   const open = async () => {
-    await page.locator('.card h2').first().click();
+    await ui.details(page.locator('.card').first());
     await page.waitForTimeout(350); // sliding up
   };
   const sheet = page.locator('#sheet-root.open .sheet');
@@ -52,7 +52,7 @@ test('a sheet closes with its ×, by pulling it down from anywhere at its top, o
 
 test('pulling down inside scrolled content scrolls it rather than closing the sheet', async ({ page, ui }) => {
   await ui.start();
-  await page.locator('.card h2').first().click();
+  await ui.details(page.locator('.card').first());
   const body = page.locator('.sheet-body');
   await page.waitForTimeout(350);
   await body.evaluate((b) => { b.scrollTop = 200; });
@@ -66,7 +66,7 @@ test('pulling down inside scrolled content scrolls it rather than closing the sh
 
 test('dragging the handle with a mouse closes it', async ({ page, ui }) => {
   await ui.start();
-  await page.locator('.card h2').first().click();
+  await ui.details(page.locator('.card').first());
   await page.waitForTimeout(350);
   const box = await page.locator('.sheet-grab').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + 10);

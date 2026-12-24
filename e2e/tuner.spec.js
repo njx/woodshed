@@ -158,7 +158,7 @@ test('Long tones is built in: its name stays, it can’t be deleted, and each lo
   await ui.backdrop();
   await expect(card).toHaveClass(/\bdone\b/);
   // From its details, too.
-  await card.click();
+  await ui.details(card);
   await page.click('#x-long-tones');
   await expect(page.locator('#t-track')).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: test.info().outputPath('from-sheet.png') });

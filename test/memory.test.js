@@ -4,6 +4,7 @@ import { store, normalize } from '../src/store.js';
 import { runTool } from '../src/assistant/tools.js';
 import { memoryText, handoff } from '../src/assistant/memory.js';
 import { undo, beginGroup, endGroup } from '../src/commands/index.js';
+import { ensurePlan } from '../src/plan.js';
 import { tune, entry, setState, freezeToday } from './helpers.js';
 
 const solar = tune({ id: 'solar', name: 'Solar', level: 1 });
@@ -75,5 +76,30 @@ describe('looking further back', () => {
     expect(n.text).toBe('note 0');
     runTool('update_diary_note', { note: n.id, item: 'naima' });
     expect(runTool('get_diary', { search: 'naima' })[0].text).toBe('note 0');
+  });
+});
+
+describe('how to practice it today', () => {
+  it('goes on its place in today’s set, and into its history once it’s played', () => {
+    ensurePlan();
+    store.state.plan.items = [];
+    const { entry_id: entry } = runTool('add_to_today', { item: 'solar', how: ' Just the bridge, at 90 ' });
+    expect(runTool('get_today', {}).items[0].how_today).toBe('Just the bridge, at 90');
+    runTool('mark_played', { item: 'solar', entry });
+    expect(runTool('get_item', { item: 'solar' }).history[0].how).toBe('Just the bridge, at 90');
+    // Said afterwards: that's how it was done.
+    runTool('set_how_today', { entry, how: 'Backed down to 80' });
+    expect(runTool('get_item', { item: 'solar' }).history[0].how).toBe('Backed down to 80');
+    const again = normalize(structuredClone(store.state));
+    expect([again.plan.items[0].how, again.log[0].how]).toEqual(['Backed down to 80', 'Backed down to 80']);
+    runTool('set_how_today', { entry, how: '' });
+    expect(store.state.plan.items[0]).not.toHaveProperty('how');
+    expect(store.state.log[0]).not.toHaveProperty('how');
+  });
+
+  it('comes with its notes, which the assistant picks from', () => {
+    runTool('update_item', { item: 'solar', notes_append: 'Bridge alone; whole form; in 3rds' });
+    ensurePlan();
+    expect(runTool('get_today', {}).items.find((i) => i.name === 'Solar').notes).toBe('Bridge alone; whole form; in 3rds');
   });
 });

@@ -5,7 +5,8 @@ import type { DateStr } from '../types.js';
 
 // What the assistant costs. The API is billed per token at list prices, separately from any
 // claude.ai subscription (Pro/Max don't cover API use), so the same prices apply to everyone.
-// Dollars per million tokens. Cache writes use the 5-minute rate (the app's default TTL).
+// Dollars per million tokens. cacheWrite is for five minutes; one hour (what the app asks for, see
+// agent.ts) costs twice the input price.
 interface Price { input: number; output: number; cacheWrite: number; cacheRead: number }
 export const PRICES: Record<string, Price> = {
   'claude-opus-5-5': { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
@@ -19,7 +20,7 @@ export const PRICES: Record<string, Price> = {
 const UNKNOWN = PRICES['claude-opus-5'];
 
 // The token counts that are billed (a message's usage, or one of its iterations).
-type TokenCounts = Pick<Anthropic.Beta.BetaUsage, 'input_tokens' | 'output_tokens' | 'cache_creation_input_tokens' | 'cache_read_input_tokens'>;
+type TokenCounts = Pick<Anthropic.Beta.BetaUsage, 'input_tokens' | 'output_tokens' | 'cache_creation_input_tokens' | 'cache_read_input_tokens'> & Partial<Pick<Anthropic.Beta.BetaUsage, 'cache_creation'>>;
 // An entry in usage.iterations (compaction entries have no model).
 type Iteration = TokenCounts & { type: string; model?: string | null };
 
@@ -27,10 +28,12 @@ const priceFor = (model: string): Price => PRICES[model] || PRICES[String(model 
 
 function usageCost(u: TokenCounts, model: string): number {
   const p = priceFor(model);
+  const hour = u.cache_creation?.ephemeral_1h_input_tokens || 0;
   return (
     (u.input_tokens || 0) * p.input +
     (u.output_tokens || 0) * p.output +
-    (u.cache_creation_input_tokens || 0) * p.cacheWrite +
+    ((u.cache_creation_input_tokens || 0) - hour) * p.cacheWrite +
+    hour * p.input * 2 +
     (u.cache_read_input_tokens || 0) * p.cacheRead
   ) / 1e6;
 }

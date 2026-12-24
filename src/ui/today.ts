@@ -32,11 +32,11 @@ import { canRecord } from '../media.js';
 import { chartFor } from '../charts.js';
 import { greeted } from './greet.js';
 import { running, awayStop, countTimeAway, awayGap, countGap, autoStart, practicedMs, fmtDuration, fmtClock } from '../practicetime.js';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { View, mount, html, nothing, raw, levelSuggestionPart, type TemplateResult, priBadge } from './lit.js';
 import type { SwipeCard } from './shell.js';
-import type { Id, Item, ItemStats, Level, PlanItem, Rating, Transposition } from '../types.js';
+import type { DateStr, Id, Item, ItemStats, Level, PlanItem, Rating, Transposition } from '../types.js';
 
 export function renderToday(root: HTMLElement): void {
   mount(root, 'ws-today');
@@ -83,7 +83,7 @@ export class TodayView extends View {
           const row = (e.target as HTMLElement).closest<HTMLElement>('.row');
           if (row) openItem(row.dataset.id!); // (every row has its item's id)
         }}>${extras.map((t) => (t.type === 'exercise' ? exerciseRow(t, stats) : tuneRow(t, stats)))}</ul>` : nothing}
-      <ws-hint hint="swipe" text="Swipe a card right when you’ve played it, left to swap or remove it. Tap for details."></ws-hint>
+      <ws-hint hint="swipe" text="Swipe a card right when you’ve played it, left to swap or remove it. Tap it for your notes."></ws-hint>
     `;
   }
   updated() {
@@ -158,12 +158,13 @@ export const removeFromToday = (item: PlanItem): void => { perform(cmd.removeFro
 export const swapInToday = (item: PlanItem): void => { perform(cmd.swapInToday, { entry: item.pid }); };
 
 
-// A card in today's set: swipe right to mark it played, left to swap or remove it; tap for its
-// details. Kept for its plan item (by pid), so its swipe stays attached as the set changes.
+// A card in today's set: swipe right to mark it played, left to swap or remove it; tap to open it
+// (how to practice it: see more), and from there, or by its key, its details. Kept for its plan item (by pid), so its swipe stays attached as the set changes.
 @customElement('ws-card')
 export class Card extends View {
   @property({ attribute: false }) item!: PlanItem;
   @property({ attribute: false }) stats!: Map<Id, ItemStats>;
+  @state() private opened = false;
   private swiping = false;
 
   render() {
@@ -186,7 +187,7 @@ export class Card extends View {
       </div>
       ${played ? nothing : html`<div class="swipe-actions">${this.actions().map(([a, fn], n) => html`
         <button class="sa-${a}" data-act=${n} tabindex="-1" @click=${(e: Event) => { e.stopPropagation(); closeSwipes(); fn(); }}>${raw(a === 'swap' ? ICON.swap : ICON.skip)}<span>${a === 'swap' ? 'Swap' : 'Remove'}</span></button>`)}</div>`}
-      <article class="card b-${it.bucket} ${played ? 'done' : ''}" data-item-id=${t.id} tabindex="0" @click=${(e: Event) => this.open(e)}>
+      <article class="card b-${it.bucket} ${played ? 'done' : ''}" data-item-id=${t.id} tabindex="0" aria-expanded=${String(this.opened)} @click=${(e: Event) => this.tap(e)}>
         <div class="card-top">
           <span class="bucket"><i></i>${it.warmup ? 'Warm-up' : BUCKETS[it.bucket].label}</span>
           <span class="style">${it.warmup ? `for ${itemById(it.warmup)?.name || 'a tune'}` : t.type === 'exercise' ? CATEGORIES[t.category] || '' : t.style}</span>
@@ -199,6 +200,8 @@ export class Card extends View {
           ${chip !== nothing ? chip : name}
           <button class="check ${played ? 'on' : ''}" aria-label=${played ? 'Unmark played' : 'Mark played'} aria-pressed=${String(played)} @click=${(e: Event) => { e.stopPropagation(); this.toggle(); }}>${raw(ICON.check)}</button>
         </div>
+        ${it.how ? html`<p class="card-how">${it.how}</p>` : nothing}
+        ${this.opened ? this.more(t) : nothing}
         ${t.type === 'tune' && !it.warmup && !played && chartFor(t) ? html`<button class="link-btn add-warm" data-add-warm @click=${(e: Event) => { e.stopPropagation(); pickWarmup(t); }}>${raw(ICON.plus)}Warm-up</button>` : nothing}
         ${played ? levelSuggestionPart(levelSuggestion(t), (l) => this.levelUp(t, l)) : nothing}
         ${played && !it.warmup ? tempoSuggestionPart(t, tempoSuggestion(t), render) : nothing}
@@ -241,10 +244,31 @@ export class Card extends View {
     e.stopPropagation();
     perform(cmd.rateToday, { item: this.item.itemId, entry: this.item.pid, rating: r });
   }
-  open(e: Event) {
-    const card = e.currentTarget as SwipeCard;
-    if (card._swiped || (e.target as Element).closest('.rating, .suggest, .tempo-chip, .add-warm')) return;
+  // A tap opens the card, or closes it; on its key, straight to its details (the notation, the chart).
+  tap(e: Event) {
+    const card = e.currentTarget as SwipeCard, on = e.target as Element;
+    if (card._swiped || on.closest('.rating, .suggest, .tempo-chip, .add-warm')) return;
+    if (on.closest('.keychip')) this.details();
+    else this.opened = !this.opened;
+  }
+  details() {
     openItem(this.item.itemId, { keys: this.item.keys, pid: this.item.pid });
+  }
+  // What to know while practicing it: its notes, the latest about it in the diary, and last time.
+  more(t: Item) {
+    const today = dateStr();
+    const diary = entriesFor(t.id).filter((e) => e.text && !e.take && !e.done).slice(0, 3);
+    const last = store.state.log.filter((e) => e.itemId === t.id && e.date < today).sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at)[0];
+    const day = (d: DateStr) => niceDate(d, { month: 'short', day: 'numeric' });
+    const lastly = last && [day(last.date), RATINGS.find((r) => r.v === last.rating)?.label, last.bpm && `${last.bpm} bpm`, last.how].filter(Boolean).join(' · ');
+    const has = t.type === 'tune' ? chartFor(t) && 'Chart' : (t.abc || t.vary) && 'Notation';
+    return html`<div class="card-more">
+      ${t.notes.trim() ? html`<p class="cm-notes">${t.notes.trim()}</p>` : nothing}
+      ${diary.length ? html`<ul>${diary.map((e) => html`<li><small>${e.date === today ? 'Today' : day(e.date)}</small><span>${e.text}</span></li>`)}</ul>` : nothing}
+      ${lastly ? html`<p class="cm-last"><small>Last time</small><span>${lastly}</span></p>` : nothing}
+      ${t.notes.trim() || diary.length || lastly || this.item.how ? nothing : html`<p class="cm-none">Nothing written about it yet. Tell the assistant how you like to practice it.</p>`}
+      <button class="link-btn" data-details @click=${(e: Event) => { e.stopPropagation(); this.details(); }}>${has ? `${has} and settings` : 'Settings'} ›</button>
+    </div>`;
   }
   // Long tones: the tuner, tracking them (each saved one counts as playing it).
   toneChip() {

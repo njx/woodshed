@@ -11,6 +11,11 @@ describe('message cost', () => {
     expect(tokensOf(m)).toEqual({ input: 15000, output: 500 });
   });
 
+  it('prices what’s cached for an hour at twice the input price', () => {
+    const m = { model: 'claude-opus-5-5', usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 5000, cache_creation: { ephemeral_1h_input_tokens: 4000, ephemeral_5m_input_tokens: 1000 } } };
+    expect(messageCost(m, 'claude-opus-5-5')).toBeCloseTo((4000 * 8 + 1000 * 5) / 1e6, 8);
+  });
+
   it('prices each attempt when a fallback served the reply', () => {
     const m = {
       model: 'claude-opus-5',

@@ -87,6 +87,12 @@ function helpers(page) {
       await page.mouse.up();
       await page.waitForTimeout(400);
     },
+    // A card's details: from the card, opened with a tap.
+    async details(card) {
+      const c = card.first();
+      if (await c.getAttribute('aria-expanded') !== 'true') await c.locator('h2').click();
+      await c.locator('[data-details]').click();
+    },
     cardTitles: () => page.locator('.card h2').allTextContents(),
     // The page never scrolls sideways.
     async expectNoSideScroll() {

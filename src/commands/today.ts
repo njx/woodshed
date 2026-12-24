@@ -40,12 +40,14 @@ function typesFor(t: Exercise, it: PlanItem, roots: number[], asked: string[] | 
     : was[k] || chooseTypes(t.vary!, 1, itemStats().get(t.id)?.types || [], Math.random, typeCounts())[0] || t.vary!.types[0]));
 }
 
-interface AddInput { item: Id; keys?: Key[]; types?: string[] }
+const HOW = 'How to practice it today, in a line or two, shown on its card: a variation, a tempo to aim for, what to listen for';
+
+interface AddInput { item: Id; keys?: Key[]; types?: string[]; how?: string }
 export const addToToday = command<AddInput>({
   name: 'add_to_today',
   description: "Add a tune or exercise to today's set (call it once for each). Optionally the keys: for a tune, the one key to play it in; for an exercise, the keys to play it in. For exercises that vary the scale or chord type, optionally the type for each key, in the same order (type ids as in create_exercise). Leave keys and types null to let the app choose (usual keys rotate; weak keys for exercises; least-played types).",
-  fields: { item: f.item(), keys: f.opt(f.list(f.key())), types: f.opt(f.list(f.str())) },
-  run({ item, keys, types }, { note }) {
+  fields: { item: f.item(), keys: f.opt(f.list(f.key())), types: f.opt(f.list(f.str())), how: f.opt(f.str(HOW, 500)) },
+  run({ item, keys, types, how }, { note }) {
     const t = itemById(item)!; // (checked by its field, or by the app)
     if (onlyWithTunes(t)) throw new CommandError(`${t.name} only goes over a tune’s chords: try it through a tune (try_with_tune), or add it as a warm-up (add_warmups).`);
     if (!addItem(t)) throw new CommandError(`${t.name} is already in today's set.`);
@@ -54,6 +56,7 @@ export const addToToday = command<AddInput>({
       if (t.type === 'exercise') it.keys = [...new Set(keys.map((k) => k % 12))];
       else { it.key = keys[0]; it.alt = !t.keys.includes(keys[0]); it.shift = null; }
     }
+    if (how?.trim()) it.how = how.trim();
     // Types to go with the keys (asked-for ones first).
     const vary = t.type === 'exercise' ? t.vary : null;
     if (t.type === 'exercise' && vary && (keys?.length || types?.length)) refreshTypes(t, types ?? null);
@@ -135,6 +138,20 @@ export const changeToday = command<ChangeInput>({
     }
     note(`Changed today’s ${t.name}`);
     return { changed: t.name };
+  },
+});
+
+// How to practice it today, in words. Once it's played, that's how it was done.
+export const setHowToday = command<{ entry: Id; how: string }>({
+  name: 'set_how_today',
+  description: 'Write how to practice something in today’s set, shown on its card; once it’s been played, how it was done (kept in its history). Only for today: what’s true every time goes in its notes (update_item).',
+  fields: { entry: f.entry(), how: f.str(`${HOW}. Empty takes it off`, 500) },
+  run({ entry, how }, { note }) {
+    const { it, t } = entryOf(entry);
+    const text = how.trim();
+    for (const x of [it, planEntry(it)]) if (x) { if (text) x.how = text; else delete x.how; }
+    note(text ? `${t.name} today: ${text}` : `${t.name}: nothing special today`);
+    return { entry_id: it.pid };
   },
 });
 

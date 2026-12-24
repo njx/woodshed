@@ -106,6 +106,7 @@ export function markPlayed(itemId: Id, planItem?: Partial<PlanItem> | null): voi
     ...(planItem?.keys?.length ? { keys: [...planItem.keys] } : {}),
     ...(planItem?.types?.length ? { types: [...planItem.types] } : {}),
     ...(planItem?.prog ? { progName: planItem.prog.name } : {}),
+    ...(planItem?.how ? { how: planItem.how } : {}),
     rating: 'ok', prev: earlier ? { ...earlier.prev } : { ivl: t.ivl, due: t.due },
     ...(playTempo(t, planItem) ? { bpm: playTempo(t, planItem) } : {}),
     // A scale or arpeggio: its tempo in each key.

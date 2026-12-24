@@ -143,6 +143,12 @@ describe('assistant conversation loop', () => {
     expect(text(2)).toContain('m1: Changed');
   });
 
+  it('keeps the chat cached for an hour, for the playing between messages', async () => {
+    script.push(reply([{ type: 'text', text: 'OK.' }], 'end_turn'));
+    await send(newConversation(), 'hi');
+    expect(requests[0].cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
+  });
+
   it('gives up after too many steps', async () => {
     for (let i = 0; i < 20; i++) script.push(reply([{ type: 'tool_use', id: `t${i}`, name: 'get_today', input: {} }], 'tool_use'));
     const r = await send(newConversation(), 'loop forever');

@@ -104,7 +104,7 @@ test('focus tunes lead the set; recordings and listening links', async ({ page, 
 
   await ui.tab('today');
   await expect(page.locator('.card:not(.b-exercise) .bucket').first()).toHaveText('Focus');
-  await page.locator('.card h2', { hasText: 'Giant Steps' }).click();
+  await ui.details(page.locator('.card', { has: page.locator('h2', { hasText: 'Giant Steps' }) }));
   await expect(page.locator('#listen .recordings a').first()).toHaveAttribute('href', /spotify\.com/);
 });
 
@@ -127,7 +127,7 @@ test('works offline once loaded', async ({ page, context, ui }) => {
   await context.setOffline(false);
 });
 
-test('picks up data from the first version of the app', async ({ page }) => {
+test('picks up data from the first version of the app', async ({ page, ui }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem('woodshed.v1') || sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
@@ -145,7 +145,7 @@ test('picks up data from the first version of the app', async ({ page }) => {
   await expect(page.locator('.greet-plan')).toContainText('Focus on Solar');
   await page.click('#greet-skip');
   await expect(page.locator('.card h2', { hasText: 'Solar' })).toBeVisible();
-  await page.locator('.card h2', { hasText: 'Solar' }).click();
+  await ui.details(page.locator('.card', { has: page.locator('h2', { hasText: 'Solar' }) }));
   await expect(page.locator('#f-notes')).toHaveValue('watch the bridge');
   await expect(page.locator('#item-status .on')).toHaveText('Focus');
 });
@@ -203,16 +203,16 @@ test('a card’s Swap and Remove are also in its details’ ⋯ menu (no swipe n
   await ui.start();
   const card = page.locator('.card').first();
   const name = await card.locator('h2').textContent();
-  await card.locator('h2').click();
+  await ui.details(card);
   await ui.menu('Swap for another');
   await expect(page.locator('#toast')).toContainText(`Swapped out ${name}`);
   await expect(page.locator('.card').first().locator('h2')).not.toHaveText(name);
   const next = await page.locator('.card').first().locator('h2').textContent();
-  await page.locator('.card').first().locator('h2').click();
+  await ui.details(page.locator('.card').first());
   await ui.menu('Take out of today’s set');
   await expect(page.locator('.card h2', { hasText: next })).toHaveCount(0);
   // The menu closes with its button, and with the sheet.
-  await page.locator('.card').first().locator('h2').click();
+  await ui.details(page.locator('.card').first());
   await page.click('#item-menu');
   await expect(page.locator('.menu-pop')).toHaveCount(1);
   await page.click('#item-menu');
@@ -307,4 +307,35 @@ test('play along: a tune in iReal Pro, and links of your own on tunes and exerci
   await page.click('#link-form button');
   await expect(links).toHaveCount(1);
   await expect(links.first()).toContainText('YouTube');
+});
+
+test('a tap opens a card: how to practice it, its notes, diary and last time; its key goes straight to its details @narrow', async ({ page, ui }) => {
+  await ui.start();
+  const id = await page.locator('.card.b-exercise:has(.keychip)').first().getAttribute('data-item-id');
+  await expect.poll(async () => !!(await ui.saved()).state?.plan).toBe(true);
+  await ui.editSaved(`(s) => {
+    const id = '${id}';
+    s.items.find((t) => t.id === id).notes = 'Broken 3rds\\nSlurred, then tongued';
+    s.plan.items.find((i) => i.itemId === id).how = 'Broken 3rds today, up to 90';
+    s.diary.push({ id: 'd1', date: '2026-10-01', at: 1, text: 'Left hand is lagging', flag: null, done: false, itemId: id, media: [] });
+    s.log.push({ id: 'l1', date: '2026-10-02', at: 1, itemId: id, key: null, rating: 'rough', bpm: 80, how: 'in triplets', prev: {} });
+  }`);
+  await page.reload();
+  const card = page.locator(`.card[data-item-id="${id}"]`);
+  await expect(card.locator('.card-how')).toHaveText('Broken 3rds today, up to 90'); // (without opening it)
+  await expect(card.locator('.card-more')).toHaveCount(0);
+  await card.locator('h2').click();
+  await expect(card).toHaveAttribute('aria-expanded', 'true');
+  await expect(card.locator('.cm-notes')).toContainText('Slurred, then tongued');
+  await expect(card.locator('.card-more')).toContainText('Left hand is lagging');
+  await expect(card.locator('.cm-last')).toContainText('Rough · 80 bpm · in triplets');
+  await ui.expectNoSideScroll();
+  await expect(page.locator('#sheet-root.open')).toHaveCount(0);
+  await card.locator('[data-details]').click();
+  await expect(page.locator('#x-notes')).toHaveValue(/Broken 3rds/);
+  await ui.backdrop();
+  await card.locator('h2').click();
+  await expect(card.locator('.card-more')).toHaveCount(0);
+  await card.locator('.keychip').click();
+  await expect(page.locator('#x-notes')).toBeVisible();
 });
