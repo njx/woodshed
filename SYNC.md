@@ -53,11 +53,27 @@ adds about 420 KB. Comparing all of that took about 6 ms in Node on a server; th
   running timer writes its time, every 30 seconds: that's `flush()` without `save()`, and the hook has to
   tell the two apart.
 - **Fetches** on opening, on coming back to the front, when the connection returns, after a send that
-  was refused, and about every 30 seconds while the app is in front.
+  was refused, and about every 30 seconds while the app is in front. On a computer, also whenever its window
+  gets the focus: one left open behind another window was in view all along, so `visibilitychange` doesn't
+  come (`focus` does; the two together are one fetch).
 - Failures are tried again with growing gaps, up to five minutes, and on the next of those moments.
 
-Polling is enough for one person moving between two devices. Supabase's live updates can be added
-later without changing anything else.
+Polling is enough for one person moving between two devices: what was done on the phone was sent as it
+happened, so the Mac's first fetch, on opening or focus, has it. Supabase's live updates can be added later
+without changing anything else, so that a window already in front doesn't wait for the 30 seconds.
+
+### Showing it
+
+A small pair of chasing arrows, only when signed in: beside the date on Today, and on a wide screen in the
+strip of tabs, so on every screen.
+
+- **They turn** while it's sending or fetching: on opening, focus, a tap, or when there's something to send or
+  something has come. Not for the 30-second look that finds nothing, or they'd turn all day. For at least
+  half a second, so they can be seen.
+- **Still and faint** when all's well. **With a dot** when changes are waiting (offline, say). **In red** when
+  it has stopped and needs you: signed out, an old version of the app, or the server paused.
+- **A tap fetches now,** and says how it stands: “Up to date”, “3 changes waiting to be sent”, or what's wrong.
+  That's the way to be sure, after switching devices.
 
 ### On the server
 
