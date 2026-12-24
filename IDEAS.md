@@ -3,6 +3,38 @@
 A running list of feature ideas and known follow-ups. Rough size: S (an evening), M (a few
 sessions), L (a big piece, or needs a native app).
 
+## The day's set: something old, something new (next, once agreed)
+
+In place of spaced repetition: nothing is ever “due”. The app still makes a set by itself, at once and
+without the assistant; the assistant reshapes it when asked.
+
+- **The mix.** Each place in the set is for something from **this week**, from **a couple of weeks ago** (8–30
+  days), or that's **been a while** (over 30 days, or known and never played here) **or is new**. With four
+  tunes: two, one, one. Focus ones count as this week's. Exercises the same way, with their kinds still
+  mixed.
+- **Loosely.** About one place in seven is from anywhere, and an empty group borrows from the next. Within
+  one it's luck, leaning toward higher priority and what went rough, away from yesterday's and from what's
+  come up several times in two weeks.
+- **New** ones take one in four of the “been a while” places (Settings → New tunes changes it): otherwise the
+  260 tunes not known yet crowd out the ones that are.
+- Tried in a simulation (four tunes, 40 known, most days, four months): about 46 different tunes a month, none
+  more than 4 or 5 times, 6 or 7 of them new, and 37 of the 40 known ones played in the last two months.
+  With half new instead: 13 new a month, and only 26 of the 40.
+- **On the card:** “This week”, “A couple of weeks ago”, “Been a while” or “New”, in place of Hone, Learn, New
+  and “overdue”. The Library's Due filter becomes Been a while.
+- **What goes:** `ivl` and `due`, `prev` in the log, the review dates, Settings → Priority matters. Ratings
+  stay. Best done before syncing is built: that's less to merge.
+
+**Ways into a tune.** Its card says one, the one longest ago for that tune, kept in its history: roots in half
+notes; a guide tone line (3rds and 7ths); arpeggios through the changes; the melody from memory; the melody in
+another key; two choruses with chord tones on the strong beats; a solo from one short idea. A list you can
+edit. These take over from most warm-ups (the present ones aren't used much).
+
+**For the assistant to pick a set:** lay out a whole set in one step (in order, with keys, how, and why; one
+Undo; what's played stays); draw at random from a description (“8 tunes half known, not played in 3 weeks”),
+with the app's own code, as a model picks the same famous ones; what became of the last month's sets (what
+was swapped or skipped); a tune's ways in, and when each was used; how long things usually take.
+
 ## Backing tracks and other apps
 
 - **Audio files on a tune or exercise** (M). Attach a file (from Files or Dropbox: a track exported
@@ -84,11 +116,6 @@ sessions), L (a big piece, or needs a native app).
   speed) with those of earlier takes, on the device. The melody is what would match; a solo mostly
   won't. No starting list of melodies: the charts have only chords. Shares its note-finding with “Play a
   phrase”, above.
-- **A different way into a tune each time** (S–M). Its card says what to do with it today, whichever was
-  longest ago: melody only, roots, guide tones, two choruses with no metronome… The assistant can write
-  variations already (`how`); this would need no assistant.
-- **A set for the time I have** (M). “30 minutes”: fewer things, chosen to fit. Goes with the assistant
-  proposing the day's set.
 - **Year in review, and the log as a spreadsheet** (S each).
 - **Practice-day rollover as a setting** (S). It's fixed at 4am now.
 - **USB mic monitoring** (parked). A Blue Yeti's own headphone monitoring stops whenever Safari
