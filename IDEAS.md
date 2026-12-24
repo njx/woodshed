@@ -75,6 +75,21 @@ sessions), L (a big piece, or needs a native app).
     write up as a phrase.
   - Bar lines are the tricky part. Often they don't matter: a phrase idea only needs its own
     rhythm. Played with the metronome on, the app would know where the beats are.
+- **Drone** (S). A held root, with a fifth or the whole chord, to play long tones, scales and tuning
+  against; from the tuner, and from an exercise in its key. (An idea from other practice apps.)
+- **Tempo that climbs** (S–M). The metronome, or a loop over a few bars, goes up a little every so many
+  times round, between two tempos you set. (Another.)
+- **Know what I'm playing** (M–L, to try). Record, and the app suggests which tune it was. Takes already
+  have their tune's name, so they can be the examples: compare the notes' ups and downs (any key, any
+  speed) with those of earlier takes, on the device. The melody is what would match; a solo mostly
+  won't. No starting list of melodies: the charts have only chords. Shares its note-finding with “Play a
+  phrase”, above.
+- **A different way into a tune each time** (S–M). Its card says what to do with it today, whichever was
+  longest ago: melody only, roots, guide tones, two choruses with no metronome… The assistant can write
+  variations already (`how`); this would need no assistant.
+- **A set for the time I have** (M). “30 minutes”: fewer things, chosen to fit. Goes with the assistant
+  proposing the day's set.
+- **Year in review, and the log as a spreadsheet** (S each).
 - **Practice-day rollover as a setting** (S). It's fixed at 4am now.
 - **USB mic monitoring** (parked). A Blue Yeti's own headphone monitoring stops whenever Safari
   listens to it (tuner, recorder), however the audio session and mic are set up (tried every
