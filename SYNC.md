@@ -156,7 +156,7 @@ And by kind:
 | Diary | Merge by field; if both changed the **text**, keep both, one under the other |
 | Tunes and exercises | Merge by field; same for their notes. `keyTempos` merges key by key |
 | Practice sessions | Sent when they start and end, and every few minutes between; kept in order of start (`awayStop` and `awayGap` look at the last ones). Time two devices both counted is counted once: `practicedMs` and `practicedByDay` add up lengths now, so they need to handle overlaps |
-| Wrap-ups (end of a session) | One for each session, under its id. Merge by field, tune by tune; if both changed the note, keep both |
+| Wrap-ups (end of a session) | One for each session, under its id, with only the choices you changed (the rest are worked out). Merge by field, tune by tune; if both changed the note, keep both |
 | The assistant's memory and ideas | Added and deleted; ideas need ids first |
 | Settings | Merge by field |
 

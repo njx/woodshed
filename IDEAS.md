@@ -3,40 +3,60 @@
 A running list of feature ideas and known follow-ups. Rough size: S (an evening), M (a few
 sessions), L (a big piece, or needs a native app).
 
-## The day's set: a few days on each tune (next, once agreed)
+## The day's set: what you said at the last wrap-up (next, once agreed)
 
 In place of spaced repetition, and of picking a tune for one day. You **invest a few days in a tune, let it
-rest, and come back to it** before long. Nothing is ever “due”.
+rest, and come back to it** before long. Nothing is ever “due”. What comes back is decided in one place, the
+wrap-up at the end of a session, which is filled in for you.
 
-### How the app picks
+### The wrap-up
 
-- **Working on it.** Playing a tune you don't have down, for the first time in a while or ever, starts a few
-  days on it: it's in the next set too, and the next, without setting Focus.
-- **It fades** after about four days of playing it (days practiced, not calendar days), or when you say
-  you're done for now. Rating it solid doesn't end it, and it needn't be solid to end: people tire of a
-  tune first. Saying “keep going” gives it a few more.
-- **It comes back** for another few days about two weeks later, then after longer. Loosely, with luck in it.
-  This includes a tune you've just made a video of: that's when it tends to be dropped, and shouldn't be.
-- **Tunes you have down** come up for one day, perhaps in another key, and go away again.
-- **A set of four:** about three you're working on, and one to look back at (a tune you have down, or one
-  that's been a while). When one of the three ends, its place goes to one coming back or a new one. That's
-  about 20 spells of a few days a month, so with each tune coming back three times or so, about 5 new ones.
-- **Focus** stays, as “keep this in until I say so”, but should seldom be needed.
-- **Worked out, not stored:** what you're working on comes from the log and the wrap-ups, so there's no
-  schedule to go wrong or to sync.
-- On the card: “Day 2”, “Back after 2 weeks”, “Been a while” or “New”. `ivl`, `due`, the log's `prev`, the review
-  dates and the Library's Due filter go. Ratings stay.
+When you end practice: everything played, tunes and exercises alike, each with a choice already made and a
+few words on why. Change what's wrong, or nothing. It works offline and without the assistant.
 
-### Ending a session: the wrap-up
+| Choice | What it does |
+|---|---|
+| **Again** | In the next set |
+| **Next week** | Back in about a week |
+| **Rest** | Back in its own time: about two weeks, then longer |
+| **Leave out** (in its ⋯) | Off, until you turn it on: “I don't really like this one” |
 
-When you end practice, a short look back. A few taps, all optional; it works offline and without the
-assistant.
+How it's filled in, and what it says:
 
-- For each tune played: **keep going** or **done for now**.
-- A note: what got better, what didn't, what to think about next time. It's at the top of Today when you next
-  practice, and in the diary.
-- Skipped, the picking above goes on by itself.
-- With the assistant, you can just talk: it asks, and fills in the same thing.
+| It says | Filled in |
+|---|---|
+| New · Back after 3 weeks · Day 2 · 3 days in a row | Again |
+| Rough today | Again |
+| 4 days in a row | Rest |
+| You know this one (proficient or mastered, and it went well) | Rest |
+
+- **Skipped, it stands as filled in.** So there's no second, hidden rule, and it's always plain why something
+  came back. Rating something solid doesn't by itself end it: it needn't be solid to be done, nor done
+  because it's solid.
+- Days are days practiced, not calendar days.
+- **Always** exercises aren't asked about: they stay. (A daily scale workout is one of these, with a list of
+  things to try in its notes, rather than one picked for you.)
+- **A note**, for all of it: what got better, what didn't, what to think about next time. It's at the top of
+  Today when you next practice, and in the diary. This is the thread from one session to the next.
+- With the assistant, you can just talk: it fills in the same thing, and keeps what doesn't fit a choice (“once
+  I've got the bridge, bring it back in E♭”) as a note to itself.
+- A tune you've just made a video of is where this matters: that's when one tends to be dropped, and it
+  should be Again, or Next week.
+
+### The next set
+
+1. What's **Again**, all of it, even if that's more than the day's number.
+2. What's **back**: Next week's and Rest's whose time has roughly come, with some luck in it.
+3. Any places left: something that's been a while, or new. Nothing new is started while 1 fills the set.
+
+- With four tunes and about four days each, that's about 20 spells a month; with each tune coming back three
+  times or so, about 5 new ones.
+- Exercises have their own number of places, filled the same way, with their kinds still mixed.
+- **Focus** stays as “keep this in until I say so”, but should seldom be needed.
+- **Worked out, not stored:** only what you change in a wrap-up is saved. The rest comes from the log, the same
+  way each time, so there's no schedule to go wrong or to sync.
+- On the card, the same few words: “Day 2”, “Back after 2 weeks”, “Been a while”, “New”. `ivl`, `due`, the log's
+  `prev`, the review dates and the Library's Due filter go. Ratings stay.
 
 ### The assistant, on top
 
@@ -60,8 +80,7 @@ one tune gives these their point: a different one each day. These take over from
 
 ### To settle
 
-- Do exercises work the same way, a few days on each? Or stay as they are?
-- Four days, three at once, two weeks: a first guess at each.
+- Four days, a week, two weeks: a first guess at each.
 - Without the timer, there's no End to tap. Offer the wrap-up on Today once something's been played?
 
 ## Backing tracks and other apps
