@@ -84,16 +84,7 @@ sessions), L (a big piece, or needs a native app).
 
 ## Data
 
-- **Sync between devices** (L). Everything lives on one device; next, now there's a desktop layout.
-  Leaning toward a hosted backend (Supabase, Firebase) over a file in Dropbox: each change sent within
-  a second or so, what's unsent kept on the device until it goes through (the app can be killed, or be
-  offline), and single changes synced rather than the whole file, so conflicts are rare and small.
-  History and diary notes mostly add up; edits to the same tune, deletions and today's set need rules.
-  Recordings later (they're big).
-  With sign-in, each person's data private to their account (enforced by the server, not just the
-  app); the Anthropic key stays on each device, not synced. Still works offline and signed out.
-  Cost: expected to fit a free tier for one person; check current prices, and what the free tiers
-  leave out (backups, pausing when idle), before picking one.
+- **Sync between devices** (L). Next. The design, for review, is `SYNC.md`.
 
 ## For other people
 

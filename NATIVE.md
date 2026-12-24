@@ -69,9 +69,9 @@ session differ). Report the answers before building more; going further is the u
   (`env(safe-area-inset-bottom)`, `--corner` in `styles.css`), so the web view has to run edge to edge.
 - There's a wide layout (`src/ui/wide.ts`), so the web app covers the Mac by itself (Safari, File → Add
   to Dock): this is for the iPhone.
-- **Syncing, with sign-in, is the next big piece** and is being built in the web app, not here (see
-  `IDEAS.md`). Once it's in, signing in brings the data over, in place of the backup below. It needs a
-  way back into the app after signing in: a code typed in is simpler than a link or a redirect.
+- **Syncing, with sign-in, is the next big piece** and is to be built in the web app, not here.
+  The design is `SYNC.md`: please review it, in general and for its questions about this shell. Once
+  it's in, signing in brings the data over, in place of the backup below.
 - Apple's own models (Foundation Models) are only open to native apps: a possible assistant without an
   API key, see `IDEAS.md`. Not part of the trial.
 
