@@ -119,14 +119,18 @@ export class ExerciseSheet extends View {
 
   setup(t: Exercise, isNew: boolean, opts: ExerciseOpts) {
     Object.assign(this, { t, isNew, opts });
-    const state = store.state;
-    this.today = state.plan?.date === dateStr() ? state.plan.items.filter((i) => i.itemId === t.id) : [];
-    this.planItem = this.today.find((i) => opts.pid && i.pid === opts.pid) || this.today.find((i) => !i.warmup) || null;
+    this.replan();
     this.prog = this.planItem?.prog || opts.prog || null;
     this.forTune = (this.planItem?.warmup && itemById(this.planItem.warmup) as Tune | undefined) || null;
     this.todayKeys = opts.keys || this.planItem?.keys || [];
     this.previewRoot = this.asWritten() || t.keyMode === 'none' ? this.writtenC() : this.todayKeys[0] ?? 0;
     this.previewType = this.typeFor(this.previewRoot);
+  }
+  // Its place in today's set (which can change while it's open, on a wide screen).
+  replan() {
+    const { plan } = store.state, { pid } = this.opts;
+    this.today = plan?.date === dateStr() ? plan.items.filter((i) => i.itemId === this.t.id) : [];
+    this.planItem = this.today.find((i) => pid && i.pid === pid) || this.today.find((i) => !i.warmup) || null;
   }
   // Closed: a new exercise with a name is added (unless it's going on to its notation); going
   // back to where it was opened from.

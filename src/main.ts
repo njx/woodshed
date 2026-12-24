@@ -4,7 +4,7 @@ import './styles.css';
 import 'lit';
 import { store, loadState, save, flush, setSaveErrorHandler } from './store.js';
 import { dateStr } from './dates.js';
-import { $, $$, ui, registerViews, render, goTo, toast, closeSheet } from './ui/shell.js';
+import { $, $$, ui, registerViews, registerPanel, render, goTo, toast, closeSheet } from './ui/shell.js';
 import { renderToday } from './ui/today.js';
 import { renderTunes } from './ui/tunes.js';
 import { renderProgress } from './ui/progress.js';
@@ -15,7 +15,8 @@ import { addEntry } from './diary.js';
 import { dataChanged } from './commands/index.js';
 import { mountMetronomePill } from './ui/metronome.js';
 import { mountTunerPill } from './ui/tuner.js';
-import { openAssistant } from './ui/assistant.js';
+import { openAssistant, closeBeside } from './ui/assistant.js';
+import { rendered, changed } from './ui/wide.js';
 import { mountExTimer } from './ui/extimer.js';
 import { exTimer } from './extimer.js';
 import { heartbeat, HEARTBEAT_MS } from './practicetime.js';
@@ -43,17 +44,23 @@ async function restyle() {
 mountMetronomePill();
 mountTunerPill();
 registerViews({ today: renderToday, tunes: renderTunes, diary: renderDiary, progress: renderProgress, settings: renderSettings });
+registerPanel({ rendered, changed });
 setSaveErrorHandler(() => toast('Could not save — storage is full or blocked'));
 
 // Ask the browser not to evict our data (matters most on iOS).
 navigator.storage?.persist?.().catch(() => {});
 
-$$('.tab').forEach((b) => (b.onclick = () => {
+$$('.tab[data-tab]').forEach((b) => (b.onclick = () => {
   if (ui.tab === b.dataset.tab) return window.scrollTo({ top: 0, behavior: 'smooth' });
-  goTo(b.dataset.tab!); // (every tab has one, see index.html)
+  goTo(b.dataset.tab!); // (see index.html)
 }));
+$('#rail-ask').onclick = () => { if (store.state && !closeBeside()) openAssistant(); };
 $('#talk').onclick = () => { if (store.state) openAssistant({ talk: true }); }; // (once the data's loaded)
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if ((e.target as Element).closest?.('#chat-dock')) closeBeside();
+  else closeSheet();
+});
 
 document.addEventListener('visibilitychange', () => {
   if (!store.state) return; // still loading
@@ -115,7 +122,7 @@ loadState().then(
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   let hadController = !!navigator.serviceWorker.controller;
   let pendingReload = false;
-  const idle = () => !document.querySelector('#sheet-root.open') && !metronome.state.running && !tuner.state.running && !exTimer.busy && !savingMedia();
+  const idle = () => !document.querySelector('#sheet-root.open, #chat-dock.open') && !metronome.state.running && !tuner.state.running && !exTimer.busy && !savingMedia();
   // Whatever hasn't been written yet is saved first (a reload mid-save would lose it); if it
   // can't be, no reload (it would lose what's only in memory).
   const reload = () => flush().then((saved) => { if (saved) location.reload(); });

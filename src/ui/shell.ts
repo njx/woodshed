@@ -33,6 +33,17 @@ export function saveUi(): void {
   try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, filter: ui.filter, exFilter: ui.exFilter, sort: ui.sort, library: ui.library })); } catch {}
 }
 
+// ---------- Wide screens ----------
+// On a desktop (or a tablet on its side) the tabs are a strip down the side, and what's opened
+// shows in a panel beside the screen, which stays in use, rather than in a sheet over it. (The
+// same size as in styles.css.)
+
+const WIDE = matchMedia('(min-width: 900px) and (min-height: 500px)');
+export const isWide = (): boolean => WIDE.matches;
+// Keeps the panel in step with the screen (see wide.ts): after each render, and as it opens or closes.
+let beside: { rendered: () => void; changed: () => void } | undefined;
+export function registerPanel(p: NonNullable<typeof beside>): void { beside = p; }
+
 // ---------- Rendering ----------
 
 // A screen: draws itself into the root it's given.
@@ -49,6 +60,7 @@ export function render(): void {
   (views[ui.tab] || views.today)(root);
   $$('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
   window.scrollTo(0, same ? y : 0);
+  beside?.rendered();
 }
 let cameFrom = 'today'; // where Settings was opened from
 /** Out of Settings, back to the screen it was opened from. */
@@ -112,7 +124,7 @@ export function offerUndo(done: Pick<Done<unknown>, 'notes' | 'undo'>): void {
       // tone taken back), which hold none: closing the tuner would stop it listening.
       const keep = document.querySelector<HTMLElement & { requestUpdate(): void }>('#sheet-root ws-assistant, #sheet-root ws-tuner');
       if (keep) keep.requestUpdate();
-      else closeSheet();
+      else if (!isWide()) closeSheet(); // (beside the screen, it's opened again as it now is: see wide.ts)
       render();
     },
   } : undefined);
@@ -162,22 +174,30 @@ let sheetGen = 0;
 let opening: number | null = null; // the frame a sheet slides in on (closing before it still closes it) // which sheet is current (a closed one's cleanup mustn't clear the next)
 // Returns the sheet (its content in .sheet-body).
 export function openSheet(html: string, onClose?: () => void): HTMLElement {
+  // Beside the screen, another can be opened from there while one's open: that one's closed first.
+  if (isWide() && sheetClose) {
+    const cb = sheetClose;
+    sheetClose = null;
+    cb();
+  }
   sheetGen++;
   closeMenu();
   const root = $('#sheet-root');
   root.innerHTML = `
     <div class="sheet-backdrop"></div>
-    <section class="sheet" role="dialog" aria-modal="true">
+    <section class="sheet" role="dialog" aria-modal="${!isWide()}">
       <div class="sheet-grab"><span></span><button class="sheet-x" aria-label="Close">${ICON.skip}</button></div>
       <div class="sheet-body">${html}</div>
     </section>`;
   const sheet = $('.sheet', root);
   if (opening !== null) cancelAnimationFrame(opening);
-  opening = requestAnimationFrame(() => { opening = null; root.classList.add('open'); });
+  if (isWide()) { opening = null; root.classList.add('open'); } // (no slide)
+  else opening = requestAnimationFrame(() => { opening = null; root.classList.add('open'); });
   $('.sheet-backdrop', root).onclick = closeSheet;
   $('.sheet-x', root).onclick = closeSheet;
   sheetClose = onClose;
   dragToDismiss(root, sheet);
+  beside?.changed();
   return sheet;
 }
 
@@ -194,7 +214,7 @@ function dragToDismiss(root: HTMLElement, sheet: HTMLElement): void {
   let samples: [number, number][] = []; // recent [t, y], for the flick speed
 
   const begin = (x: number, y: number, target: Element) => {
-    if (target.closest('.sheet-x')) return;
+    if (target.closest('.sheet-x') || isWide()) return;
     const fromGrab = grab.contains(target);
     if (!fromGrab && target.closest('input, textarea, select, canvas, [contenteditable], .no-sheet-drag')) return;
     start = { x, y, fromGrab, top: body.scrollTop };
@@ -274,6 +294,7 @@ export function closeSheet(): void {
   const gen = sheetGen;
   setTimeout(() => { if (gen === sheetGen && !root.classList.contains('open')) root.innerHTML = ''; }, 250);
   cb?.();
+  beside?.changed();
 }
 
 // ---------- Swipeable cards ----------

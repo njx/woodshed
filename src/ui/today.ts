@@ -8,7 +8,7 @@ import {
 import { ensurePlan } from '../plan.js';
 import {
   $, ICON, render, toast, perform, haptic, attachSwipe, closeSwipes, kn, keysText,
-  goTo, hintDone, overLabel,
+  goTo, hintDone, overLabel, isWide,
 } from './shell.js';
 import * as cmd from '../commands/index.js';
 import { tuneRow } from './tunes.js';
@@ -237,7 +237,8 @@ export class Card extends View {
   tap(e: Event) {
     const card = e.currentTarget as SwipeCard, on = e.target as Element;
     if (card._swiped || on.closest('.rating, .suggest, .tempo-chip, .add-warm')) return;
-    if (on.closest('.keychip')) this.details();
+    if (isWide()) { if (!card.hasAttribute('data-shown')) this.details(); } // (there's room for them beside it)
+    else if (on.closest('.keychip')) this.details();
     else this.opened = !this.opened;
   }
   details() {

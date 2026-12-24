@@ -8,7 +8,7 @@ import { Speech, canSpeak, primeSpeech } from '../voice.js';
 import { metronome } from '../metronome.js';
 import { tuner } from '../tuning.js';
 import { stopPlayback } from './notation.js';
-import { ICON, render, toast, offerUndo } from './shell.js';
+import { $, ICON, render, toast, offerUndo, isWide, closeSheet } from './shell.js';
 import { looking } from './looking.js';
 import { customElement, state } from 'lit/decorators.js';
 import { View, html, nothing, raw, openSheetView } from './lit.js';
@@ -83,11 +83,40 @@ getApiKey().catch(() => {}); // (so hasKey knows by the first tap)
 // talk: listening straight away (the Talk button).
 export async function openAssistant({ talk = false, at = looking() } = {}) {
   if (!hasKey() && !(await getApiKey())) { at.leave(); return openKeySetup(() => openAssistant({ at })); }
+  if (isWide()) return openBeside(talk, at.back);
   at.leave();
   const el = document.createElement('ws-assistant') as AssistantSheet;
   el.looking = at.text;
   openSheetView(el, () => { el.closed(); at.back(); });
   if (talk && canDictate) el.updateComplete.then(() => el.talk());
+}
+
+// On a wide screen the chat has a column of its own, beside whatever else is open.
+function openBeside(talk: boolean, back: () => void) {
+  if (document.querySelector('#sheet-root.open ws-key-setup')) { closeSheet(); back(); } // (come from there)
+  const dock = $('#chat-dock');
+  let el = dock.querySelector<AssistantSheet>('ws-assistant');
+  if (!el) {
+    dock.innerHTML = `<button class="sheet-x" aria-label="Close the assistant">${ICON.skip}</button><div class="sheet-body"></div>`;
+    $('.sheet-x', dock).onclick = closeBeside;
+    el = document.createElement('ws-assistant') as AssistantSheet;
+    $('.sheet-body', dock).append(el);
+    dock.classList.add('open');
+    $('#rail-ask').setAttribute('aria-pressed', 'true');
+  }
+  const chat = el;
+  chat.updateComplete.then(() => { if (talk && canDictate) chat.talk(); else chat.input.focus(); });
+}
+/** Closes that column. False if it wasn't open. */
+export function closeBeside(): boolean {
+  const dock = $('#chat-dock');
+  const el = dock.querySelector<AssistantSheet>('ws-assistant');
+  if (!el) return false;
+  dock.classList.remove('open');
+  dock.replaceChildren();
+  $('#rail-ask').setAttribute('aria-pressed', 'false');
+  el.closed();
+  return true;
 }
 
 // Typed, or said: a tap on the mic listens, the next sends what was heard, and the reply is read
@@ -121,10 +150,17 @@ export class AssistantSheet extends View {
     this.speech.stop();
     render();
   }
-  // The newest at the bottom, in view.
+  private get beside() { return !!this.closest('#chat-dock'); }
+  // The newest at the bottom, in view. (Beside the screen it's redrawn as that changes too: if it's
+  // been scrolled back to read, it's left there.)
+  private follow = true;
+  willUpdate() {
+    const body = this.closest('.sheet-body');
+    this.follow = !this.beside || !this.hasUpdated || !body || body.scrollHeight - body.scrollTop - body.clientHeight < 80;
+  }
   updated() {
     const body = this.closest('.sheet-body');
-    if (body) body.scrollTop = body.scrollHeight;
+    if (body && this.follow) body.scrollTop = body.scrollHeight;
   }
 
   render() {
@@ -251,7 +287,7 @@ export class AssistantSheet extends View {
     try {
       const result = await send(conv, message, {
         signal: this.controller.signal,
-        looking: this.looking,
+        looking: this.beside ? looking().text : this.looking, // (beside: what's on screen now)
         spoken: spoken ? { aloud: read } : undefined,
         onText: (d) => { reply.text += d; if (read && !this.halted()) this.speech.read(reply.text); this.requestUpdate(); },
         onStep: () => { if (reply.text && !reply.text.endsWith('\n')) reply.text += '\n\n'; stepAt = reply.text.length; },

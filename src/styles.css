@@ -286,7 +286,7 @@ h1 { margin: 2px 0 0; font: 600 32px/1.1 var(--serif); letter-spacing: -.01em; }
 /* The library's A–Z index (tunes.ts): down the right edge, from the top of the list to the tab bar. */
 .list.with-az { margin-right: 10px; }
 .az {
-  position: fixed; z-index: 5; right: 0; width: 24px;
+  position: fixed; z-index: 5; right: max(0px, calc(50% - 280px)); width: 24px;
   top: max(var(--az-top, 50vh), calc(env(safe-area-inset-top) + 8px)); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
   display: flex; flex-direction: column; align-items: center; touch-action: none; user-select: none; -webkit-user-select: none;
 }
@@ -450,7 +450,7 @@ body.has-tuner-pill .az { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
 /* ---------- Tab bar ---------- */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: flex; justify-content: space-around;
+  display: flex; justify-content: center;
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   padding: 0 calc(var(--corner) - 10px) env(safe-area-inset-bottom) 0;
   background: color-mix(in srgb, var(--bg) 85%, transparent);
@@ -1377,3 +1377,73 @@ body:has(#view[data-tab="today"]) .metro-pill, body:has(#view[data-tab="today"])
 .mt-level { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 12px 0; }
 .mt-level i { display: block; height: 100%; background: var(--good); transition: width .05s linear; }
 .mt-info { white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, monospace; color: var(--ink-2); background: var(--surface); border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
+
+/* ---------- Wide screens ---------- */
+/* A desktop, or a tablet on its side (the same size as isWide() in shell.ts): the tabs down the left,
+   then the screen, then what's open (the sheet, as a panel), then the chat, if it's open. */
+.wide-only, .panel-empty { display: none; }
+#chat-dock { display: none; }
+#chat-dock.open { display: flex; flex-direction: column; position: fixed; inset: 0; z-index: 32; background: var(--bg); } /* (a window made narrow with it open) */
+#chat-dock .sheet-x { z-index: 1; top: 12px; }
+#chat-dock .sheet-body { flex: 1; padding-top: 12px; }
+#chat-dock .chat { min-height: 100%; }
+#chat-dock .chat-head { min-height: 40px; padding-right: 40px; }
+@media (hover: hover) {
+  .tab:hover:not(.on) { color: var(--ink-2); }
+  .row:hover, .note:hover { background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
+  .pill-btn:hover, .chip:hover:not(.on), .hd-tool:hover, .icon-btn:hover { filter: brightness(.97); }
+}
+@media (min-width: 900px) and (min-height: 500px) {
+  :root { --tabbar-h: 0px; --corner: 64px; --rail: 88px; }
+  body { --list: clamp(370px, 36vw, 540px); --chat: 0px; }
+  .wide-only { display: flex; }
+
+  .tabbar {
+    top: 0; right: auto; width: var(--rail); height: auto; flex-direction: column; justify-content: flex-start;
+    gap: 6px; padding: 16px 0; border-top: 0; border-right: 1px solid var(--line);
+  }
+  .tab { flex: none; height: 60px; max-width: none; }
+  .rail-ask { margin-top: auto; }
+  .rail-ask[aria-pressed="true"] { color: var(--accent); }
+
+  .view { max-width: none; width: var(--list); margin: 0 0 0 var(--rail); }
+  /* The screens that seldom open anything are in the middle until they do. */
+  body:not(:has(#view:is([data-tab="today"], [data-tab="tunes"]))):not(:has(#sheet-root.open)) .view {
+    --w: min(640px, 100vw - var(--rail) - var(--chat));
+    width: var(--w); margin-left: calc(var(--rail) + (100vw - var(--rail) - var(--chat) - var(--w)) / 2);
+  }
+  #today-settings, #settings-done { display: none; } /* (it's one of the tabs) */
+  :is(.card, .row)[data-shown] { box-shadow: inset 3px 0 0 var(--accent), var(--shadow); }
+  .row[data-shown] { box-shadow: inset 3px 0 0 var(--accent); }
+
+  #sheet-root, .panel-empty { left: calc(var(--rail) + var(--list)); right: var(--chat); }
+  #sheet-root { z-index: 10; }
+  .sheet-backdrop { display: none; }
+  .sheet { top: 0; max-width: none; max-height: none; border-radius: 0; border-left: 1px solid var(--line); box-shadow: none; transition: none; }
+  .sheet, #sheet-root.open .sheet { transform: none; }
+  #sheet-root:not(.open) .sheet { display: none; }
+  .sheet-grab { height: 48px; cursor: default; }
+  .sheet-grab span { display: none; }
+  .sheet-x { right: 14px; top: 12px; }
+  #sheet-root .sheet-body, .sub-body { padding-left: max(24px, calc((100% - 720px) / 2)); padding-right: max(24px, calc((100% - 720px) / 2)); }
+  #sheet-root .sheet-body, .sub-body { padding-bottom: calc(var(--corner) + 16px); } /* (clear of the mic) */
+  .sub-head { padding-left: max(24px, calc((100% - 720px) / 2)); padding-right: max(24px, calc((100% - 720px) / 2)); }
+  body:has(#view:is([data-tab="today"], [data-tab="tunes"])):not(:has(#sheet-root.open)) .panel-empty {
+    position: fixed; top: 0; bottom: 0; display: grid; place-items: center; margin: 0; padding: 24px;
+    border-left: 1px solid var(--line); text-align: center; color: var(--ink-3);
+  }
+
+  #chat-dock.open { left: auto; width: 380px; z-index: 22; border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(0, 0, 0, .12); }
+  body:has(#chat-dock.open) .talk { display: none; } /* (the chat has its own) */
+
+  .az { right: auto; left: calc(var(--rail) + var(--list) - 25px); }
+  .az-bubble { right: auto; left: calc(var(--rail) + var(--list) - 112px); }
+  .metro-pill, .extimer-pill { left: calc(var(--rail) + 12px); }
+  .tuner-pill { right: auto; left: calc(var(--rail) + var(--list) - 12px); transform: translateX(-100%); }
+  body:has(.metro-pill:not([hidden])) .tuner-pill { bottom: calc(env(safe-area-inset-bottom) + 64px); }
+}
+/* Room for the chat beside the panel (on a narrower screen it's over it). */
+@media (min-width: 1280px) and (min-height: 500px) {
+  body:has(#chat-dock.open) { --chat: 380px; --list: clamp(370px, 28vw, 540px); }
+  #chat-dock.open { box-shadow: none; }
+}

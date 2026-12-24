@@ -16,8 +16,8 @@ const loadAbcjs = () => (abcjsPromise ||= import('abcjs').then((m) => m.default 
 
 // Draws notation (written in C) shifted up `shift` semitones, one bar per line. Returns the abcjs
 // tune object. The narrow staff width makes notes bigger once scaled to the screen.
-// wide: more bars to a line (full screen, sideways).
-export async function renderNotation(el: HTMLElement, body: string, { shift = 0, meter = '4/4', tempo = 100, wide = false, key = 0 }: {
+// wide: more bars to a line (full screen, sideways; or in a panel with room for them).
+export async function renderNotation(el: HTMLElement, body: string, { shift = 0, meter = '4/4', tempo = 100, wide = el.clientWidth > 540, key = 0 }: {
   shift?: number; meter?: string; tempo?: number; wide?: boolean; key?: Key;
 } = {}): Promise<TuneObject> {
   const ABCJS = await loadAbcjs();

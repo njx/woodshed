@@ -35,12 +35,23 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
       <span>Progress</span>
     </button>
+    <!-- (On a wide screen, where the tabs are a strip down the side.) -->
+    <button class="tab wide-only rail-ask" id="rail-ask" aria-label="Assistant" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+      <span>Assistant</span>
+    </button>
+    <button class="tab wide-only" data-tab="settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      <span>Settings</span>
+    </button>
   </nav>
   <button class="talk" id="talk" aria-label="Talk to the assistant">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
   </button>
 
+  <p class="panel-empty">Pick a tune or an exercise to see it here</p>
   <div id="sheet-root"></div>
+  <aside id="chat-dock" aria-label="Assistant"></aside>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="./src/main.ts"></script>

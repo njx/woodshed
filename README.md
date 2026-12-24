@@ -68,6 +68,12 @@ are along the bottom, with the assistant's mic in the corner. While the metronom
 circle shows the tempo and flashes on the beat; while the tuner listens (**Mini tuner** in the
 tuner), its circle shows the note, green when in tune. On other tabs they show as small pills.
 
+**On a computer** (or a tablet on its side: a window about 900 pixels wide or more) the tabs, with
+Settings and the assistant, are down the left; a card or row you click opens its details in a panel
+beside the list, which you can go on using; and the chat has a column of its own. In Safari on a Mac,
+File → Add to Dock makes it an app of its own. (Its data is that computer's: nothing syncs yet, see
+*Your data*.)
+
 Tap a card to open it: your notes on how to practice it, the latest about it in your diary, and how
 it went last time. Its button there, or a tap on its key, opens its full details (chart or notation,
 and settings). The assistant can write how to practice something today on its card (a variation from
@@ -586,6 +592,7 @@ Layout:
 - `src/media.ts`: recorded clips (formats, storage, cleanup)
 - `src/links.ts`: your links on tunes and exercises
 - `src/listen.ts`, `src/data/`: recordings and search links; the seed tunes and exercises
+- `src/ui/wide.ts`, and the end of `styles.css`: the layout on a wide screen (`isWide()` in `shell.ts`)
 - `src/ui/`: one module per screen (`today`, `tunes`, `diary`, `progress`, `settings`), the tune detail
   sheet (`item`), exercises (`exercise`, its settings in `exercise-settings`), notation and its editor (`notation`, `notation-editor`),
   the chord chart (`chart`), the recorder (`recorder`), the metronome and tuner (`metronome`,
