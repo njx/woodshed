@@ -3,7 +3,7 @@ import { invalidateUndo } from './commands/core.js';
 import { BUCKETS, BUCKET_ORDER, PRIORITY_WEIGHTS, SHIFTS } from './constants.js';
 import { dateStr, addDays } from './dates.js';
 import { isMinor } from './keys.js';
-import { weightedPick, randomOf, uid } from './util.js';
+import { weightedPick, randomOf, uid, alphabetical } from './util.js';
 import { itemStats, overdue, itemById, isPlayedToday, isPlanItemPlayed, planEntry } from './practice.js';
 import { chooseExerciseKeys, keyFamiliarity } from './keystats.js';
 import { chooseTypes } from './theory.js';
@@ -373,7 +373,7 @@ export function tryWithTune(x: Exercise, tune: Tune | null = null): Tune | null 
 export function tunesToTry(x: Exercise) {
   const plan = store.state.plan;
   const has = (t: Tune) => plan?.items.some((i) => i.itemId === x.id && i.warmup === t.id);
-  const tunes = store.state.items.filter((t): t is Tune => t.type === 'tune' && !t.off && !!chartFor(t) && !has(t)).sort((a, b) => a.name.localeCompare(b.name));
+  const tunes = store.state.items.filter((t): t is Tune => t.type === 'tune' && !t.off && !!chartFor(t) && !has(t)).sort(alphabetical);
   const today = tunes.filter((t) => todayItem(t));
   const fit = tunes.filter((t) => !todayItem(t) && fitsTune(x, t));
   const rest = tunes.filter((t) => !todayItem(t) && !fit.includes(t));

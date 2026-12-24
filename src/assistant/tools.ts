@@ -15,6 +15,7 @@ import { keyFamiliarity, keySessions, entryKeys } from '../keystats.js';
 import { openTodos, entriesFor, FLAGS } from '../diary.js';
 import { recordingsFor } from '../listen.js';
 import { linkSite } from '../links.js';
+import { alphabetical } from '../util.js';
 import { COMMANDS, exec, type Done } from '../commands/index.js';
 import { command, f, toolSchema, forAssistant, readInput, CommandError, type Command } from '../commands/core.js';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -232,11 +233,11 @@ export const QUERIES: Command[] = [
       });
       const last = (t: Item) => stats.get(t.id)?.last || '';
       const sorts = {
-        priority: (x: Item, y: Item) => x.priority - y.priority || x.name.localeCompare(y.name),
+        priority: (x: Item, y: Item) => x.priority - y.priority || alphabetical(x, y),
         longest_ago: (x: Item, y: Item) => last(x).localeCompare(last(y)) || x.priority - y.priority,
         recent: (x: Item, y: Item) => last(y).localeCompare(last(x)),
         most_played: (x: Item, y: Item) => (stats.get(y.id)?.count || 0) - (stats.get(x.id)?.count || 0),
-        name: (x: Item, y: Item) => x.name.localeCompare(y.name),
+        name: (x: Item, y: Item) => alphabetical(x, y),
       };
       list = list.sort(sorts[a.sort || 'priority']);
       const limit = Math.max(1, Math.min(100, a.limit || 25));

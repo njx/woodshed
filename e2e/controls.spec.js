@@ -330,6 +330,12 @@ test('the library’s A–Z index: tap or slide to a letter; sorted another way,
   await expect(page.locator('#sort')).toHaveValue('name'); // (letters go with names)
   await expect.poll(topRow).toMatch(/^S/);
   await expect(page.locator('.az-bubble')).toHaveCount(0); // (gone once let go)
+  // A tune is under the letter after its The or A.
+  await az.locator('[data-az="G"]').click();
+  await expect.poll(topRow).toMatch(/^G/);
+  const names = await page.locator('#tune-list .row-main b').evaluateAll((els) => els.map((b) => b.textContent.trim()));
+  expect(names.indexOf('The Girl From Ipanema')).toBeGreaterThan(names.indexOf('Giant Steps'));
+  expect(names.indexOf('The Girl From Ipanema')).toBeLessThan(names.indexOf("Groovin' High"));
   // Slide from A down to M: the bubble shows the letter under your finger.
   const box = async (l) => az.locator(`[data-az="${l}"]`).boundingBox();
   const a = await box('A'), m = await box('M');

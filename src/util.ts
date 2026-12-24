@@ -25,3 +25,9 @@ export function normTitle(s: string): string {
     .replace(/^(the|a) /, '')
     .replace(/[^a-z0-9]/g, '');
 }
+// A name as it's alphabetized: without a leading "The", "A" or "An", or quote marks and the like.
+export function sortName(name: string): string {
+  const bare = (s: string) => s.replace(/^[^\p{L}\p{N}]+/u, '');
+  return bare(bare(name).replace(/^(the|an?)\s+(?=.*[\p{L}\p{N}])/iu, '')) || name;
+}
+export const alphabetical = (a: { name: string }, b: { name: string }): number => sortName(a.name).localeCompare(sortName(b.name)) || a.name.localeCompare(b.name);

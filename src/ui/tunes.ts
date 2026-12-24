@@ -1,5 +1,6 @@
 import { store } from '../store.js';
 import { ago } from '../dates.js';
+import { alphabetical, sortName } from '../util.js';
 import { itemStats, isDue } from '../practice.js';
 import { ICON, ui, saveUi, keysText, switchView, attachSwipe, perform, toast, type SwipeCard } from './shell.js';
 import { inToday, onlyWithTunes } from '../plan.js';
@@ -30,12 +31,12 @@ export function itemRow(t: Item, main: TemplateResult, end: unknown): TemplateRe
     </div>
   </li>`;
 }
-// The A–Z index's letters: # for names starting with a number. A name's letter is its first
-// letter or number (past quote marks and the like), without accents.
+// The A–Z index's letters: # for names starting with a number. A name's letter is the first
+// it's alphabetized by (see sortName), without accents.
 const LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 const AZ_MIN = 15; // (a shorter list doesn't need one)
 export function letterOf(name: string): string {
-  const c = name.normalize('NFD').replace(/^[^\p{L}\p{N}]+/u, '').charAt(0).toUpperCase();
+  const c = sortName(name).normalize('NFD').charAt(0).toUpperCase();
   return c >= 'A' && c <= 'Z' ? c : '#';
 }
 
@@ -63,11 +64,11 @@ export const FILTERS: Filter<Tune>[] = [
   { id: 'mine', label: 'Mine', fn: (t) => t.mine },
 ];
 const SORTS: Record<string, { label: string; fn: (a: Item, b: Item, s: Stats) => number }> = {
-  priority: { label: 'Priority', fn: (a, b) => a.priority - b.priority || a.name.localeCompare(b.name) },
-  name: { label: 'A–Z', fn: (a, b) => a.name.localeCompare(b.name) },
-  recent: { label: 'Recently played', fn: (a, b, s) => (s.get(b.id)?.last || '').localeCompare(s.get(a.id)?.last || '') || a.name.localeCompare(b.name) },
+  priority: { label: 'Priority', fn: (a, b) => a.priority - b.priority || alphabetical(a, b) },
+  name: { label: 'A–Z', fn: alphabetical },
+  recent: { label: 'Recently played', fn: (a, b, s) => (s.get(b.id)?.last || '').localeCompare(s.get(a.id)?.last || '') || alphabetical(a, b) },
   stale: { label: 'Longest ago', fn: (a, b, s) => (s.get(a.id)?.last || '').localeCompare(s.get(b.id)?.last || '') || a.priority - b.priority },
-  most: { label: 'Most played', fn: (a, b, s) => (s.get(b.id)?.count || 0) - (s.get(a.id)?.count || 0) || a.name.localeCompare(b.name) },
+  most: { label: 'Most played', fn: (a, b, s) => (s.get(b.id)?.count || 0) - (s.get(a.id)?.count || 0) || alphabetical(a, b) },
   level: { label: 'Familiarity', fn: (a, b) => (b.level ?? 0) - (a.level ?? 0) || a.priority - b.priority },
 };
 

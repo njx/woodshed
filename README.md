@@ -25,7 +25,8 @@ Swipe a card **right** (or tap ✓) when you've played it, and **left** to swap 
 suggestion. To add a particular tune or exercise, swipe it **right** in the library (a ✓ shows it's
 in today's set), or tap **Add to today's set** in its details. To get to one quickly, the library's
 **A–Z index** down the right edge jumps to a letter (tap it, or slide along it); it sorts the list
-A–Z if it's sorted another way. Once it's played, rate how it went (Rough / OK / Solid) on the card, beside the ✓.
+A–Z if it's sorted another way. (A leading "The", "A" or "An" doesn't count: *The Girl From
+Ipanema* is under G.) Once it's played, rate how it went (Rough / OK / Solid) on the card, beside the ✓.
 A card shows just the name, its note / record / tempo buttons (small, on its top line), and its
 key beside the ✓ (with no key, the name is); how well you
 know it, when you last played it and how often are in its details. A priority badge shows only
