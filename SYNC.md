@@ -75,6 +75,28 @@ One general table, not one per kind of thing:
   device that fetched up to 12 would never see 11.
 - **Deleting** marks the row (`deleted`) and keeps its data for 90 days.
 
+### Why Postgres, for what's mostly JSON
+
+Firestore (Google's own, hosted only by Google) would fit the shape, and keeps unsent changes and sends
+live updates by itself. But those are the easier parts, and it settles conflicts its own way: the last
+write to arrive wins, even an older one made offline. Its transactions, which could check first, only
+work online. The app would also hold two copies, its own and Firestore's. With Postgres the JSON is a
+column, the merging is ours, and the data can be moved to any other Postgres.
+
+### Checking what arrives
+
+What comes from the server goes through `validate.ts`, like a backup does: its checks for one record are
+made usable on their own, and what refers to other records is checked once everything's in. **No schema
+library (Zod, say) for now.** `validate.ts` repairs what it can rather than refusing it, checks records
+against each other, and mostly leaves fields it doesn't know alone, which older apps need. Zod would
+be a second definition of the same data, or a rewrite of the first, at the moment it matters most.
+The wrapper around each record (`kind`, `id`, `rev`…) is small enough to check by hand.
+
+- What it's missing: nothing makes `types.ts` and `validate.ts` agree. A test with one of everything,
+  every field filled in, that must come through unchanged, covers that. It's part of step 1.
+- The database checks only the outside: a known `kind`, an id of the right form, an object, and a size
+  limit (a bad app shouldn't be able to fill it).
+
 ### Merging
 
 Three versions are compared: the base, mine and theirs. A field only one side changed takes that
