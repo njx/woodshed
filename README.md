@@ -355,6 +355,15 @@ stop the practice timer. Every change it makes is listed under its reply with an
 history (or a note with recordings) waits for you to confirm it with a button under the reply. When you ask for something the tools can't do, it says so and
 records the request; those show under Settings → Assistant, as a list of what to add next.
 
+**Talking to it:** the mic in the middle of the tab bar opens the chat already listening. Tap again to
+send what you said, and the reply is read aloud, a sentence at a time as it arrives (**Stop** hushes
+it; tapping the mic talks over it). It listens only between those two taps, so it never hears you
+play, and starting to talk stops the metronome and the tuner. What you type is answered quietly;
+**Listen** under any reply reads it out, and the speaker button turns reading aloud off. Speech is
+turned into text by the browser's speech recognition and read by the phone's own voice
+(`src/ui/dictation.ts`, `src/voice.ts`): neither costs anything, and only the text goes to Claude. On
+iPhone, the first use asks for the microphone and speech recognition.
+
 **Setup:** it uses your own Anthropic API key (Settings → Assistant, or the prompt the first time
 you tap Ask). The key is stored only on your device, in IndexedDB, and not in backups; the app calls
 the API directly from the browser. Each message sends your question plus a short snapshot of the app's state

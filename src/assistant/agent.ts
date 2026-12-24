@@ -36,12 +36,22 @@ How to help:
 - You can answer general music questions (theory, harmony, history, practice advice) from your own knowledge. Say so when you're unsure, especially about specific recordings.
 - Keep replies short and easy to read on a phone: a few sentences or a short list. Use **bold** sparingly and "- " for lists; no headings or tables.`;
 
+let known = false; // there was a key when it was last looked up
+/** Whether there's a key, without waiting to look (the mic has to start straight from a tap). */
+export const hasKey = (): boolean => known;
 export async function getApiKey(): Promise<string> {
-  return ((await kvGet('anthropicKey')) as string | undefined) || '';
+  const key = ((await kvGet('anthropicKey')) as string | undefined) || '';
+  known = !!key;
+  return key;
 }
 export async function setApiKey(key: string): Promise<void> {
   await kvSet('anthropicKey', key || '');
+  known = !!key;
 }
+
+// Sent with a message that was spoken, and (aloud) whose reply will be read out.
+const SPOKEN = 'They said this aloud and the phone transcribed it, so tune names and musical terms may be misheard: go by what sounds alike in their library, and ask if it could be more than one.';
+const ALOUD = 'Your reply will be read aloud: answer as you would speak, in a sentence or two of plain words, with no lists, headings or symbols. If there’s a lot to tell, say the few things that matter most and offer the rest. They may be holding an instrument, so ask at most one question.';
 
 // The SDK (loaded when first needed) and a client for the current key.
 interface Sdk { Anthropic: typeof Anthropic; client: Anthropic }
@@ -76,6 +86,8 @@ export interface SendOptions {
   /** A step is being tried again: the text it streamed is to be dropped. */
   onRetry?: () => void;
   signal?: AbortSignal;
+  /** The message was spoken; aloud: the reply will be read out. */
+  spoken?: { aloud: boolean };
 }
 export type Stop = 'done' | 'stopped' | 'refusal' | 'max_tokens' | 'too_many_steps';
 // What a turn changed (in words), its undo (all of it together; null if nothing changed), and any
@@ -91,7 +103,7 @@ export type AssistantError = Error & { code?: 'no_key'; partial?: TurnChanges };
 // Returns { changes: [summaries of what was changed], cost (dollars, this message), undo, confirms,
 //   stop: 'done' | 'stopped' | 'refusal' | 'max_tokens' | 'too_many_steps' }.
 // On failure the thrown error has .partial = { changes, cost, undo, confirms }.
-export async function send(conv: Conversation, text: string, { onText, onTool, onStep, onRetry, signal }: SendOptions = {}): Promise<TurnResult> {
+export async function send(conv: Conversation, text: string, { onText, onTool, onStep, onRetry, signal, spoken }: SendOptions = {}): Promise<TurnResult> {
   const { Anthropic, client } = await getClient();
   takeConfirms(); // (none left from before)
   // The history is append-only: each message starts with a snapshot of the app's state.
@@ -99,6 +111,7 @@ export async function send(conv: Conversation, text: string, { onText, onTool, o
     role: 'user',
     content: [
       { type: 'text', text: `<app_state>\n${appSnapshot()}\n</app_state>` },
+      ...(spoken ? [{ type: 'text' as const, text: `<voice>\n${SPOKEN}${spoken.aloud ? `\n${ALOUD}` : ''}\n</voice>` }] : []),
       { type: 'text', text },
     ],
   });

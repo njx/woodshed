@@ -1,24 +1,6 @@
 import { test, expect } from './app.js';
+import { message } from './claude.js';
 
-// A stand-in for the Anthropic API, answering in its real streaming (SSE) format.
-// Script: search the library and check today's set → add the first two results → reply.
-const sse = (events) => events.map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join('');
-function message(blocks, stop) {
-  const ev = [['message_start', { type: 'message_start', message: { id: `msg_${Math.random()}`, type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 3000, cache_read_input_tokens: 8000, cache_creation_input_tokens: 0, output_tokens: 1 } } }]];
-  blocks.forEach((b, index) => {
-    if (b.type === 'text') {
-      ev.push(['content_block_start', { type: 'content_block_start', index, content_block: { type: 'text', text: '' } }]);
-      for (const part of b.text.match(/.{1,12}/gs)) ev.push(['content_block_delta', { type: 'content_block_delta', index, delta: { type: 'text_delta', text: part } }]);
-    } else {
-      ev.push(['content_block_start', { type: 'content_block_start', index, content_block: { type: 'tool_use', id: b.id, name: b.name, input: {} } }]);
-      for (const part of JSON.stringify(b.input).match(/.{1,20}/gs)) ev.push(['content_block_delta', { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: part } }]);
-    }
-    ev.push(['content_block_stop', { type: 'content_block_stop', index }]);
-  });
-  ev.push(['message_delta', { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 400 } }]);
-  ev.push(['message_stop', { type: 'message_stop' }]);
-  return sse(ev);
-}
 const search = { query: null, type: 'tune', levels: ['familiar'], style: null, key: null, due_only: null, focus_only: null, not_played_in_days: null, sort: 'priority', limit: 5 };
 
 async function mockApi(page) {

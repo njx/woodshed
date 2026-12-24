@@ -1,9 +1,13 @@
 import { esc } from '../util.js';
 import { itemById } from '../practice.js';
-import { send, newConversation, getApiKey, setApiKey, describeError } from '../assistant/agent.js';
+import { send, newConversation, getApiKey, setApiKey, hasKey, describeError } from '../assistant/agent.js';
 import { fmtCost } from '../assistant/cost.js';
 import { canUndo, undo as undoChanges, CommandError, type UndoEntry } from '../commands/index.js';
 import { Dictation, canDictate } from './dictation.js';
+import { Speech, canSpeak, primeSpeech } from '../voice.js';
+import { metronome } from '../metronome.js';
+import { tuner } from '../tuning.js';
+import { stopPlayback } from './notation.js';
 import { ICON, render, toast, offerUndo } from './shell.js';
 import { customElement, state } from 'lit/decorators.js';
 import { View, html, nothing, raw, openSheetView } from './lit.js';
@@ -66,25 +70,49 @@ function formatReply(text: string) {
   return blocks.join('');
 }
 
-export async function openAssistant() {
-  const key = await getApiKey();
-  if (!key) return openKeySetup(() => openAssistant());
+// Whether replies to what's said are read aloud (the speaker button): remembered on this device.
+const ALOUD_KEY = 'woodshed.aloud';
+let aloud = true;
+try { aloud = localStorage.getItem(ALOUD_KEY) !== 'off'; } catch { /* (on) */ }
+
+getApiKey().catch(() => {}); // (so hasKey knows by the first tap)
+
+// talk: listening straight away (the Talk button).
+export async function openAssistant({ talk = false } = {}) {
+  if (!hasKey() && !(await getApiKey())) return openKeySetup(() => openAssistant());
   const el = document.createElement('ws-assistant') as AssistantSheet;
   openSheetView(el, () => el.closed());
+  if (talk && canDictate) el.updateComplete.then(() => el.talk());
 }
 
+// Typed, or said: a tap on the mic listens, the next sends what was heard, and the reply is read
+// aloud. It only listens between those two taps.
 
 @customElement('ws-assistant')
 export class AssistantSheet extends View {
   @state() busy = false;
   @state() listening = false;
+  @state() finishing = false; // the last words are coming in
+  private gone = false;
   private controller: AbortController | null = null;
-  private dictation = new Dictation(() => this.input, (on) => { this.listening = on; }, () => this.fit());
+  private dictation = new Dictation(() => this.input, (on) => { this.listening = on; }, () => this.fit(), true);
+  private speech = new Speech(() => this.requestUpdate(), () => toast('Couldn’t read that aloud — tap Listen under the reply'));
+  private onHide = () => { if (document.visibilityState === 'hidden') { this.dictation.stop(); this.speech.stop(); } };
 
   get input() { return this.querySelector<HTMLTextAreaElement>('#chat-text')!; }
+  connectedCallback() {
+    super.connectedCallback();
+    document.addEventListener('visibilitychange', this.onHide);
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    document.removeEventListener('visibilitychange', this.onHide);
+  }
   closed() {
+    this.gone = true;
     this.controller?.abort();
-    this.stopListening();
+    this.dictation.stop();
+    this.speech.stop();
     render();
   }
   // The newest at the bottom, in view.
@@ -98,7 +126,10 @@ export class AssistantSheet extends View {
       <div class="chat">
         <div class="chat-head">
           <p class="eyebrow">Assistant <span class="chat-cost" id="chat-cost">${conv.cost ? `· ${fmtCost(conv.cost)} this chat` : ''}</span></p>
-          <button class="link-btn" id="chat-new" @click=${() => this.newChat()}>New chat</button>
+          <span class="chat-tools">
+            ${canSpeak && canDictate ? html`<button class="icon-btn small" id="chat-aloud" aria-label="Read replies aloud when I talk" aria-pressed=${aloud ? 'true' : 'false'} @click=${() => this.toggleAloud()}>${raw(aloud ? ICON.speaker : ICON.muted)}</button>` : nothing}
+            <button class="link-btn" id="chat-new" @click=${() => this.newChat()}>New chat</button>
+          </span>
         </div>
         <div class="chat-log" id="chat-log">${transcript.length
           ? transcript.map((e, i) => this.entry(e, i))
@@ -106,10 +137,11 @@ export class AssistantSheet extends View {
               <p>Ask me to plan or change today’s practice, find tunes, look at your progress, or answer music questions.</p>
               <div class="chips wrap">${SUGGESTIONS.map((x) => html`<button class="chip" data-suggest=${x} @click=${() => this.submit(x)}>${x}</button>`)}</div>
             </div>`}</div>
-        <form class="chat-input" id="chat-form" @submit=${(e: Event) => { e.preventDefault(); if (this.busy) this.controller?.abort(); else this.submit(this.input.value); }}>
-          <textarea id="chat-text" rows="1" placeholder="Ask about your practice…" enterkeyhint="send" @input=${() => this.fit()}
+        <form class="chat-input" id="chat-form" @submit=${(e: Event) => { e.preventDefault(); if (this.busy) this.halt(); else if (this.listening) this.talk(); else this.submit(this.input.value); }}>
+          ${this.voiceStatus()}
+          <textarea id="chat-text" rows="1" placeholder="Ask about your practice…" enterkeyhint="send" @input=${() => { this.dictation.stop(); this.fit(); }}
             @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.querySelector<HTMLFormElement>('#chat-form')!.requestSubmit(); } }}></textarea>
-          ${canDictate ? html`<button type="button" class="icon-btn small ${this.listening ? 'on' : ''}" id="chat-mic" aria-label="Dictate" @click=${() => this.dictate()}>${raw(ICON.mic)}</button>` : nothing}
+          ${canDictate ? html`<button type="button" class="chat-mic ${this.listening ? 'on' : ''}" id="chat-mic" aria-label=${this.listening ? 'Send what I said' : 'Talk'} ?disabled=${this.busy} @click=${() => this.talk()}>${raw(this.listening ? ICON.send : ICON.mic)}</button>` : nothing}
           <button type="submit" class="chat-send" id="chat-send" aria-label=${this.busy ? 'Stop' : 'Send'}>${raw(this.busy ? ICON.stop : ICON.send)}</button>
         </form>
       </div>`;
@@ -133,7 +165,8 @@ export class AssistantSheet extends View {
         ${e.error ? html`<p class="chat-error">${e.error}</p>` : nothing}
         ${e.stop === 'refusal' ? html`<p class="chat-error">The assistant couldn’t help with that one.</p>` : nothing}
         ${e.stop === 'too_many_steps' ? html`<p class="fine">That took a lot of steps, so I stopped. Ask me to carry on if needed.</p>` : nothing}
-        ${e.cost ? html`<p class="msg-cost">${fmtCost(e.cost)}</p>` : nothing}
+        ${e.cost || e.text ? html`<p class="msg-cost">${e.cost ? fmtCost(e.cost) : nothing}
+          ${canSpeak && e.text && !e.pending ? html`<button class="msg-listen" data-listen=${i} @click=${() => this.speech.replay(e.text)}>Listen</button>` : nothing}</p>` : nothing}
       </div>`;
   }
   fit() {
@@ -141,8 +174,17 @@ export class AssistantSheet extends View {
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 140)}px`;
   }
+  // What the mic or the voice is doing, over the text box.
+  voiceStatus() {
+    const [text, stop] = this.finishing ? ['One moment…'] : this.listening ? ['Listening — tap the arrow to send']
+      : this.speech.speaking ? ['Speaking', true] : [];
+    if (!text) return nothing;
+    return html`<p class="chat-status" id="chat-status" role="status">${text}
+      ${stop ? html`<button type="button" class="link-btn" id="chat-hush" @click=${() => this.speech.stop()}>Stop</button>` : nothing}</p>`;
+  }
   newChat() {
     if (this.busy) return;
+    this.speech.stop();
     conv = newConversation();
     transcript = [];
     pendingNote = null;
@@ -176,10 +218,11 @@ export class AssistantSheet extends View {
     this.requestUpdate();
   }
 
-  async submit(text: string) {
+  async submit(text: string, spoken = false) {
     text = text.trim();
     if (!text || this.busy) return;
-    this.stopListening();
+    this.dictation.stop();
+    this.speech.stop();
     this.input.value = '';
     this.fit();
     transcript.push({ role: 'user', text });
@@ -196,11 +239,14 @@ export class AssistantSheet extends View {
     };
     const message = pendingNote ? `(${pendingNote})\n\n${text}` : text;
     pendingNote = null;
+    const read = spoken && aloud && canSpeak;
+    if (read) this.speech.begin();
     let stepAt = 0; // where this step's text starts in the reply
     try {
       const result = await send(conv, message, {
         signal: this.controller.signal,
-        onText: (d) => { reply.text += d; this.requestUpdate(); },
+        spoken: spoken ? { aloud: read } : undefined,
+        onText: (d) => { reply.text += d; if (read && !this.halted()) this.speech.read(reply.text); this.requestUpdate(); },
         onStep: () => { if (reply.text && !reply.text.endsWith('\n')) reply.text += '\n\n'; stepAt = reply.text.length; },
         onRetry: () => { reply.text = reply.text.slice(0, stepAt); this.requestUpdate(); },
         onTool: ({ name, input: args, write }) => {
@@ -212,6 +258,7 @@ export class AssistantSheet extends View {
         },
       });
       reply.stop = result.stop;
+      if (read && !this.halted()) this.speech.read(reply.text, true);
       finishTurn(result);
     } catch (err) {
       finishTurn((err as AssistantError)?.partial); // changes made before the error still get listed, with Undo
@@ -225,9 +272,41 @@ export class AssistantSheet extends View {
     }
   }
 
-  // Dictation (see dictation.ts: on an iPhone it can get stuck, and then gives up).
-  stopListening() { this.dictation.stop(); }
-  dictate() { this.dictation.toggle(); }
+  // Stop a reply that's on its way.
+  halt() {
+    this.controller?.abort();
+    this.speech.stop();
+  }
+  private halted() { return this.gone || !!this.controller?.signal.aborted; }
+
+  // The mic: listens, then (tapped again) sends what it heard. (See dictation.ts: on an iPhone it
+  // can get stuck, and then gives up.)
+  async talk() {
+    if (this.busy || this.finishing) return;
+    if (!this.listening) {
+      // Nothing else to be heard, or using the mic.
+      this.speech.stop();
+      metronome.stop();
+      tuner.stop();
+      stopPlayback();
+      return this.dictation.start();
+    }
+    this.finishing = true;
+    const finished = this.dictation.finish();
+    if (aloud) primeSpeech(); // (in the tap itself)
+    const listened = await finished;
+    this.finishing = false;
+    if (this.gone || !listened) return;
+    if (this.input.value.trim()) this.submit(this.input.value, true);
+    else toast('Didn’t catch that — tap the mic to try again');
+  }
+  toggleAloud() {
+    aloud = !aloud;
+    try { localStorage.setItem(ALOUD_KEY, aloud ? 'on' : 'off'); } catch { /* (for now, then) */ }
+    if (!aloud) this.speech.stop();
+    toast(aloud ? 'Replies are read aloud when you talk' : 'Replies are shown, not read aloud');
+    this.requestUpdate();
+  }
 }
 
 // First-run setup: the assistant uses the user's own Anthropic API key.

@@ -15,6 +15,7 @@ import { addEntry } from './diary.js';
 import { dataChanged } from './commands/index.js';
 import { mountMetronomePill } from './ui/metronome.js';
 import { mountTunerPill } from './ui/tuner.js';
+import { openAssistant } from './ui/assistant.js';
 import { mountExTimer } from './ui/extimer.js';
 import { exTimer } from './extimer.js';
 import { heartbeat, HEARTBEAT_MS } from './practicetime.js';
@@ -51,6 +52,7 @@ $$('.tab').forEach((b) => (b.onclick = () => {
   if (ui.tab === b.dataset.tab) return window.scrollTo({ top: 0, behavior: 'smooth' });
   goTo(b.dataset.tab!); // (every tab has one, see index.html)
 }));
+$('#talk').onclick = () => { if (store.state) openAssistant({ talk: true }); }; // (once the data's loaded)
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
 document.addEventListener('visibilitychange', () => {

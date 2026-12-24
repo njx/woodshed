@@ -83,6 +83,8 @@ sessions), L (a big piece, or needs a native app).
 
 ## A native app (parked)
 
+`NATIVE.md` is the brief for trying one, on a Mac.
+
 Moving to a native iPhone app (or a native shell around this one, e.g. Capacitor) would get past
 limits the web app keeps running into:
 - **Stereo recording** with the iPhone's built-in mics (Safari only gives web apps one channel), and
