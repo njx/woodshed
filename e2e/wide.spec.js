@@ -43,6 +43,10 @@ test('a change on the screen shows in the details beside it, and the other way r
   await expect(page.locator('.sheet')).toContainText('Add to today’s set');
   await page.locator('#toast button', { hasText: 'Undo' }).click(); // (they stay open, as they were)
   await expect(page.locator('.sheet')).toContainText('In today’s set');
+  // …and still go with the tune: a change to it shows.
+  const off = page.locator('#item-status button', { hasText: 'Off' });
+  await off.click();
+  await expect(off).toHaveClass(/\bon\b/);
 });
 
 test('leaving a note or a new tune for something else keeps it', async ({ page, ui }) => {

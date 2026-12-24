@@ -95,6 +95,26 @@ sessions), L (a big piece, or needs a native app).
   Cost: expected to fit a free tier for one person; check current prices, and what the free tiers
   leave out (backups, pausing when idle), before picking one.
 
+## For other people
+
+A couple of friends first, each with their own Anthropic key (with a spending limit set on it). Needs
+sync and sign-in only for more than one device.
+
+- **Getting to know the app, led by the assistant** (M). A first chat: what you play, for how long, what
+  you're working on; it sets up a small library and first set, and shows one more part of the app at a
+  time over the first days. Needs a version without the assistant, for someone with no key yet.
+- **Starting points by instrument and level** (M). A dozen or so exercises and tunes each, instead of the
+  whole list. Sax and piano we can write; for others, drafted and then checked by someone who plays it
+  before it's in.
+- **What's built around one person** (S). The assistant's instructions say tenor sax and piano, and 300
+  tunes (`SYSTEM` in `src/assistant/agent.ts`); the starting list and its levels are one person's.
+- **An assistant with no API key** (L, needs the native app). The key is what stops a wider release, and
+  we don't want to run billing. Apple's Foundation Models are free to the app: the one on the phone is
+  small (reported: about 4,000 tokens at a time; our instructions and tools take more), but from
+  iOS 27 there's a bigger one on Apple's servers (reported: 32,000 tokens, tools, a daily limit per
+  person, and Apple's approval needed). Our tools and instructions would have to be cut down a lot. In
+  Chrome on a computer, web pages can use a small built-in model; Safari has nothing like it yet.
+
 ## A native app (parked)
 
 `NATIVE.md` is the brief for trying one, on a Mac.

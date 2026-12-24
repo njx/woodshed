@@ -63,10 +63,23 @@ session differ). Report the answers before building more; going further is the u
   to other apps (`irealb://`, Apple Music, Spotify) and `target="_blank"` work: web views often need
   help with each.
 
+## What's changed around it since
+
+- The mic is a quarter circle in the bottom right corner, on every screen: it goes into the safe area
+  (`env(safe-area-inset-bottom)`, `--corner` in `styles.css`), so the web view has to run edge to edge.
+- There's a wide layout (`src/ui/wide.ts`), so the web app covers the Mac by itself (Safari, File → Add
+  to Dock): this is for the iPhone.
+- **Syncing, with sign-in, is the next big piece** and is being built in the web app, not here (see
+  `IDEAS.md`). Once it's in, signing in brings the data over, in place of the backup below. It needs a
+  way back into the app after signing in: a code typed in is simpler than a link or a redirect.
+- Apple's own models (Foundation Models) are only open to native apps: a possible assistant without an
+  API key, see `IDEAS.md`. Not part of the trial.
+
 ## Rules that still apply
 
 - The repository is public: no keys, team ids, or personal details in it.
-- Pushing to `main` deploys the web app. Work on a branch, and don't let `ios/` into the web build.
+- Pushing to `main` deploys the web app, and other sessions push there. Work on a branch of your own
+  (`native-shell`, say), and don't let `ios/` into the web build.
 - All the checks in `CLAUDE.md` pass, and the web app behaves the same in Safari.
 - The assistant calls `api.anthropic.com` straight from the page with the user's key; its CORS answer
   allows any origin (checked with `capacitor://localhost`).
