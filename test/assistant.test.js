@@ -81,6 +81,18 @@ describe('reading', () => {
     expect(runTool('search_library', { ...base, not_played_in_days: 14 }).total).toBe(3); // never played, or Stella a month ago
   });
 
+  it('gives every exercise unless told otherwise, and as many tunes as asked for, in brief if wanted', () => {
+    for (let i = 0; i < 30; i++) store.state.items.push(tune({ name: `More ${i}` }), { ...scale, id: `x${i}`, name: `Exercise ${i}` });
+    const exercises = store.state.items.filter((t) => t.type === 'exercise').length;
+    expect(runTool('search_library', { type: 'exercise' }).items).toHaveLength(exercises);
+    expect(runTool('search_library', { type: 'exercise', limit: 5 }).items).toHaveLength(5);
+    expect(runTool('search_library', { type: 'tune' }).items).toHaveLength(25);
+    for (let i = 0; i < 100; i++) store.state.items.push(tune({ name: `Yet more ${i}` }));
+    const all = runTool('search_library', { type: 'tune', limit: 1000, brief: true });
+    expect(all.items).toHaveLength(all.total);
+    expect(all.items.find((t) => t.name === 'Solar')).toEqual({ id: solar.id, name: 'Solar', keys: ['Dm'], level: 'familiar', last_played: null });
+  });
+
   it('describes an item with its history', () => {
     const res = runTool('get_item', { item: stella.id });
     expect(res.history[0]).toMatchObject({ date: '2026-09-01', keys: ['C'], rating: 'solid', tempo: 120 });

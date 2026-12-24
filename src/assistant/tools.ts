@@ -76,6 +76,12 @@ function itemSummary(t: Item, stats: ReturnType<typeof itemStats>) {
   };
 }
 
+// Just enough to pick one out of a long list.
+const briefly = (t: Item, stats: ReturnType<typeof itemStats>) => ({
+  id: t.id, name: t.name, ...(t.type === 'tune' ? { keys: t.keys.map(writtenName) } : {}),
+  level: levelLabel(t.level), last_played: stats.get(t.id)?.last || null,
+});
+
 // A tune's chart as text, in its first usual key, written for the instrument being viewed.
 function chartText(t: Tune) {
   const chart = chartFor(t);
@@ -173,7 +179,7 @@ const query = <I>(c: Omit<Command<I, object>, 'query'>): Command<I, object> => c
 interface SearchInput {
   query?: string; type?: Item['type']; levels?: Level[]; style?: string; key?: Key;
   due_only?: boolean; focus_only?: boolean; not_played_in_days?: number;
-  sort?: 'priority' | 'longest_ago' | 'recent' | 'most_played' | 'name'; limit?: number;
+  sort?: 'priority' | 'longest_ago' | 'recent' | 'most_played' | 'name'; limit?: number; brief?: boolean;
 }
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -226,7 +232,7 @@ export const QUERIES: Command[] = [
   }),
   query<SearchInput>({
     name: 'search_library',
-    description: 'Search tunes and exercises. All filters are optional (null = any). Returns compact summaries with ids to use in other tools.',
+    description: 'Search tunes and exercises. All filters are optional (null = any). Returns summaries with ids to use in other tools, and the total found. How much to read is up to you: a few that fit, or the whole list when that’s what the question needs (brief keeps a long one short).',
     fields: {
       query: f.opt(f.str('Words in the name, style or category')),
       type: f.opt(f.oneOf(['tune', 'exercise'] as const)),
@@ -237,7 +243,8 @@ export const QUERIES: Command[] = [
       focus_only: f.opt(f.bool()),
       not_played_in_days: f.opt(f.int('Only items not played in at least this many days (never played counts)')),
       sort: f.opt(f.oneOf(['priority', 'longest_ago', 'recent', 'most_played', 'name'] as const)),
-      limit: f.opt(f.int('Default 25, max 100')),
+      limit: f.opt(f.int('How many at most, up to all of them. Left out: every exercise when type is exercise, otherwise 25')),
+      brief: f.opt(f.bool('Only each one’s name, id, level, usual keys (tunes) and when it was last played: for looking over a lot of tunes')),
     },
     run: (a) => {
       const stats = itemStats();
@@ -266,8 +273,8 @@ export const QUERIES: Command[] = [
         name: (x: Item, y: Item) => alphabetical(x, y),
       };
       list = list.sort(sorts[a.sort || 'priority']);
-      const limit = Math.max(1, Math.min(100, a.limit || 25));
-      return { total: list.length, items: list.slice(0, limit).map((t) => itemSummary(t, stats)) };
+      const limit = Math.max(1, a.limit || (a.type === 'exercise' ? list.length : 25));
+      return { total: list.length, items: list.slice(0, limit).map((t) => (a.brief ? briefly(t, stats) : itemSummary(t, stats))) };
     },
   }),
   query<{ item: Id }>({
