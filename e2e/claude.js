@@ -1,3 +1,5 @@
+import { expect } from './app.js';
+
 // A stand-in for the Anthropic API, answering in its real streaming (SSE) format.
 const sse = (events) => events.map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join('');
 export function message(blocks, stop) {
@@ -15,4 +17,12 @@ export function message(blocks, stop) {
   ev.push(['message_delta', { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 400 } }]);
   ev.push(['message_stop', { type: 'message_stop' }]);
   return sse(ev);
+}
+
+// Opens the assistant for the first time, giving it a key.
+export async function connect(page) {
+  await page.click('#today-ask');
+  await page.fill('#key-input', 'sk-ant-test-1234');
+  await page.click('#key-save');
+  await expect(page.locator('[data-suggest]').first()).toBeVisible();
 }

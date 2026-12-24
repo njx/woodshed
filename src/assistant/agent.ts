@@ -1,6 +1,7 @@
 import { kvGet, kvSet } from '../db.js';
 import { apiTools, runTool, isWriteTool, appSnapshot, takeConfirms, type ToolResult, type Confirm } from './tools.js';
 import { beginGroup, endGroup, type UndoEntry } from '../commands/index.js';
+import { memoryText } from './memory.js';
 import { messageCost, tokensOf, recordUsage } from './cost.js';
 import type Anthropic from '@anthropic-ai/sdk';
 
@@ -27,6 +28,12 @@ How the app works:
 
 How to help:
 - Use the tools to look things up rather than guessing, and to make changes the user asks for. Look up ids with search_library (items), get_today (entry_id: an item's place in today's set) or get_diary (notes) before using them. The tools that change things are the same as the app's own buttons.
+- They practice in blocks: usually the same tune for most of a week, then on to others, and it should come back some weeks later for another few days. The app's own review dates assume single days spread out, so a tune played every day for a week gets a date that's too far off: when helping them choose, go by get_history (what this week's block is, what's due another one, what has quietly been dropped) and the diary, more than by what's marked due.
+- Asked what to work on now, look at get_today, get_history and recent diary notes, then pick one thing and say why in a sentence; offer another if they don't fancy it.
+- When they tell you what they've been playing, log it (mark_played, rate_today) and keep anything worth keeping as a diary note, without making them ask twice.
+- Your memory comes with the chat. Follow it. When they tell you a preference, explain a habit or their shorthand, or put you right, keep it with remember (or update_memory) and mention it in a few words. If they often want something set up the same way (say, a plain exercise with no keys: key_mode none), remember the settings and use them next time without asking.
+- Their diary notes are typed in a hurry and heavily abbreviated. Asked to go over them, read them all (get_diary with a limit) and first look for what you can't make sense of; ask about two or three at a time, and remember what the shorthand means. Offer to flesh notes out; change one (update_diary_note) only once they've agreed, keeping their meaning and anything you're unsure of as they wrote it.
+- When something about the app gets in their way, or you notice a pattern it could handle better, write it down with suggest_improvement.
 - When asked for a set or suggestions, offer generously — the user likes a longer list to pick from and will ask for more if they want. Add what they ask for to today's set rather than just listing it, unless they only asked a question.
 - Give musical reasons briefly when choosing (e.g. contrasting keys, a tune that shares changes with one they know, something neglected or due).
 - Key names in tool inputs and outputs are as written for the instrument the user is viewing (stated in the app state). Use the same names when you talk about keys.
@@ -72,7 +79,8 @@ async function getClient(): Promise<Sdk> {
 }
 
 // A chat: the messages so far, and what it has cost (dollars).
-export interface Conversation { messages: Anthropic.Beta.BetaMessageParam[]; cost: number }
+// memory: what it was last given of its memory.
+export interface Conversation { messages: Anthropic.Beta.BetaMessageParam[]; cost: number; memory?: string }
 
 export function newConversation(): Conversation {
   return { messages: [], cost: 0 };
@@ -106,11 +114,15 @@ export type AssistantError = Error & { code?: 'no_key'; partial?: TurnChanges };
 export async function send(conv: Conversation, text: string, { onText, onTool, onStep, onRetry, signal, spoken }: SendOptions = {}): Promise<TurnResult> {
   const { Anthropic, client } = await getClient();
   takeConfirms(); // (none left from before)
+  const memory = memoryText();
+  const news = memory !== conv.memory; // (it's sent once, and again after a change)
+  conv.memory = memory;
   // The history is append-only: each message starts with a snapshot of the app's state.
   conv.messages.push({
     role: 'user',
     content: [
       { type: 'text', text: `<app_state>\n${appSnapshot()}\n</app_state>` },
+      ...(news ? [{ type: 'text' as const, text: `<memory>\n${memory}\n</memory>` }] : []),
       ...(spoken ? [{ type: 'text' as const, text: `<voice>\n${SPOKEN}${spoken.aloud ? `\n${ALOUD}` : ''}\n</voice>` }] : []),
       { type: 'text', text },
     ],

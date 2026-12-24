@@ -268,6 +268,8 @@ export interface Settings {
   metroBass?: boolean;
 }
 
+export interface MemoryNote { id: Id; date: DateStr; text: string }
+
 export interface State {
   version: number;
   items: Item[];
@@ -282,7 +284,10 @@ export interface State {
   /** The day the welcome was last shown. */
   greetedOn: DateStr | null;
   hintsSeen: string[];
-  assistantWishes: { date: DateStr; request: string }[];
+  /** For the app itself: what the assistant was asked for and couldn't do, and its own ideas. */
+  assistantWishes: { date: DateStr; request: string; idea?: true }[];
+  /** What the assistant remembers from chat to chat (see commands/memory.ts). */
+  memory: MemoryNote[];
   savedAt?: number;
 }
 

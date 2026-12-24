@@ -9,6 +9,8 @@ import { getApiKey, setApiKey } from '../assistant/agent.js';
 import { getUsage, summarize, resetUsage, fmtCost, type Usage } from '../assistant/cost.js';
 import { openKeySetup, openAssistant } from './assistant.js';
 import { openMicTest } from './mictest.js';
+import { openMemory, memorySummary } from './memory.js';
+import { shareFile } from './share.js';
 import { ICON, render, toast, goTo, closeSheet, perform } from './shell.js';
 import * as cmd from '../commands/index.js';
 import { customElement, state } from 'lit/decorators.js';
@@ -126,7 +128,6 @@ export class SettingsView extends View {
     const seg = <K extends SegKey>(key: K, opts: [Settings[K], string][], after?: () => void) =>
       html`<div class="seg" data-setting=${key}>${segButtons(opts, s[key], (v) => { set(key, v); after?.(); })}</div>`;
     const m = mediaStats(store.state);
-    const wishes = store.state.assistantWishes || [];
     const spent = this.usage && Object.keys(this.usage.days).length ? summarize(this.usage) : null;
 
     return html`
@@ -172,9 +173,7 @@ export class SettingsView extends View {
             <div><b>Spent</b><span id="spend-text">Today ${fmtCost(spent.today)} · this month ${fmtCost(spent.month)} · ${fmtCost(spent.total)} since ${niceDate(spent.since, { month: 'short', day: 'numeric' })}</span></div>
             <button class="pill-btn" id="spend-reset" @click=${() => this.resetSpend()}>Reset</button>
           </div>` : nothing}
-        ${wishes.length ? html`
-          <div class="field-label">Things it couldn’t do yet</div>
-          <ul class="wishes">${wishes.slice(-10).reverse().map((w) => html`<li><span>${w.request}</span><small>${w.date}</small></li>`)}</ul>` : nothing}
+        ${settingRows([{ key: 'memory', label: 'Memory and ideas', value: memorySummary() }], () => openMemory())}
       </section>
 
       <section class="panel">
@@ -277,17 +276,7 @@ async function exportData() {
   await flush();
   const json = JSON.stringify({ app: 'woodshed', exported: new Date().toISOString(), ...store.state }, null, 1);
   const name = `woodshed-backup-${dateStr()}.json`;
-  const file = new File([json], name, { type: 'application/json' });
-  if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Woodshed backup' }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  await shareFile(new File([json], name, { type: 'application/json' }), 'Woodshed backup');
 }
 
 async function importData(e: Event) {

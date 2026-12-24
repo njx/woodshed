@@ -34,10 +34,10 @@ let transcript: Entry[] = []; // what's shown: { role, text, tools, changes, und
 let pendingNote: string | null = null; // told to the assistant with the next message (e.g. "I undid your changes")
 
 const SUGGESTIONS = [
+  'What should I work on now?',
+  'What have I stopped doing?',
   'Build me a set for tonight',
-  'What have I been neglecting?',
-  'Add a couple of ballads in flat keys',
-  'Which keys am I weakest in?',
+  'Go over my notes and ask me what’s unclear',
   'What should I ask my teacher about?',
 ];
 
@@ -47,8 +47,10 @@ const TOOL_LABELS: Record<string, (input: any) => string> = {
   search_library: () => 'Searched your library',
   get_item: (i) => `Looked at ${itemById(i.item)?.name || 'an item'}`,
   get_practice_stats: () => 'Checked your practice stats',
+  get_history: () => 'Looked back over your practice',
   get_diary: () => 'Read your diary',
   report_unsupported: () => 'Noted a request for later',
+  suggest_improvement: () => 'Noted an idea for the app',
 };
 
 // Minimal, safe formatting for replies: paragraphs, "- " lists, **bold**, *italic*. (The text is

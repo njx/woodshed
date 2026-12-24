@@ -340,20 +340,27 @@ Tap **Ask** on the Today screen to chat with Claude about your practice. It can 
 make changes for you, for example:
 
 - "Build me a set for tonight", "add a couple of ballads in flat keys", "drop the exercises today"
-- "What have I been neglecting?", "Which keys am I weakest in?"
+- "What should I work on now?", "What have I stopped doing?", "Which keys am I weakest in?"
+- "Go over my notes and ask me what’s unclear"
 - "Make me an exercise: ii–V–I, 1-2-3-5, cycle of 4ths, at 90" (it can write the notation)
 - "Note for my teacher: ask about altissimo", "Mark Solar proficient and set it to 140"
 - general music questions
 
 It looks things up with a few tools of its own (search the library, read today's set, an item's
-history, practice stats and the diary), and changes things with the app's own commands — the same
+history, what was played week by week, practice stats and the diary), and changes things with the app's own commands — the same
 ones its buttons run (`src/commands/`), so it does exactly what a tap would: add to, take out of or
 swap in today's set, change today's keys, log something played and how it went, change, create or
 delete tunes and exercises, add warm-ups, write and tick off diary notes, change settings, start or
 stop the practice timer. Every change it makes is listed under its reply with an **Undo** button
 (for all of them at once), offered until something else changes. Deleting something with practice
 history (or a note with recordings) waits for you to confirm it with a button under the reply. When you ask for something the tools can't do, it says so and
-records the request; those show under Settings → Assistant, as a list of what to add next.
+records the request.
+
+**Memory:** it keeps notes for itself from chat to chat: how you like things set up, what your
+shorthand means, ways of doing something you've shown it. Say "remember that…", or it will when you
+put it right. Settings → Assistant → **Memory and ideas** lists them, to change, add to or take out,
+along with its ideas for the app and what you asked for that it can't do yet. **Share with Claude
+Code** there hands both lists over as one file (they're in backups too).
 
 **Talking to it:** the mic in the middle of the tab bar opens the chat already listening. Tap again to
 send what you said, and the reply is read aloud, a sentence at a time as it arrives (**Stop** hushes

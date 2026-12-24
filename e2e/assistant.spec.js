@@ -1,5 +1,5 @@
 import { test, expect } from './app.js';
-import { message } from './claude.js';
+import { message, connect } from './claude.js';
 
 const search = { query: null, type: 'tune', levels: ['familiar'], style: null, key: null, due_only: null, focus_only: null, not_played_in_days: null, sort: 'priority', limit: 5 };
 
@@ -39,13 +39,6 @@ async function mockApi(page) {
     return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: reply });
   });
   return api;
-}
-
-async function connect(page) {
-  await page.click('#today-ask');
-  await page.fill('#key-input', 'sk-ant-test-1234');
-  await page.click('#key-save');
-  await expect(page.locator('[data-suggest]').first()).toBeVisible();
 }
 
 test('the assistant changes today’s set, shows the cost, and can undo', async ({ page, ui }) => {
@@ -160,4 +153,43 @@ test('deleting something with practice history waits for a tap; then it’s done
   await expect.poll(async () => (await ui.saved()).state.items.some((t) => t.id === id)).toBe(false);
   await page.click('#toast button'); // Undo
   await expect.poll(async () => (await ui.saved()).state.items.some((t) => t.id === id)).toBe(true);
+});
+
+test('what the assistant remembers and its ideas: listed in Settings, to change, take off, and share', async ({ page, ui }) => {
+  await page.addInitScript(() => {
+    navigator.canShare = () => true;
+    navigator.share = async ({ files }) => { window.shared = { name: files[0].name, text: await files[0].text() }; };
+  });
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    const last = JSON.parse(route.request().postData()).messages.at(-1);
+    const answered = Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result');
+    return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: answered
+      ? message([{ type: 'text', text: 'I’ll do that from now on.' }], 'end_turn')
+      : message([{ type: 'tool_use', id: 'r1', name: 'remember', input: { text: 'Plain exercises have no keys' } }, { type: 'tool_use', id: 'r2', name: 'suggest_improvement', input: { idea: 'A template for plain exercises' } }], 'tool_use') });
+  });
+  await ui.start();
+  await connect(page);
+  await page.fill('#chat-text', 'plain exercises have no keys, remember that');
+  await page.click('#chat-send');
+  await expect(page.locator('.changes li')).toHaveText('Remembered: “Plain exercises have no keys”');
+  await expect(page.locator('.tool-lines')).toContainText('Noted an idea for the app');
+  await ui.backdrop();
+  await ui.tab('settings');
+  await expect(page.locator('[data-open="memory"]')).toContainText('1 note · 1 idea');
+  await page.click('[data-open="memory"]');
+  await expect(page.locator('[data-memory]')).toHaveValue('Plain exercises have no keys');
+  await page.locator('[data-memory]').fill('Plain exercises: no keys, 5 minutes');
+  await page.locator('#memory-new').fill('“brg” means the bridge');
+  await page.locator('#memory-new').blur();
+  await expect(page.locator('[data-memory]')).toHaveCount(2);
+  await expect(page.locator('#memory-new')).toHaveValue('');
+  await page.click('#handoff');
+  await expect.poll(() => page.evaluate(() => window.shared?.text)).toContain('- Plain exercises: no keys, 5 minutes');
+  expect(await page.evaluate(() => window.shared.text)).toContain('- A template for plain exercises');
+  await ui.expectNoSideScroll();
+  await page.click('[data-drop]');
+  await expect(page.locator('#ideas .wishes')).toHaveCount(0);
+  await page.locator('[data-forget]').first().click();
+  await expect(page.locator('[data-memory]')).toHaveCount(1);
+  await expect.poll(async () => (await ui.saved()).state.memory.map((m) => m.text)).toEqual(['“brg” means the bridge']);
 });

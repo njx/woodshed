@@ -1,7 +1,7 @@
 import { running, practicedMs, timeByDay, practiceDays, streak, lessonsByDay } from '../practicetime.js';
 import { store } from '../store.js';
 import { LEVELS, PRIORITIES, TRANSPOSITIONS, CATEGORIES, KEY_MODES } from '../constants.js';
-import { dateStr, daysBetween, addDays } from '../dates.js';
+import { dateStr, daysBetween, addDays, parseDate } from '../dates.js';
 import { concertName, writtenNote } from '../pitch.js';
 import { toneDays } from '../longtones.js';
 import { keyName } from '../keys.js';
@@ -19,7 +19,7 @@ import { alphabetical } from '../util.js';
 import { COMMANDS, exec, type Done } from '../commands/index.js';
 import { command, f, toolSchema, forAssistant, readInput, CommandError, type Command } from '../commands/core.js';
 import type Anthropic from '@anthropic-ai/sdk';
-import type { DateStr, Exercise, Id, Item, Key, Level, LongTone, Tune, Vary } from '../types.js';
+import type { DateStr, Exercise, Id, Item, Key, Level, LogEntry, LongTone, Tune, Vary } from '../types.js';
 
 // The practice assistant's tools: a few queries (below) that look things up, and every command in
 // the registry (commands/) that has a description — the same ones the app's buttons run, so the
@@ -135,8 +135,34 @@ export function appSnapshot(): string {
     `Today is ${today}. Keys and notes are shown as written for ${s.view === 'c' ? 'concert pitch' : `${TRANSPOSITIONS[s.view].label.toLowerCase()} (a ${TRANSPOSITIONS[s.view].key} instrument)`}; the instruments they play: ${s.instruments.map((i) => TRANSPOSITIONS[i].label).join(', ')}.`,
     `Library: ${tunes.length} tunes (${tunes.filter((t) => isDue(t, stats)).length} due for review), ${store.state.items.length - tunes.length} exercises.`,
     `Today's set: ${plan.map((p) => `${p.name}${p.played ? ' (played)' : ''}`).join('; ') || 'empty'}.`,
-    `Open to-dos: ${openTodos().length}.`,
+    `Open to-dos: ${openTodos().length}. Diary: ${store.state.diary.length} notes.`,
   ].join('\n');
+}
+
+// What was played, by week, and what's been dropped.
+const STOPPED_DAYS = 14;
+function history(weeks: number, only?: Id) {
+  const today = dateStr();
+  const monday = (d: DateStr) => addDays(d, -((parseDate(d).getDay() + 6) % 7));
+  const from = addDays(monday(today), -7 * (weeks - 1));
+  const log = store.state.log.filter((e) => e.date >= from && (!only || e.itemId === only) && itemById(e.itemId))
+    .sort((x, y) => x.date.localeCompare(y.date) || x.at - y.at);
+  const byWeek = new Map<DateStr, Map<Id, LogEntry[]>>();
+  const all = new Map<Id, Set<DateStr>>();
+  for (const e of log) {
+    const w = monday(e.date);
+    if (!byWeek.has(w)) byWeek.set(w, new Map());
+    const items = byWeek.get(w)!;
+    items.set(e.itemId, [...(items.get(e.itemId) || []), e]);
+    all.set(e.itemId, (all.get(e.itemId) || new Set()).add(e.date));
+  }
+  const played = (id: Id, es: LogEntry[]) => ({ name: itemById(id)!.name, type: itemById(id)!.type, days: new Set(es.map((e) => e.date)).size, ratings: es.map((e) => e.rating || 'none').join(', ') });
+  return {
+    weeks: [...byWeek].reverse().map(([week_of, items]) => ({ week_of, played: [...items].map(([id, es]) => played(id, es)).sort((x, y) => y.days - x.days) })),
+    stopped: [...all].map(([id, days]) => ({ id, name: itemById(id)!.name, type: itemById(id)!.type, status: itemStatus(itemById(id)!), days: days.size, last_played: [...days].at(-1)! }))
+      .filter((x) => x.days >= 2 && daysBetween(x.last_played, today) >= STOPPED_DAYS)
+      .sort((x, y) => y.days - x.days).slice(0, 50),
+  };
 }
 
 // ---------- Queries ----------
@@ -300,18 +326,31 @@ export const QUERIES: Command[] = [
       };
     },
   }),
-  query<{ open_todos_only?: boolean; flag?: keyof typeof FLAGS; limit?: number }>({
+  query<{ weeks?: number; item?: Id }>({
+    name: 'get_history',
+    description: 'What was played, week by week (from Monday, newest first): each tune and exercise with how many days it was played that week and how it was rated each time; and what they’ve stopped doing (played on two or more days in that time, but not in the last two weeks). The best view of what they’ve been working on, and what’s been let go.',
+    fields: { weeks: f.opt(f.int('How many weeks back (12 if left out; up to 104)')), item: f.opt(f.item(undefined, 'Only this tune or exercise')) },
+    run: ({ weeks, item }) => history(Math.max(1, Math.min(104, weeks || 12)), item),
+  }),
+  query<{ open_todos_only?: boolean; flag?: keyof typeof FLAGS; since?: string; until?: string; search?: string; limit?: number }>({
     name: 'get_diary',
-    description: 'Practice diary notes, newest first, with their ids. Flags: "remember" (things to remember while practicing) and "teacher" (questions for the teacher).',
+    description: 'Practice diary notes, newest first, with their ids: the latest 30, unless you give a limit (they’re short: reading all of them at once is fine). Flags: "remember" (things to remember while practicing) and "teacher" (questions for the teacher).',
     fields: {
       open_todos_only: f.opt(f.bool()),
       flag: f.opt(f.oneOf(Object.keys(FLAGS) as (keyof typeof FLAGS)[])),
-      limit: f.opt(f.int()),
+      since: f.opt(f.str('From this day on, like 2026-10-24')),
+      until: f.opt(f.str('Up to and including this day')),
+      search: f.opt(f.str('Only notes with this in them, or about a tune or exercise with it in its name')),
+      limit: f.opt(f.int('How many at most (give the number in the diary to read it all)')),
     },
     run: (a) => {
       let list = [...store.state.diary].sort((x, y) => y.date.localeCompare(x.date) || y.at - x.at);
       if (a.flag) list = list.filter((e) => e.flag === a.flag);
       if (a.open_todos_only) list = list.filter((e) => e.flag && !e.done);
+      if (a.since) list = list.filter((e) => e.date >= a.since!);
+      if (a.until) list = list.filter((e) => e.date <= a.until!);
+      const q = a.search?.trim().toLowerCase();
+      if (q) list = list.filter((e) => `${e.text}\n${(e.itemId && itemById(e.itemId)?.name) || ''}`.toLowerCase().includes(q));
       return list.slice(0, a.limit || 30).map((e) => ({
         id: e.id, date: e.date, text: e.text || (e.lesson ? '(lesson)' : '(recording)'), flag: e.flag, done: e.done,
         about: e.itemId ? itemById(e.itemId)?.name : null, recordings: e.media?.length || 0,

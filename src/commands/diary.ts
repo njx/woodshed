@@ -1,4 +1,3 @@
-import { store, save } from '../store.js';
 import { itemById } from '../practice.js';
 import { addEntry, entryById, deleteEntry, FLAGS } from '../diary.js';
 import { dateStr } from '../dates.js';
@@ -49,10 +48,10 @@ export const addNote = command<AddInput>({
 interface UpdateInput { note: Id; text?: string; flag?: Flag | 'none'; item?: Id | null; done?: boolean; media?: Clip[]; lesson?: boolean; lesson_minutes?: number; date?: string }
 export const updateNote = command<UpdateInput>({
   name: 'update_diary_note',
-  description: 'Change a diary note: its text, its flag (none takes it off), mark its to-do done (or not), whether it\'s a lesson and how long, or its day.',
+  description: 'Change a diary note: its text, its flag (none takes it off), what it’s about, mark its to-do done (or not), whether it\'s a lesson and how long, or its day.',
   fields: {
     note: f.note(), text: f.opt(f.text()), flag: f.opt(f.oneOf([...FLAG_IDS, 'none'] as const)), done: f.opt(f.bool()), ...lessonFields,
-    date: f.opt(f.str('The day, like 2026-10-24: today or earlier')), item: f.opt(f.app()), media: f.opt(f.app()),
+    date: f.opt(f.str('The day, like 2026-10-24: today or earlier')), item: f.opt(f.item(undefined, 'The tune or exercise it’s about')), media: f.opt(f.app()),
   },
   run({ note: id, text, flag, item, done, media, lesson, lesson_minutes, date }, { note }) {
     const e = noteOf(id);
@@ -67,7 +66,11 @@ export const updateNote = command<UpdateInput>({
     }
     if (text != null) { e.text = text.trim(); did.push('text'); }
     if (flag) { e.flag = flag === 'none' ? null : flag; did.push(e.flag ? `flagged ${FLAGS[e.flag].label.toLowerCase()}` : 'no flag'); }
-    if (item !== undefined) e.itemId = item && itemById(item) ? item : null;
+    if (item !== undefined && (item || null) !== e.itemId) {
+      const t = item ? itemById(item) : undefined;
+      e.itemId = t?.id ?? null;
+      did.push(t ? `about ${t.name}` : 'about nothing in particular');
+    }
     if (media) { e.media = media; did.push('recordings'); }
     if (done != null) { e.done = done; did.push(done ? 'done' : 'not done'); }
     if (!e.flag) e.done = false;
@@ -88,18 +91,5 @@ export const deleteNote = command<{ note: Id }>({
     // (A clip in no note is kept 30 days, then deleted: see media.ts.)
     note(e.media?.length && (e.take || !e.text) ? (e.media.length > 1 ? 'Recordings deleted' : 'Recording deleted') : 'Note deleted');
     return { deleted: true };
-  },
-});
-
-// Something the assistant was asked for that it (or the app) can't do yet, for later.
-export const reportUnsupported = command<{ request: string }>({
-  name: 'report_unsupported',
-  query: true, // (a note for later, not a change to undo: saved straight away)
-  description: "Call this when the user asks for something the app or these tools can't do, so it can be added later. Then tell the user it isn't possible yet.",
-  fields: { request: f.str('What they wanted, in a sentence', 500) },
-  run({ request }) {
-    (store.state.assistantWishes ||= []).push({ date: dateStr(), request });
-    save();
-    return { noted: true };
   },
 });

@@ -1,5 +1,5 @@
 import { test, expect } from './app.js';
-import { message } from './claude.js';
+import { message, connect } from './claude.js';
 
 // Talking to the assistant: a tap listens, the next sends, and the reply is read aloud.
 // Stand-ins for the phone's speech recognition (window.hear says something to it; `stuck` never
@@ -53,10 +53,7 @@ async function mockReply(page, text) {
 // With a key set, so Talk goes straight to listening.
 async function start(page, ui) {
   await ui.start();
-  await page.click('#today-ask');
-  await page.fill('#key-input', 'sk-ant-test-1234');
-  await page.click('#key-save');
-  await expect(page.locator('#chat-mic')).toBeVisible();
+  await connect(page);
   await ui.backdrop();
 }
 const spoken = (page) => page.evaluate(() => window.spoken);

@@ -130,6 +130,19 @@ describe('assistant conversation loop', () => {
     expect(await describeError(err)).toMatch(/online/);
   });
 
+  it('is given its memory at the start of a chat, and again only once it changes', async () => {
+    store.state.memory = [{ id: 'm1', date: '2026-10-01', text: 'Plain exercises have no keys' }];
+    const conv = newConversation();
+    const text = (i) => requests[i].messages.at(-1).content.map((c) => c.text).join('\n');
+    for (const q of ['one', 'two']) { script.push(reply([{ type: 'text', text: 'OK.' }], 'end_turn')); await send(conv, q); }
+    expect(text(0)).toContain('m1: Plain exercises have no keys');
+    expect(text(1)).not.toContain('<memory>');
+    store.state.memory[0].text = 'Changed';
+    script.push(reply([{ type: 'text', text: 'OK.' }], 'end_turn'));
+    await send(conv, 'three');
+    expect(text(2)).toContain('m1: Changed');
+  });
+
   it('gives up after too many steps', async () => {
     for (let i = 0; i < 20; i++) script.push(reply([{ type: 'tool_use', id: `t${i}`, name: 'get_today', input: {} }], 'tool_use'));
     const r = await send(newConversation(), 'loop forever');

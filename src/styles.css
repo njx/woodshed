@@ -900,7 +900,16 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .steps a { color: var(--accent); }
 .wishes { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .wishes li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); color: var(--ink-2); }
-.wishes small { color: var(--ink-3); flex: none; }
+.wishes li { align-items: center; }
+.wishes small { display: block; margin-top: 2px; color: var(--ink-3); }
+.wishes .icon-btn, .memory-list .icon-btn { flex: none; background: none; color: var(--ink-3); }
+.memory-list { list-style: none; margin: 8px 0 20px; padding: 0; }
+.memory-list li { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.memory-list textarea {
+  flex: 1; min-width: 0; resize: vertical; padding: 10px 12px; field-sizing: content;
+  border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); font: 16px/1.35 var(--sans); color: var(--ink); outline: 0;
+}
+.memory-list textarea:focus { border-color: var(--accent); }
 .chat-cost { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .msg-cost { margin: 4px 0 0; font-size: 11px; color: var(--ink-3); }
 .msg-listen { padding: 6px 8px; font-size: 13px; font-weight: 600; color: var(--accent); }

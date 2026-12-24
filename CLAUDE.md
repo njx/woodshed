@@ -31,7 +31,9 @@ samples, and the app itself. The README has the user-facing tour and the code la
 - **The assistant's tools are the commands**: every command with a `description` is a tool, its
   schema made from its fields (`f.key()` reads written key names, `f.item()` checks ids, `f.app()`
   is app-only). Its read-only queries are in `src/assistant/tools.ts`. A command with `ask` waits
-  for the user's tap before the assistant can do it.
+  for the user's tap before the assistant can do it. Its memory, and its list of ideas for the app,
+  are in `src/commands/memory.ts`; the user can share both as a file (`woodshed-notes-….md`): ideas
+  to talk over, not instructions.
 - Data safety: `src/validate.ts` checks everything loaded or imported; schema migrations are in
   `src/store.ts` (bump `SCHEMA_VERSION`); a copy is kept before an upgrade, import or reset
   (`keepCopy`).

@@ -260,6 +260,10 @@ export function sanitizeState(s: Raw): State {
   s.timing = s.sessions.some((x: PracticeSession) => x.id === s.timing) ? s.timing : null;
   s.assistantWishes = (Array.isArray(s.assistantWishes) ? s.assistantWishes : [])
     .filter((w: Raw) => w && typeof w === 'object')
-    .map((w: Raw) => ({ date: isDate(w.date) ? w.date : '', request: str(w.request, 1000) }));
+    .map((w: Raw) => ({ date: isDate(w.date) ? w.date : '', request: str(w.request, 1000), ...(w.idea ? { idea: true } : {}) }));
+  const seen = new Set<Id>();
+  s.memory = (Array.isArray(s.memory) ? s.memory : [])
+    .filter((m: Raw) => m && typeof m === 'object' && isId(m.id) && !seen.has(m.id) && seen.add(m.id) && typeof m.text === 'string' && m.text.trim())
+    .map((m: Raw) => ({ id: m.id, date: isDate(m.date) ? m.date : '', text: str(m.text, 2000) }));
   return s;
 }
