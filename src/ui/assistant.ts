@@ -1,8 +1,8 @@
 import { esc } from '../util.js';
 import { itemById } from '../practice.js';
 import { send, newConversation, describeError } from '../assistant/agent.js';
-import { getApiKey, setApiKey, hasKey } from '../assistant/key.js';
-import { fmtCost } from '../assistant/cost.js';
+import { getApiKey, setApiKey, hasKey, getVoiceKey } from '../assistant/key.js';
+import { fmtCost, getUsage, summarize } from '../assistant/cost.js';
 import { canUndo, undo as undoChanges, CommandError, type UndoEntry } from '../commands/index.js';
 import { Dictation, canDictate } from './dictation.js';
 import { Speech, canSpeak, primeSpeech } from '../voice.js';
@@ -25,7 +25,6 @@ interface Entry {
   tools?: string[];
   pending?: boolean;
   changes?: string[];
-  cost?: number;
   undo?: UndoEntry | null; // its changes, as one undo (see commands/core.ts)
   undone?: boolean;
   confirms?: (Confirm & { done?: boolean })[]; // changes waiting for a tap (deleting something with history)
@@ -82,6 +81,7 @@ let aloud = true;
 try { aloud = localStorage.getItem(ALOUD_KEY) !== 'off'; } catch { /* (on) */ }
 
 getApiKey().catch(() => {}); // (so hasKey knows by the first tap)
+getVoiceKey().catch(() => {});
 
 // talk: listening straight away (the Talk button).
 export async function openAssistant({ talk = false, at = looking() } = {}) {
@@ -130,18 +130,23 @@ export class AssistantSheet extends View {
   @state() busy = false;
   @state() listening = false;
   @state() finishing = false; // the last words are coming in
+  @state() spent = 0; // what the assistant has cost today, in every chat
   looking = ''; // what was on screen when it was opened
   private gone = false;
   private controller: AbortController | null = null;
   private dictation = new Dictation(() => this.input, (on) => { this.listening = on; }, () => this.fit(), true);
-  private speech = new Speech(() => this.requestUpdate(), () => toast('Couldn’t read that aloud — tap Listen under the reply'));
+  private speech = new Speech(() => this.requestUpdate(), () => toast('Couldn’t read that aloud — tap Listen under the reply'),
+    (why) => { if (!this.told) toast(`Using the phone’s voice: ${why}`); this.told = true; });
+  private told = false; // (that Google's voice isn't working: said once)
   private onHide = () => { if (document.visibilityState === 'hidden') { this.dictation.stop(); this.speech.stop(); } };
 
   get input() { return this.querySelector<HTMLTextAreaElement>('#chat-text')!; }
   connectedCallback() {
     super.connectedCallback();
     document.addEventListener('visibilitychange', this.onHide);
+    this.addUp();
   }
+  private addUp() { getUsage().then((u) => { this.spent = summarize(u).today; }).catch(() => {}); }
   disconnectedCallback() {
     super.disconnectedCallback();
     document.removeEventListener('visibilitychange', this.onHide);
@@ -170,7 +175,7 @@ export class AssistantSheet extends View {
     return html`
       <div class="chat">
         <div class="chat-head">
-          <p class="eyebrow">Assistant <span class="chat-cost" id="chat-cost">${conv.cost ? `· ${fmtCost(conv.cost)} this chat` : ''}</span></p>
+          <p class="eyebrow">Assistant <span class="chat-cost" id="chat-cost">${this.spent ? `· ${fmtCost(this.spent)} today` : ''}</span></p>
           <span class="chat-tools">
             ${canSpeak && canDictate ? html`<button class="icon-btn small" id="chat-aloud" aria-label="Read replies aloud when I talk" aria-pressed=${aloud ? 'true' : 'false'} @click=${() => this.toggleAloud()}>${raw(aloud ? ICON.speaker : ICON.muted)}</button>` : nothing}
             <button class="link-btn" id="chat-new" @click=${() => this.newChat()}>New chat</button>
@@ -210,8 +215,7 @@ export class AssistantSheet extends View {
         ${e.error ? html`<p class="chat-error">${e.error}</p>` : nothing}
         ${e.stop === 'refusal' ? html`<p class="chat-error">The assistant couldn’t help with that one.</p>` : nothing}
         ${e.stop === 'too_many_steps' ? html`<p class="fine">That took a lot of steps, so I stopped. Ask me to carry on if needed.</p>` : nothing}
-        ${e.cost || e.text ? html`<p class="msg-cost">${e.cost ? fmtCost(e.cost) : nothing}
-          ${canSpeak && e.text && !e.pending ? html`<button class="msg-listen" data-listen=${i} @click=${() => this.speech.replay(e.text)}>Listen</button>` : nothing}</p>` : nothing}
+        ${canSpeak && e.text && !e.pending ? html`<p class="msg-foot"><button class="msg-listen" data-listen=${i} @click=${() => this.speech.replay(e.text)}>Listen</button></p>` : nothing}
       </div>`;
   }
   fit() {
@@ -277,7 +281,6 @@ export class AssistantSheet extends View {
     this.controller = new AbortController();
     const finishTurn = (r: TurnChanges | undefined) => {
       reply.changes = r?.changes || [];
-      reply.cost = r?.cost || 0;
       reply.undo = r?.undo;
       reply.confirms = r?.confirms;
       if (r?.undo) render(); // refresh the screen behind the chat
@@ -314,6 +317,7 @@ export class AssistantSheet extends View {
       reply.pending = false;
       this.busy = false;
       this.controller = null;
+      this.addUp();
       this.requestUpdate();
     }
   }
@@ -376,7 +380,7 @@ export class KeySetup extends View {
     return html`
       <p class="eyebrow">Assistant</p>
       <h2 class="sheet-title">Connect your Anthropic API key</h2>
-      <p>The assistant is Claude, running with your own API key. You pay Anthropic directly for what you use — usually a few cents per conversation. This is separate from any Claude Pro or Max subscription, which doesn’t cover API use. The app shows what each reply costs.</p>
+      <p>The assistant is Claude, running with your own API key. You pay Anthropic directly for what you use — usually a few cents per conversation. This is separate from any Claude Pro or Max subscription, which doesn’t cover API use. The app shows what it’s cost today.</p>
       <ol class="steps">
         <li>Go to <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>, sign in, and add some credit under Billing.</li>
         <li>Create an API key and copy it.</li>

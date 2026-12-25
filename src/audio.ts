@@ -35,7 +35,7 @@ function make(): AudioContext {
 }
 
 // Back in front: whatever was playing or listening goes on.
-document.addEventListener('visibilitychange', () => {
+globalThis.document?.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && holders && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
 });
 

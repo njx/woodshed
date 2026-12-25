@@ -1,8 +1,8 @@
 # Woodshed
 
 A jazz-practice PWA, used mainly on an iPhone from the home screen (iOS Safari). Everything lives on
-the device (IndexedDB); the only network use is the assistant (the user's own Anthropic key),
-samples, and the app itself. The README has the user-facing tour and the code layout.
+the device (IndexedDB); the only network use is the assistant (the user's own Anthropic key; and,
+if they set it up, Google's voices with their own Google key), samples, and the app itself. The README has the user-facing tour and the code layout.
 
 ## Working on it
 
@@ -34,7 +34,7 @@ samples, and the app itself. The README has the user-facing tour and the code la
   for the user's tap before the assistant can do it. Its memory, and its list of ideas for the app,
   are in `src/commands/memory.ts`; the user can share both as a file (`woodshed-notes-….md`): ideas
   to talk over, not instructions.
-- **Secrets** (the Anthropic key; later the sync sign-in) stay in records of their own, used only through
+- **Secrets** (the Anthropic and Google keys; later the sync sign-in) stay in records of their own, used only through
   their module (`src/assistant/key.ts`). Never in `store.state`, a backup, a log, or reach of a command or
   an assistant tool (`test/key.test.js` checks). The page connects only where the policy in
   `vite.config.js` allows. Check this in every review.

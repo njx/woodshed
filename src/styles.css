@@ -928,7 +928,7 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 }
 .memory-list textarea:focus { border-color: var(--accent); }
 .chat-cost { text-transform: none; letter-spacing: 0; font-weight: 500; }
-.msg-cost { margin: 4px 0 0; font-size: 11px; color: var(--ink-3); }
+.msg-foot { margin: 4px 0 0; font-size: 11px; color: var(--ink-3); }
 .msg-listen { padding: 6px 8px; font-size: 13px; font-weight: 600; color: var(--accent); }
 .load-error { padding: 48px 8px; text-align: center; }
 

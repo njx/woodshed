@@ -406,6 +406,12 @@ turned into text by the browser's speech recognition and read by the phone's own
 (`src/ui/dictation.ts`, `src/voice.ts`): neither costs anything, and only the text goes to Claude. On
 iPhone, the first use asks for the microphone and speech recognition.
 
+**A better voice:** Settings → Assistant → **Voice** can read replies with one of Google's instead (Cloud
+Text-to-Speech, `src/googlevoice.ts`), with a Google key of your own; the steps are there. It's kept like
+the Anthropic key. The text that's read goes to Google. The first million characters a month are free, and
+the app goes back to the phone's voice just before that, by its own count on that device; it does the same
+whenever Google can't be reached.
+
 **Setup:** it uses your own Anthropic API key (Settings → Assistant, or the prompt the first time
 you tap Ask). The key is stored only on your device, in IndexedDB, and not in backups; the app calls
 the API directly from the browser. Each message sends your question plus a short snapshot of the app's state
@@ -413,7 +419,7 @@ and whatever the tools look up. It uses Claude Opus 5.5 at medium effort, with p
 an automatic fallback model if a request is declined; a typical conversation costs a few cents.
 Needs a connection; the rest of the app works offline.
 
-**Cost:** each reply shows what it cost, the chat header shows the conversation's total, and
+**Cost:** the top of the chat shows the total for the day's practice, over all its chats, and
 Settings → Assistant shows today, this month and all time. Figures are worked out from the token
 counts each API response reports, at Anthropic's list prices (`src/assistant/cost.ts`), including
 cache reads/writes and any fallback model. API use is billed separately from Claude Pro/Max plans,

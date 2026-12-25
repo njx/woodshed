@@ -71,12 +71,12 @@ async function getClient(): Promise<Sdk> {
   return clientPromise;
 }
 
-// A chat: the messages so far, and what it has cost (dollars).
+// A chat: the messages so far.
 // memory: what it was last given of its memory.
-export interface Conversation { messages: Anthropic.Beta.BetaMessageParam[]; cost: number; memory?: string }
+export interface Conversation { messages: Anthropic.Beta.BetaMessageParam[]; memory?: string }
 
 export function newConversation(): Conversation {
-  return { messages: [], cost: 0 };
+  return { messages: [] };
 }
 
 export interface ToolCall { name: string; input: unknown; result: ToolResult; write: boolean }
@@ -175,7 +175,6 @@ export async function send(conv: Conversation, text: string, { onText, onTool, o
 
       const stepCost = messageCost(message, MODEL);
       cost += stepCost;
-      conv.cost = (conv.cost || 0) + stepCost;
       await recordUsage(stepCost, tokensOf(message)).catch(() => {});
 
       // Cut off (or declined), a reply can end in a tool call that never runs; the API wants every

@@ -5,11 +5,13 @@ import { clone } from '../util.js';
 import { loadSeedCharts } from '../charts.js';
 import { mediaStats, fmtSize, strayClips, restoreStrayClips } from '../media.js';
 import { addEntry } from '../diary.js';
-import { getApiKey, setApiKey } from '../assistant/key.js';
+import { getApiKey, setApiKey, getVoiceKey } from '../assistant/key.js';
 import { getUsage, summarize, resetUsage, fmtCost, type Usage } from '../assistant/cost.js';
 import { openKeySetup, openAssistant } from './assistant.js';
 import { openMicTest } from './mictest.js';
 import { openMemory, memorySummary } from './memory.js';
+import { openVoice, voiceSummary } from './voices.js';
+import { canSpeak } from '../voice.js';
 import { shareFile } from './share.js';
 import { ICON, render, toast, goTo, leaveSettings, closeSheet, perform } from './shell.js';
 import * as cmd from '../commands/index.js';
@@ -111,6 +113,7 @@ export class SettingsView extends View {
   // What's kept outside the app's state.
   load() {
     getApiKey().then((k) => (this.key = k || ''));
+    getVoiceKey().then(() => this.requestUpdate()).catch(() => {});
     getUsage().then((u) => (this.usage = u));
     strayClips().then((ids) => (this.stray = ids));
     listCopies().then((c) => (this.copies = c)).catch(() => {});
@@ -176,7 +179,7 @@ export class SettingsView extends View {
             <div><b>Spent</b><span id="spend-text">Today ${fmtCost(spent.today)} · this month ${fmtCost(spent.month)} · ${fmtCost(spent.total)} since ${niceDate(spent.since, { month: 'short', day: 'numeric' })}</span></div>
             <button class="pill-btn" id="spend-reset" @click=${() => this.resetSpend()}>Reset</button>
           </div>` : nothing}
-        ${settingRows([{ key: 'memory', label: 'Memory and ideas', value: memorySummary() }], () => openMemory())}
+        ${settingRows([...(canSpeak ? [{ key: 'voice', label: 'Voice', value: voiceSummary() }] : []), { key: 'memory', label: 'Memory and ideas', value: memorySummary() }], (key) => (key === 'voice' ? openVoice(() => this.requestUpdate()) : openMemory()))}
       </section>
 
       <section class="panel">

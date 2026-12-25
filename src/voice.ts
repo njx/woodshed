@@ -1,7 +1,9 @@
 import { holdAudio } from './audiosession.js';
+import { GoogleSpeech, googleOn, wakeAudio } from './googlevoice.js';
 
 // Reading the assistant's replies aloud, with the phone's own voice (speechSynthesis): free, and
-// on the device. A reply is read a sentence at a time as it arrives, so it starts before it's done.
+// on the device; or with one of Google's, if the user has set that up (googlevoice.ts), and the phone's
+// when that can't. A reply is read a sentence at a time as it arrives, so it starts before it's done.
 
 export const canSpeak = 'speechSynthesis' in globalThis && 'SpeechSynthesisUtterance' in globalThis;
 const START_WAIT_MS = 4000;
@@ -11,6 +13,7 @@ const START_WAIT_MS = 4000;
 // speaking can cut off).
 let primed = false;
 export function primeSpeech(): void {
+  if (googleOn()) wakeAudio();
   if (!canSpeak || primed) return;
   primed = true;
   const u = new SpeechSynthesisUtterance(' ');
@@ -62,16 +65,23 @@ export class Speech {
   private at = 0; // how far into the reply it has been given to read
   private release: (() => void) | null = null;
   private wait: ReturnType<typeof setTimeout> | undefined;
-  // changed: told when it starts or stops speaking; blocked: the phone wouldn't speak.
-  constructor(private changed: () => void, private blocked: () => void) {}
+  private google: GoogleSpeech | null = null; // reading this reply, if it's to
+  // changed: told when it starts or stops speaking; blocked: the phone wouldn't speak; trouble: why
+  // Google's voice couldn't, and the phone's is going on instead.
+  constructor(private changed: () => void, private blocked: () => void, private trouble: (why: string) => void = () => {}) {}
 
-  get speaking(): boolean { return this.queue.size > 0; }
+  get speaking(): boolean { return this.queue.size > 0 || !!this.google?.speaking; }
 
   /** A new reply is on its way. */
   begin(): void {
     this.stop();
     this.on = true;
     this.at = 0;
+    this.google = googleOn() ? new GoogleSpeech(this.changed, (rest, why) => {
+      this.google = null;
+      for (const words of rest) this.phone(words);
+      if (why) this.trouble(why);
+    }) : null;
   }
   /** The reply so far: reads what's new, up to the end of a sentence (or all of it, once done). */
   read(text: string, done = false): void {
@@ -81,13 +91,16 @@ export class Speech {
     this.at = to;
     this.say(said);
   }
-  /** A whole reply, from the start. */
+  /** A whole reply, from the start (from a tap). */
   replay(text: string): void {
+    if (googleOn()) primeSpeech();
     this.begin();
     this.read(text, true);
   }
   stop(): void {
     this.on = false;
+    this.google?.stop();
+    this.google = null;
     if (!this.speaking) return;
     this.queue.clear();
     speechSynthesis.cancel();
@@ -97,6 +110,10 @@ export class Speech {
   private say(text: string): void {
     const words = speakable(text);
     if (!canSpeak || !/[\p{L}\d]/u.test(words)) return;
+    if (this.google) this.google.say(words);
+    else this.phone(words);
+  }
+  private phone(words: string): void {
     const u = new SpeechSynthesisUtterance(words);
     u.lang = navigator.language || 'en-US';
     const over = () => {
@@ -107,7 +124,7 @@ export class Speech {
     u.onstart = () => clearTimeout(this.wait);
     u.onend = over;
     u.onerror = over;
-    if (!this.speaking) {
+    if (!this.queue.size) {
       this.release ||= holdAudio('playback'); // (heard with the silent switch on, like the metronome)
       clearTimeout(this.wait);
       this.wait = setTimeout(() => { this.stop(); this.blocked(); }, START_WAIT_MS);

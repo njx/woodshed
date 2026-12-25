@@ -285,16 +285,17 @@ sync copies too: it spares only what the three earlier copies refer to.
 | What | Where it is | Who may read it |
 |---|---|---|
 | The Anthropic key | Its own record on the device (`src/assistant/key.ts`) | The code that calls Anthropic. **Never** synced, in a backup, or read by the assistant |
+| The Google key (the assistant's voice) | The same way, a record of its own in that module | `src/googlevoice.ts`, which sends it only to Google. Same rule |
 | The sync sign-in | The same way, in a record of its own | `src/sync/server.ts` only. Same rule. The password isn't kept |
 | Supabase's secret key, the deploy key | Not in the app or the repository | You |
 
-**The assistant can't get at a secret.** In place now for the Anthropic key, and the sign-in joins it:
+**The assistant can't get at a secret.** In place now for the two keys, and the sign-in joins them:
 
 - No command or assistant tool may use the modules or the database the secrets are in; a test fails if one
   does. What the tools read is the practice data, which has no secrets in it.
 - Whatever is sent to the model has anything that looks like a key taken out first, in case one was pasted
   into a note.
-- The page may connect only to its own address and Anthropic (a Content-Security-Policy, in
+- The page may connect only to its own address, Anthropic and Google's text to speech (a Content-Security-Policy, in
   `vite.config.js`), and runs no script but its own files. That stops the usual ways of getting a key out;
   not every way (a page can still be sent to another address). Supabase's address is added there, the
   project's own and no wider.

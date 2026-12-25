@@ -224,3 +224,116 @@ test('tapping the text field after the mic stops the listening, to type instead'
   await expect(mic(page)).not.toHaveClass(/\bon\b/);
   expect(await page.evaluate(() => window.listeners)).toBe(0);
 });
+
+// A stand-in for Google's text to speech: a short sound for each piece of text it's asked for (kept
+// in the list returned). say(body) can answer with something else.
+async function fakeGoogle(page, say = () => null) {
+  const rate = 8000, n = rate * 0.3, wav = Buffer.alloc(44 + n * 2);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
+  const asked = [];
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route('https://texttospeech.googleapis.com/**', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+    const body = JSON.parse(route.request().postData());
+    asked.push({ text: body.input.text, voice: body.voice.name, key: route.request().headers()['x-goog-api-key'] });
+    const other = say(body);
+    return route.fulfill(other ? { ...other, headers: cors } : { status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ audioContent: wav.toString('base64') }) });
+  });
+  return asked;
+}
+async function setUpGoogle(page, ui) {
+  await ui.tab('settings');
+  await page.click('[data-open="voice"]');
+  await page.fill('#voice-key', 'google-key');
+  await page.click('#voice-save');
+  await expect(page.locator('[data-voice="Kore"]')).toHaveAttribute('aria-pressed', 'true');
+}
+
+test('Google’s voice: set up with a key once it works, chosen by ear, and it reads the replies @narrow', async ({ page, ui }) => {
+  await fakeVoice(page);
+  await mockReply(page, 'Play **Solar** next. It’s in C minor. Then try B♭ blues.');
+  let bad = true;
+  const asked = await fakeGoogle(page, () => bad && { status: 400, body: '{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}' });
+  await start(page, ui);
+  await ui.tab('settings');
+  await expect(page.locator('[data-open="voice"]')).toContainText('The phone’s');
+  await page.click('[data-open="voice"]');
+  await page.fill('#voice-key', 'wrong');
+  await ui.expectNoSideScroll();
+  await page.click('#voice-save');
+  await expect(page.locator('#voice-problem')).toContainText('doesn’t recognize that key');
+  bad = false;
+  await page.fill('#voice-key', 'google-key');
+  await page.click('#voice-save');
+  await expect(page.locator('[data-voice="Kore"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.click('[data-voice="Puck"]');
+  await expect.poll(() => asked.at(-1).voice).toBe('en-US-Chirp3-HD-Puck');
+  await expect(page.locator('#voice-used')).toContainText('of 1,000,000 free characters');
+  await ui.expectNoSideScroll();
+  await ui.backdrop();
+  await expect(page.locator('[data-open="voice"]')).toContainText('Google, Puck');
+
+  // And after the app's been closed.
+  await page.reload();
+  await expect(page.locator('[data-open="voice"]')).toContainText('Google, Puck');
+  asked.length = 0;
+  await page.click('#talk');
+  await page.waitForTimeout(50);
+  await page.evaluate(() => window.hear('what next'));
+  await mic(page).click();
+  await expect(page.locator('#chat-status')).toContainText('Speaking');
+  await expect(page.locator('#chat-status')).toHaveCount(0, { timeout: 8000 }); // (all of it played)
+  expect(asked.map((a) => a.text).join(' ')).toBe('Play Solar next. It’s in C minor. Then try B flat blues.');
+  expect(new Set(asked.map((a) => `${a.key} ${a.voice}`))).toEqual(new Set(['google-key en-US-Chirp3-HD-Puck']));
+  expect(await spoken(page)).toEqual([]);
+  // Listen, and stopped.
+  await page.click('[data-listen]');
+  await expect(page.locator('#chat-status')).toContainText('Speaking');
+  await page.click('#chat-hush');
+  await expect(page.locator('#chat-status')).toHaveCount(0);
+  expect(await spoken(page)).toEqual([]);
+});
+
+test('when Google’s voice fails partway, the phone’s reads the rest, and it says why', async ({ page, ui }) => {
+  await fakeVoice(page);
+  await mockReply(page, 'Play Solar next. It’s in C minor. Then try a blues.');
+  await fakeGoogle(page, (body) => /C minor/.test(body.input.text) && { status: 403, body: '{"error":{"details":[{"reason":"SERVICE_DISABLED"}]}}' });
+  await start(page, ui);
+  await setUpGoogle(page, ui);
+  await ui.backdrop();
+  await page.click('#talk');
+  await page.waitForTimeout(50);
+  await page.evaluate(() => window.hear('what next'));
+  await mic(page).click();
+  await expect.poll(async () => (await spoken(page)).join(' ')).toBe('It’s in C minor. Then try a blues.');
+  await expect(page.locator('#toast')).toContainText('Using the phone’s voice: Cloud Text-to-Speech isn’t enabled');
+  await expect(page.locator('#chat-status')).toContainText('Speaking');
+  await page.evaluate(() => window.finishSpeaking());
+  await expect(page.locator('#chat-status')).toHaveCount(0);
+});
+
+test('the phone’s voice can be chosen again, and Google’s key taken off', async ({ page, ui }) => {
+  await fakeVoice(page);
+  await mockReply(page, 'Try Solar.');
+  const asked = await fakeGoogle(page);
+  await start(page, ui);
+  await setUpGoogle(page, ui);
+  await page.click('[data-voice="phone"]');
+  await expect(page.locator('[data-voice="phone"]')).toHaveAttribute('aria-pressed', 'true');
+  await ui.backdrop();
+  await expect(page.locator('[data-open="voice"]')).toContainText('The phone’s');
+  await page.waitForTimeout(300);
+  asked.length = 0;
+  await page.click('#talk');
+  await page.fill('#chat-text', 'what next');
+  await page.click('#chat-send');
+  await page.click('[data-listen]');
+  expect(await spoken(page)).toEqual(['Try Solar.']);
+  expect(asked).toEqual([]);
+  await ui.backdrop();
+  await page.click('[data-open="voice"]');
+  page.on('dialog', (d) => d.accept());
+  await page.click('#voice-remove');
+  await expect(page.locator('#voice-key')).toBeVisible();
+});

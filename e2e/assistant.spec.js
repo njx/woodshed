@@ -52,8 +52,9 @@ test('the assistant changes today’s set, shows the cost, and can undo', async 
   await expect(page.locator('.changes li').first()).toContainText('to today’s set');
   await expect(page.locator('.tool-lines span')).toContainText(['Searched your library', 'Checked today’s set']);
   await expect(page.locator('.bot-text').last()).toContainText('Thing two');
-  await expect(page.locator('.msg-cost')).toHaveText(/¢/);
-  await expect(page.locator('#chat-cost')).toContainText('this chat');
+  // The cost: one total for the day, not one for each reply; a new chat goes on with it.
+  await expect(page.locator('#chat-cost')).toHaveText(/^· [\d.]+¢ today$/);
+  await expect(page.locator('.chat-log')).not.toContainText('¢');
 
   // What was sent: model, fallbacks, tools, the user's key, the app state first.
   const q = api.requests[0];

@@ -34,14 +34,14 @@ function serviceWorker() {
 }
 
 // What the page may load and connect to (a Content-Security-Policy, in the built page): the app's own
-// files, and Anthropic's API. It stops the usual ways something that got into the page could run a script,
+// files, Anthropic's API, and Google's text to speech (googlevoice.ts). It stops the usual ways something that got into the page could run a script,
 // or quietly send the API key or the practice data elsewhere. Another service has to be added here.
 const ALLOWED = {
   'default-src': "'self'",
   'style-src': "'self' 'unsafe-inline'", // (styles set on elements)
   'img-src': "'self' data: blob:",
   'media-src': "'self' data: blob:",
-  'connect-src': "'self' data: blob: https://api.anthropic.com",
+  'connect-src': "'self' data: blob: https://api.anthropic.com https://texttospeech.googleapis.com",
   'object-src': "'none'",
   'base-uri': "'none'",
   'form-action': "'none'",

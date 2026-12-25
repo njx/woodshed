@@ -1,12 +1,13 @@
 import { kvGet, kvSet } from '../db.js';
 
-// The user's Anthropic API key. It has a record of its own on this device, apart from the practice
-// data, so it isn't in backups or the earlier copies. It's for calling the API and nothing else: only
-// agent.ts and the two screens that set it use this module; never a command or one of the
-// assistant's tools, which is how the assistant can't come to read it (see test/key.test.js).
+// The user's API keys: Anthropic's, and Google's if they use one of its voices. Each has a record of its
+// own on this device, apart from the practice data, so it isn't in backups or the earlier copies. They're
+// for calling those APIs and nothing else: only agent.ts, googlevoice.ts and the screens that set them
+// use this module; never a command or one of the assistant's tools, which is how the assistant can't
+// come to read them (see test/key.test.js).
 
-const RECORD = 'anthropicKey';
-let current = ''; // when it was last looked up
+const RECORD = 'anthropicKey', VOICE_RECORD = 'googleVoiceKey';
+let current = '', voice = ''; // when they were last looked up
 
 /** Whether there's a key, without waiting to look (the mic has to start straight from a tap). */
 export const hasKey = (): boolean => !!current;
@@ -19,8 +20,19 @@ export async function setApiKey(key: string): Promise<void> {
   current = key || '';
 }
 
+/** The same, for Google's (the voice that reads replies: see googlevoice.ts). */
+export const hasVoiceKey = (): boolean => !!voice;
+export async function getVoiceKey(): Promise<string> {
+  return (voice = ((await kvGet(VOICE_RECORD)) as string | undefined) || '');
+}
+export async function setVoiceKey(key: string): Promise<void> {
+  await kvSet(VOICE_RECORD, key || '', { spill: false });
+  voice = key || '';
+}
+
 /** Text for the assistant, without any key in it: one pasted into a note or a message, say. */
 export function withoutKeys(text: string): string {
-  const s = current ? text.replaceAll(current, '[API key removed]') : text;
-  return s.replace(/sk-ant-[\w-]{8,}/g, '[API key removed]');
+  let s = text;
+  for (const key of [current, voice]) if (key) s = s.replaceAll(key, '[API key removed]');
+  return s.replace(/sk-ant-[\w-]{8,}|AIza[\w-]{30,}|\bAQ\.[\w-]{20,}/g, '[API key removed]');
 }
