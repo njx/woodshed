@@ -258,10 +258,10 @@ history. A **warm-up** has its own tempo: it starts at its tune's, and from then
 doesn't change the other (the tune's later warm-ups start at the warm-up tempo you last set).
 After you rate a session:
 
-- **Solid twice in a row** at the working tempo → a suggestion to speed up about 5% (never past
-  your goal; reaching the goal gets a 🎉).
+- **Three days that weren't Rough** (or Solid twice in a row) at the working tempo → a suggestion to speed up
+  about 5% (never past your goal; reaching the goal gets a 🎉).
 - **Rough** → a suggestion to slow down 5 bpm (to the next multiple of 5: 120 → 115, 123 → 120).
-- **OK** → keep going at the same tempo.
+- Otherwise → keep going at the same tempo.
 
 Accepting a suggestion changes the working tempo for next time; today's session keeps the tempo
 you actually played. Nudging the metronome while you practice updates today's session too.
@@ -435,10 +435,12 @@ which don't cover it. The Anthropic console has the official numbers.
 
 - **New tunes** (Settings → Picking): how often a free place goes to a tune you don't know yet: about one in
   four, or one in eight, or half. A critical one gets in sooner.
-- **Familiarity changes.** You set how well you know a tune in its detail sheet. After you play a
-  tune, its card suggests a change when your ratings point that way: up a level after 3 Solid
-  sessions in a row, down after 2 Rough ones (counting only sessions since the level last
-  changed).
+- **How well you know it** (Don't know, Familiar, Proficient, Mastered) follows what you play. Something you
+  didn't know becomes Familiar by itself after three days on it. Once you've gone back to it a couple of
+  times and it hasn't been Rough for four days, the wrap-up asks whether it's Proficient now: **Yes**, or
+  **Not yet** (it asks again the next time you're back to it). Three Solid days in a row gets asked sooner.
+  Two Rough ones in a row suggest a level down, on its card. Mastered is only yours to say. You can set
+  the level yourself any time, in its details.
 - **Priority** (Critical / High / Medium / Low) tips the balance among what's ready to come back, and
   among new ones. You can
   set how much it matters, or turn it off.

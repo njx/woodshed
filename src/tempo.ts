@@ -15,7 +15,9 @@ export const stepUp = (b: number, goal?: number | null): number => {
 };
 export const stepDown = (b: number): number => clampBpm(Math.ceil(b / 5) * 5 - 5);
 
-// Solid twice in a row at the working tempo: speed up. Rough once: slow down.
+// A few days in a row at the working tempo without a rough one, or solid twice: speed up. Rough once:
+// slow down.
+export const DAYS_TO_SPEED_UP = 3;
 export const SOLID_TO_SPEED_UP = 2;
 
 // Change the working tempo. Sessions before this no longer count toward suggestions.
@@ -60,12 +62,15 @@ export function tempoSuggestion(t: Item, log: LogEntry[] = store.state.log) {
     return to < t.tempo ? { to, up: false, text: `Rough at ${t.tempo} bpm — slow down to ${to}?` } : null;
   }
   const solids = recent.slice(0, SOLID_TO_SPEED_UP);
-  if (solids.length === SOLID_TO_SPEED_UP && solids.every((e) => e.rating === 'solid')) {
+  const solid = solids.length === SOLID_TO_SPEED_UP && solids.every((e) => e.rating === 'solid');
+  const good = recent.slice(0, DAYS_TO_SPEED_UP);
+  if (solid || (good.length === DAYS_TO_SPEED_UP && good.every((e) => e.rating !== 'rough'))) {
     if (t.goalTempo && t.tempo >= t.goalTempo) {
-      return { to: null, up: true, done: true, text: `Solid at your goal of ${t.goalTempo} bpm 🎉` };
+      if (!solid && recent.length > DAYS_TO_SPEED_UP) return null; // (said once)
+      return { to: null, up: true, done: true, text: `${solid ? 'Solid' : `${DAYS_TO_SPEED_UP} good days`} at your goal of ${t.goalTempo} bpm 🎉` };
     }
     const to = stepUp(t.tempo, t.goalTempo);
-    return { to, up: true, text: `Solid twice at ${t.tempo} bpm — try ${to}?` };
+    return { to, up: true, text: `${solid ? 'Solid twice' : `${DAYS_TO_SPEED_UP} good days`} at ${t.tempo} bpm — try ${to}?` };
   }
   return null;
 }

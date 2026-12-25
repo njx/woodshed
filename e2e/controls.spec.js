@@ -159,7 +159,7 @@ test('an exercise’s settings: keys per session, level, priority, use with tune
   await expect.poll(async () => (await ui.saved()).state.log.length).toBe(1);
 });
 
-test('today: one more tune; a run of solid sessions suggests the next level @narrow', async ({ page, ui }) => {
+test('today: one more tune; the wrap-up asks about the next level @narrow', async ({ page, ui }) => {
   await ui.start();
   const n = await page.locator('.card').count();
   await page.click('#more');
@@ -177,10 +177,18 @@ test('today: one more tune; a run of solid sessions suggests the next level @nar
   const again = page.locator('.card', { has: page.locator('h2', { hasText: name }) });
   await again.locator('.check').click();
   await again.locator('.rating [data-v="solid"]').click();
-  const sug = again.locator('.suggest [data-level]');
-  await expect(sug).toBeVisible();
-  await sug.click();
-  await expect(page.locator('#toast')).toContainText(`${name} is now`);
+  await page.click('#wrap-up');
+  const row = page.locator('.wrap-list li', { hasText: name });
+  await expect(row.locator('.suggest')).toContainText('Proficient now?');
+  await ui.expectNoSideScroll();
+  await row.locator('[data-not-yet]').click();
+  await expect(row.locator('.suggest')).toHaveCount(0);
+  await ui.backdrop();
+  await ui.editSavedClosed(`(s) => { s.items.find((x) => x.name === ${JSON.stringify(name)}).levelSetAt = 0; }`);
+  await page.click('#wrap-up');
+  await row.locator('.suggest [data-level]').click();
+  await expect(row.locator('small')).toHaveText('You know this one'); // (so a rest is filled in)
+  await expect(row.locator('.seg .on')).toHaveText('Rest');
   await expect.poll(async () => (await ui.saved()).state.items.find((x) => x.name === name).level).toBe(2);
 });
 

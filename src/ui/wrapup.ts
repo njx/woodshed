@@ -1,6 +1,7 @@
 import { store } from '../store.js';
 import { NEXT } from '../constants.js';
 import { itemStatus } from '../plan.js';
+import { levelSuggestion } from '../practice.js';
 import { standings, wrapItems } from '../nextup.js';
 import { todaysNextNote } from '../diary.js';
 import { practicedMs, fmtDuration } from '../practicetime.js';
@@ -10,7 +11,7 @@ import { ICON, render, perform, closeSheet, openMenu } from './shell.js';
 import { Dictation, canDictate } from './dictation.js';
 import { customElement, state } from 'lit/decorators.js';
 import { View, html, nothing, live, raw, openSheetView, segButtons } from './lit.js';
-import type { Item, Next } from '../types.js';
+import type { Item, Level, Next } from '../types.js';
 
 // The wrap-up, at the end of a session: everything played today with what comes next for it, filled
 // in (with why, in a few words) to change or leave, and a note for next time. Closing it is all it
@@ -48,11 +49,15 @@ export class WrapUp extends View {
   }
   private row(t: Item, s: ReturnType<ReturnType<typeof standings>>) {
     const off = itemStatus(t) === 'off';
+    const sug = off ? null : levelSuggestion(t);
     return html`<li data-wrap=${t.id}>
       <div class="wrap-name"><b>${t.name}</b><small>${off ? 'Left out' : s.why}</small></div>
       ${off ? html`<button class="pill-btn" data-put-back @click=${() => this.status(t, 'on')}>Put it back</button>` : html`
         <div class="wrap-next"><div class="seg" role="group" aria-label="What’s next for ${t.name}">${segButtons(NEXT.map((x) => [x.v, x.label] as const), s.next, (v: Next) => this.pick(t, v))}</div>
         <button class="icon-btn small" aria-label="More for ${t.name}" @click=${(e: Event) => this.more(e.currentTarget as HTMLElement, t)}>⋯</button></div>`}
+      ${sug?.up ? html`<div class="suggest up"><span>${sug.text}</span>
+        <button class="pill-btn" data-level=${sug.to} @click=${() => { perform(cmd.updateItem, { item: t.id, level: sug.to as Level }); this.requestUpdate(); }}>Yes</button>
+        <button class="link-btn" data-not-yet @click=${() => { perform(cmd.notYet, { item: t.id }); this.requestUpdate(); }}>Not yet</button></div>` : nothing}
     </li>`;
   }
   private pick(t: Item, next: Next) {

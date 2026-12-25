@@ -71,6 +71,8 @@ function itemSummary(t: Item, stats: ReturnType<typeof itemStats>) {
     status: itemStatus(t),
     last_played: s?.last || null,
     times_played: s?.count || 0,
+    days_played: s?.days || 0,
+    ...(s?.ratings.length ? { recent_ratings: s.ratings.slice(-5).map((r) => r || 'none').join(', ') } : {}), // (oldest first)
     tempo: t.tempo || null,
     // A scale or arpeggio: its tempo in each key (others start at tempo).
     ...(tempoByKey(t) && t.keyTempos ? { tempo_in_key: Object.fromEntries(Object.entries(t.keyTempos).map(([k, b]) => [rootName(Number(k)), b])) } : {}),
@@ -80,7 +82,7 @@ function itemSummary(t: Item, stats: ReturnType<typeof itemStats>) {
 // Just enough to pick one out of a long list.
 const briefly = (t: Item, stats: ReturnType<typeof itemStats>) => ({
   id: t.id, name: t.name, ...(t.type === 'tune' ? { keys: t.keys.map(writtenName) } : {}),
-  level: levelLabel(t.level), last_played: stats.get(t.id)?.last || null,
+  level: levelLabel(t.level), days_played: stats.get(t.id)?.days || 0, last_played: stats.get(t.id)?.last || null,
 });
 
 // A tune's chart as text, in its first usual key, written for the instrument being viewed.
@@ -259,7 +261,7 @@ export const QUERIES: Command[] = [
   }),
   query<SearchInput>({
     name: 'search_library',
-    description: 'Search tunes and exercises. All filters are optional (null = any). Returns summaries with ids to use in other tools, and the total found. How much to read is up to you: a few that fit, or the whole list when that’s what the question needs (brief keeps a long one short).',
+    description: 'Search tunes and exercises. All filters are optional (null = any). Returns summaries with ids to use in other tools, and the total found. How well something is known: its level, with days_played and recent_ratings (the last five days’, oldest first), which can say more than the level. How much to read is up to you: a few that fit, or the whole list when that’s what the question needs (brief keeps a long one short).',
     fields: {
       query: f.opt(f.str('Words in the name, style or category')),
       type: f.opt(f.oneOf(['tune', 'exercise'] as const)),

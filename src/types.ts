@@ -211,6 +211,9 @@ export interface ItemStats {
   /** Root (0–11) → the last day played in that key. */
   keyLast: Record<number, DateStr>;
   types: string[];
+  /** Days played (not as a warm-up), and how each went, oldest first. */
+  days: number;
+  ratings: (Rating | null)[];
 }
 
 /** A recorded clip; the recording itself is in IndexedDB's media store (see media.ts). */

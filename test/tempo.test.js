@@ -36,6 +36,23 @@ describe('tempo suggestions', () => {
     expect(tempoSuggestion(t)).toBe(null);
   });
 
+  it('speeds up after three days that weren’t rough', () => {
+    const t = tune({ tempo: 120 });
+    const log = [at(t, '2026-10-03', 'ok'), at(t, '2026-10-04', 'ok'), at(t, '2026-10-05', 'solid')];
+    setState([t], { log });
+    expect(tempoSuggestion(t)).toMatchObject({ to: 126, up: true, text: '3 good days at 120 bpm — try 126?' });
+    log[1].rating = 'rough';
+    setState([t], { log });
+    expect(tempoSuggestion(t)).toBe(null);
+    // At the goal: said once.
+    const g = tune({ tempo: 160, goalTempo: 160 });
+    const days = ['2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05'].map((d) => at(g, d, 'ok'));
+    setState([g], { log: days.slice(0, 3) });
+    expect(tempoSuggestion(g)).toMatchObject({ done: true });
+    setState([g], { log: days });
+    expect(tempoSuggestion(g)).toBe(null);
+  });
+
   it('slows down after a rough session', () => {
     const t = tune({ tempo: 120 });
     setState([t], { log: [at(t, '2026-10-03', 'solid'), at(t, '2026-10-05', 'rough')] });

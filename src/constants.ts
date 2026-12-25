@@ -60,7 +60,12 @@ export const RATINGS = [
   { v: 'ok', label: 'OK' },
   { v: 'solid', label: 'Solid' },
 ] as const;
-// Level suggestions: up after this many solid sessions in a row, down after this many rough.
+// How well something's known (see practice.ts): familiar by itself after this many days on it; then
+// proficient is asked about once it's been gone back to, and hasn't been rough for a while (or after
+// this many solid days in a row); down is, after this many rough ones.
+export const DAYS_TO_FAMILIAR = 3;
+export const TIMES_TO_PROFICIENT = 3;
+export const CALM_DAYS = 4;
 export const SOLID_TO_LEVEL_UP = 3;
 export const ROUGH_TO_LEVEL_DOWN = 2;
 

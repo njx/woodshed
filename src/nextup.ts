@@ -37,6 +37,9 @@ export interface Standing {
   ready: number;
   /** Never played here. */
   fresh: boolean;
+  /** How many times it's been taken up (a few days on it each), and the first day of the latest. */
+  times: number;
+  since: DateStr | null;
 }
 
 interface Played { dates: DateStr[]; rough: Set<DateStr> }
@@ -96,7 +99,7 @@ export function standings({ beforeToday = false } = {}): (t: Item) => Standing {
     const lastSaid = mine && [...mine.keys()].sort().at(-1);
     const saidNext = lastSaid && (!last || lastSaid >= last) ? mine!.get(lastSaid)! : null;
     if (!last && !saidNext) {
-      return { next: null, filled: null, said: false, why: '', label: t.level ? 'Been a while' : 'New', again: false, ready: t.level ? 2 : 0, fresh: true };
+      return { next: null, filled: null, said: false, why: '', label: t.level ? 'Been a while' : 'New', again: false, ready: t.level ? 2 : 0, fresh: true, times: 0, since: null };
     }
     const runs = p ? spells(p.dates) : [];
     const run = runs.at(-1) ?? [];
@@ -127,7 +130,7 @@ export function standings({ beforeToday = false } = {}): (t: Item) => Standing {
     const wait = next === 'week' ? WEEK : Math.min(LONGEST, REST[t.level] * LONGER ** Math.max(0, runs.length - 1));
     const away = last ? daysBetween(last, today) : 0;
     return {
-      next, filled, said: !!saidNext, why, again, ready: since / wait, fresh: !last,
+      next, filled, said: !!saidNext, why, again, ready: since / wait, fresh: !last, times: runs.length, since: run[0] ?? null,
       label: !last ? (t.level ? 'Been a while' : 'New') : again ? `Day ${n + 1}` : away >= 60 ? 'Been a while' : away < 2 ? 'Played yesterday' : `After ${span(away)}`,
     };
   };

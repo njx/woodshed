@@ -4,7 +4,7 @@ import { BUCKET_ORDER, PRIORITY_WEIGHTS, SHIFTS } from './constants.js';
 import { dateStr } from './dates.js';
 import { isMinor } from './keys.js';
 import { weightedPick, randomOf, uid, alphabetical } from './util.js';
-import { itemStats, itemById, isPlayedToday, isPlanItemPlayed, planEntry } from './practice.js';
+import { itemStats, settleLevels, itemById, isPlayedToday, isPlanItemPlayed, planEntry } from './practice.js';
 import { standings, focusPlaces, type Standing } from './nextup.js';
 import { chooseExerciseKeys, keyFamiliarity } from './keystats.js';
 import { chooseTypes } from './theory.js';
@@ -463,6 +463,7 @@ export function ensurePlan(): void {
   const plan = store.state.plan;
   if (!plan || plan.date !== dateStr()) {
     invalidateUndo(); // (a new day's set: an undo from before would put yesterday's back)
+    settleLevels();
     return buildPlan();
   }
   // A set made before exercises existed (e.g. earlier today, before an update): add them once.

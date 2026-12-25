@@ -81,6 +81,12 @@ describe('reading', () => {
     expect(runTool('search_library', { ...base, not_played_in_days: 14 }).total).toBe(3); // never played, or Stella a month ago
   });
 
+  it('says how well something’s known: days played and recent ratings, with its level', () => {
+    const t = store.state.items.find((x) => x.name === 'Solar');
+    store.state.log.push(...['rough', 'ok', 'ok'].map((rating, i) => entry(t.id, `2026-10-0${i + 1}`, { rating })));
+    expect(runTool('search_library', { query: 'solar' }).items[0]).toMatchObject({ level: 'familiar', days_played: 3, recent_ratings: 'rough, ok, ok' });
+  });
+
   it('draws at random: from a list it gives, or from everything that fits a search', () => {
     for (let i = 0; i < 20; i++) store.state.items.push(tune({ id: `r${i}`, name: `Random ${i}`, level: 1 }));
     const from = Array.from({ length: 20 }, (_, i) => `r${i}`);
@@ -107,7 +113,7 @@ describe('reading', () => {
     for (let i = 0; i < 100; i++) store.state.items.push(tune({ name: `Yet more ${i}` }));
     const all = runTool('search_library', { type: 'tune', limit: 1000, brief: true });
     expect(all.items).toHaveLength(all.total);
-    expect(all.items.find((t) => t.name === 'Solar')).toEqual({ id: solar.id, name: 'Solar', keys: ['Dm'], level: 'familiar', last_played: null });
+    expect(all.items.find((t) => t.name === 'Solar')).toEqual({ id: solar.id, name: 'Solar', keys: ['Dm'], level: 'familiar', days_played: 0, last_played: null });
   });
 
   it('describes an item with its history', () => {

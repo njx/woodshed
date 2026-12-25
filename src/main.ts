@@ -19,6 +19,7 @@ import { openAssistant, closeBeside } from './ui/assistant.js';
 import { rendered, changed } from './ui/wide.js';
 import { mountExTimer } from './ui/extimer.js';
 import { exTimer } from './extimer.js';
+import { settleLevels } from './practice.js';
 import { heartbeat, HEARTBEAT_MS } from './practicetime.js';
 import { metronome } from './metronome.js';
 import { tuner } from './tuning.js';
@@ -89,6 +90,7 @@ setInterval(() => {
 loadState().then(
   () => {
     heartbeat(); // carries on a running timer, or stops it if the app was closed a while
+    if (settleLevels()) save();
     render();
     mountExTimer();
     maybeGreet();

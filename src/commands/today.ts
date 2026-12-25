@@ -188,7 +188,7 @@ export const unmarkPlayed = command<{ item: Id; entry?: Id }>({
 
 export const rateToday = command<{ item: Id; entry?: Id; rating: Rating }>({
   name: 'rate_today',
-  description: "How something played today went: rough, ok or solid (schedules its next review).",
+  description: "How something played today went: rough, ok or solid.",
   fields: { item: f.item(), entry: f.opt(f.entry()), rating: f.oneOf(RATING_IDS) },
   run({ item, entry, rating }, { note }) {
     const t = itemById(item)!;

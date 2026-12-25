@@ -154,6 +154,9 @@ export const removeFromToday = (item: PlanItem): void => { perform(cmd.removeFro
 export const swapInToday = (item: PlanItem): void => { perform(cmd.swapInToday, { entry: item.pid }); };
 
 
+// (Moving up a level is asked about in the wrap-up.)
+const down = (s: ReturnType<typeof levelSuggestion>) => (s?.up ? null : s);
+
 // A card in today's set: swipe right to mark it played, left to swap or remove it; tap to open it
 // (how to practice it: see more), and from there, or by its key, its details. Kept for its plan item (by pid), so its swipe stays attached as the set changes.
 @customElement('ws-card')
@@ -201,7 +204,7 @@ export class Card extends View {
         ${it.how ? html`<p class="card-how">${it.how}</p>` : nothing}
         ${this.opened ? this.more(t) : nothing}
         ${t.type === 'tune' && !it.warmup && !played && chartFor(t) ? html`<button class="link-btn add-warm" data-add-warm @click=${(e: Event) => { e.stopPropagation(); pickWarmup(t); }}>${raw(ICON.plus)}Warm-up</button>` : nothing}
-        ${played ? levelSuggestionPart(levelSuggestion(t), (l) => this.levelUp(t, l)) : nothing}
+        ${played ? levelSuggestionPart(down(levelSuggestion(t)), (l) => this.levelUp(t, l)) : nothing}
         ${played && !it.warmup ? tempoSuggestionPart(t, tempoSuggestion(t), render) : nothing}
       </article>
     </li>`;

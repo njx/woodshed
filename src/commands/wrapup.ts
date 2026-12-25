@@ -27,6 +27,19 @@ export const setNext = command<{ item: Id; next: Next }>({
   },
 });
 
+// Not proficient yet: asked about again once it's been gone back to. (The app's own: the assistant just
+// leaves a level be.)
+export const notYet = command<{ item: Id }>({
+  name: 'level_not_yet',
+  fields: { item: f.item() },
+  run({ item }, { note }) {
+    const t = itemById(item)!;
+    t.levelSetAt = Date.now();
+    note(`${t.name}: not yet`);
+    return {};
+  },
+});
+
 export const setNextNote = command<{ text: string }>({
   name: 'set_note_for_next_time',
   description: 'Write the note for next time: what got better, what didn’t, what to think about when they next practice. It shows at the top of Today then, and is kept in the diary. There’s one for a day: this replaces today’s (get_wrap_up has it), so keep what’s still wanted. Empty takes it off.',
