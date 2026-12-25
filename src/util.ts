@@ -31,3 +31,13 @@ export function sortName(name: string): string {
   return bare(bare(name).replace(/^(the|an?)\s+(?=.*[\p{L}\p{N}])/iu, '')) || name;
 }
 export const alphabetical = (a: { name: string }, b: { name: string }): number => sortName(a.name).localeCompare(sortName(b.name)) || a.name.localeCompare(b.name);
+
+/** The same things in a random order (a new list). */
+export function shuffled<T>(items: readonly T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}

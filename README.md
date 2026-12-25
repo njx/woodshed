@@ -375,6 +375,7 @@ make changes for you, for example:
 
 - "Build me a set for tonight", "add a couple of ballads in flat keys", "drop the exercises today"
 - "What should I work on now?", "What have I stopped doing?", "Which keys am I weakest in?"
+- "Pick me a ballad I half know and haven't played in a month, at random"
 - "Go over my notes and ask me what’s unclear"
 - "Make me an exercise: ii–V–I, 1-2-3-5, cycle of 4ths, at 90" (it can write the notation)
 - "Note for my teacher: ask about altissimo", "Mark Solar proficient and set it to 140"

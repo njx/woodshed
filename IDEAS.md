@@ -17,8 +17,8 @@ The wrap-up and the picking that follows it are in (see the README, and `src/nex
 - **It teaches the picker.** What it, and you, change in the app's sets is kept for a month or so. If it's the
   same change again and again, it suggests changing the picker's own numbers (how many days, how many at
   once, how soon back, how many new). So the plain picker comes to fit you, and needs the assistant less.
-- Tools: lay out a whole set in one step (in order, with keys, how, and why); draw at random from a
-  description, with the app's own code, as a model picks the same famous ones; what became of recent sets;
+- Tools: lay out a whole set in one step (in order, with keys, how, and why); (drawing at random is in:
+  `pick_at_random`, and `search_library` in random order); what became of recent sets;
   the wrap-ups; a tune's ways in, and when each was used; how long things usually take.
 
 ### Ways into a tune

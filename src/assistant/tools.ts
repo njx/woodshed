@@ -16,7 +16,7 @@ import { keyFamiliarity, keySessions, entryKeys } from '../keystats.js';
 import { openTodos, entriesFor, FLAGS, noteFromLastTime, todaysNextNote } from '../diary.js';
 import { recordingsFor } from '../listen.js';
 import { linkSite } from '../links.js';
-import { alphabetical } from '../util.js';
+import { alphabetical, shuffled } from '../util.js';
 import { COMMANDS, exec, type Done } from '../commands/index.js';
 import { command, f, toolSchema, forAssistant, readInput, CommandError, type Command } from '../commands/core.js';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -191,7 +191,7 @@ const query = <I>(c: Omit<Command<I, object>, 'query'>): Command<I, object> => c
 interface SearchInput {
   query?: string; type?: Item['type']; levels?: Level[]; style?: string; key?: Key;
   focus_only?: boolean; not_played_in_days?: number;
-  sort?: 'priority' | 'longest_ago' | 'recent' | 'most_played' | 'name'; limit?: number; brief?: boolean;
+  sort?: 'priority' | 'longest_ago' | 'recent' | 'most_played' | 'name' | 'random'; limit?: number; brief?: boolean;
 }
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -268,7 +268,7 @@ export const QUERIES: Command[] = [
       key: f.opt(f.key('Only tunes usually played in this key (as written for the current instrument), e.g. "F" or "Gm"')),
       focus_only: f.opt(f.bool()),
       not_played_in_days: f.opt(f.int('Only items not played in at least this many days (never played counts)')),
-      sort: f.opt(f.oneOf(['priority', 'longest_ago', 'recent', 'most_played', 'name'] as const)),
+      sort: f.opt(f.oneOf(['priority', 'longest_ago', 'recent', 'most_played', 'name', 'random'] as const, 'random: in a random order, so with a limit it’s a draw from everything that fits')),
       limit: f.opt(f.int('How many at most, up to all of them. Left out: every exercise when type is exercise, otherwise 25')),
       brief: f.opt(f.bool('Only each one’s name, id, level, usual keys (tunes) and when it was last played: for looking over a lot of tunes')),
     },
@@ -297,9 +297,19 @@ export const QUERIES: Command[] = [
         most_played: (x: Item, y: Item) => (stats.get(y.id)?.count || 0) - (stats.get(x.id)?.count || 0),
         name: (x: Item, y: Item) => alphabetical(x, y),
       };
-      list = list.sort(sorts[a.sort || 'priority']);
+      list = a.sort === 'random' ? shuffled(list) : list.sort(sorts[a.sort || 'priority']);
       const limit = Math.max(1, a.limit || (a.type === 'exercise' ? list.length : 25));
       return { total: list.length, items: list.slice(0, limit).map((t) => (a.brief ? briefly(t, stats) : itemSummary(t, stats))) };
+    },
+  }),
+  query<{ from: string[]; count?: number }>({
+    name: 'pick_at_random',
+    description: 'Pick at random from a list you give: item ids (their names come back too), keys, numbers, anything. In the order drawn, none twice. For a real draw: left to yourself you’d keep choosing the same ones. (To draw from everything that fits a search, use search_library with sort random.)',
+    fields: { from: f.list(f.str(), 'What to pick from'), count: f.opt(f.int('How many (1 if left out)')) },
+    run: ({ from, count }) => {
+      const pool = [...new Set(from)];
+      if (!pool.length) throw new CommandError('Give at least one thing to pick from.');
+      return { picked: shuffled(pool).slice(0, Math.max(1, count ?? 1)).map((x) => { const t = itemById(x); return t ? { id: t.id, name: t.name } : x; }), out_of: pool.length };
     },
   }),
   query<{ item: Id }>({

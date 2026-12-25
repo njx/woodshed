@@ -47,6 +47,7 @@ const SUGGESTIONS = [
 const TOOL_LABELS: Record<string, (input: any) => string> = {
   get_today: () => 'Checked today’s set',
   search_library: () => 'Searched your library',
+  pick_at_random: (i) => (i.from?.length > 1 ? `Drew from ${i.from.length} at random` : 'Drew at random'),
   get_item: (i) => `Looked at ${itemById(i.item)?.name || 'an item'}`,
   get_practice_stats: () => 'Checked your practice stats',
   get_history: () => 'Looked back over your practice',

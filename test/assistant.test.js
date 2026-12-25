@@ -81,6 +81,23 @@ describe('reading', () => {
     expect(runTool('search_library', { ...base, not_played_in_days: 14 }).total).toBe(3); // never played, or Stella a month ago
   });
 
+  it('draws at random: from a list it gives, or from everything that fits a search', () => {
+    for (let i = 0; i < 20; i++) store.state.items.push(tune({ id: `r${i}`, name: `Random ${i}`, level: 1 }));
+    const from = Array.from({ length: 20 }, (_, i) => `r${i}`);
+    const draws = Array.from({ length: 40 }, () => runTool('pick_at_random', { from, count: 3 }));
+    for (const d of draws) {
+      expect(d.out_of).toBe(20);
+      expect(new Set(d.picked.map((x) => x.id)).size).toBe(3);
+      expect(d.picked[0].name).toMatch(/^Random /);
+    }
+    expect(new Set(draws.flatMap((d) => d.picked.map((x) => x.id))).size).toBe(20); // (all of them come up)
+    expect(runTool('pick_at_random', { from: ['F', 'F', 'B♭'], count: 9 }).picked.sort()).toEqual(['B♭', 'F']);
+    expect(runTool('pick_at_random', { from: ['a'] }).picked).toHaveLength(1);
+    expect(runTool('pick_at_random', { from: [] }).error).toBeTruthy();
+    const firsts = new Set(Array.from({ length: 30 }, () => runTool('search_library', { query: 'random', sort: 'random', limit: 1 }).items[0].id));
+    expect(firsts.size).toBeGreaterThan(10);
+  });
+
   it('gives every exercise unless told otherwise, and as many tunes as asked for, in brief if wanted', () => {
     for (let i = 0; i < 30; i++) store.state.items.push(tune({ name: `More ${i}` }), { ...scale, id: `x${i}`, name: `Exercise ${i}` });
     const exercises = store.state.items.filter((t) => t.type === 'exercise').length;
