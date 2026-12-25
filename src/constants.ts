@@ -1,4 +1,4 @@
-import type { Level, Settings } from './types.js';
+import type { Settings } from './types.js';
 
 export const LEVELS = [
   { v: 0, label: "Don't know" },
@@ -13,14 +13,14 @@ export const PRIORITIES = [
   { v: 4, label: 'Low' },
 ] as const;
 export const BUCKETS = {
-  always: { label: 'Always', fallback: [] },
-  focus: { label: 'Focus', fallback: [] },
-  exercise: { label: 'Exercise', fallback: [] },
-  hone: { label: 'Hone', fallback: ['learn', 'fresh'] },
-  learn: { label: 'Learn', fallback: ['fresh', 'hone'] },
-  fresh: { label: 'New', fallback: ['learn', 'hone'] },
+  always: { label: 'Always' },
+  focus: { label: 'Focus' },
+  exercise: { label: 'Exercise' },
+  again: { label: 'Working on' }, // (tunes: their cards say more, see nextup.ts)
+  back: { label: 'Coming back' },
+  fresh: { label: 'New' },
 } as const;
-export const BUCKET_ORDER = { always: -1, focus: 0, exercise: 1, hone: 2, learn: 3, fresh: 4 };
+export const BUCKET_ORDER = { always: -1, focus: 0, exercise: 1, again: 2, back: 3, fresh: 4 };
 export const PRIORITY_WEIGHTS = {
   off: [1, 1, 1, 1],
   some: [3, 2, 1.4, 1],
@@ -49,9 +49,12 @@ export const TRANSPOSITIONS = {
 // What earlier versions saved (by key, not instrument): the likeliest instrument for each.
 export const LEGACY_INSTRUMENTS: Record<string, keyof typeof TRANSPOSITIONS> = { bb: 'tenor', eb: 'alto', f: 'horn' };
 
-// Spaced repetition: starting and maximum review interval (days) per familiarity level.
-export const BASE_INTERVAL: Record<Level, number> = { 0: 1, 1: 2, 2: 4, 3: 7 };
-export const MAX_INTERVAL: Record<Level, number> = { 0: 14, 1: 30, 2: 45, 3: 90 };
+// What comes next, as picked in the wrap-up (see nextup.ts).
+export const NEXT = [
+  { v: 'again', label: 'Again' },
+  { v: 'week', label: 'Next week' },
+  { v: 'rest', label: 'Rest' },
+] as const;
 export const RATINGS = [
   { v: 'rough', label: 'Rough' },
   { v: 'ok', label: 'OK' },
@@ -87,10 +90,10 @@ export const CYCLE_OF_FOURTHS = [0, 5, 10, 3, 8, 1, 6, 11, 4, 9, 2, 7];
 
 export const DEFAULT_SETTINGS: Settings = {
   exercises: 2,
-  tunes: 4, // tunes a day: focus ones (up to half, taking turns), the rest by priority, mixing the groups
+  tunes: 4, // tunes a day: what you're working on, then ones coming back and new ones
   priority: 'some',
   newKeys: 'mastered', // 'mastered' | 'proficient' | 'never'
-  newTunes: 'some', // 'fewer' | 'some' | 'more': new tunes' pull for a place (×0.5, ×1, ×2)
+  newTunes: 'some', // 'fewer' | 'some' | 'more': how often a free place goes to a new tune
   instruments: ['c'], // transpositions you play, in toggle order
   view: 'c', // transposition keys are currently shown in
   listen: 'apple', // service recording links open in
@@ -98,5 +101,5 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: 'piano', // notation playback (see sounds.js)
   swing: 'straight', // notation playback feel
   exerciseFocus: 'own', // own | day (see plan.js)
-  tuneOrder: 'mixed', // mixed | group: today's tunes in a random order, or hone → learn → new
+  tuneOrder: 'mixed', // mixed | group: today's tunes in a random order, or working on → coming back → new
 };

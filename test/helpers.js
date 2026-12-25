@@ -11,7 +11,7 @@ export function freezeToday(day = TODAY) {
 let n = 0;
 export function tune(over = {}) {
   n++;
-  return { id: `t${n}`, type: 'tune', name: `Tune ${n}`, style: 'Standard', priority: 3, level: null, keys: [], notes: '', ivl: null, due: null, ...over };
+  return { id: `t${n}`, type: 'tune', name: `Tune ${n}`, style: 'Standard', priority: 3, level: null, keys: [], notes: '', ...over };
 }
 
 export function setState(items, { log = [], plan = null, settings = {} } = {}) {
@@ -20,5 +20,5 @@ export function setState(items, { log = [], plan = null, settings = {} } = {}) {
 }
 
 export function entry(itemId, date, over = {}) {
-  return { id: `${itemId}-${date}-${Math.random()}`, itemId, date, at: Date.parse(`${date}T12:00:00`), key: null, rating: 'ok', prev: {}, ...over };
+  return { id: `${itemId}-${date}-${Math.random()}`, itemId, date, at: Date.parse(`${date}T12:00:00`), key: null, rating: 'ok', ...over };
 }

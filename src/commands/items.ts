@@ -214,8 +214,8 @@ function create(t: Item, a: ItemFields & { add_to_today?: boolean }, note: (s: s
   return { created: t.id, name: t.name };
 }
 const blank = {
-  tune: (): Tune => ({ id: uid(), type: 'tune', name: '', style: 'Standard', keys: [], notes: '', mine: true, priority: 2, level: 0, focus: false, ivl: null, due: null }),
-  exercise: (): Exercise => ({ id: uid(), type: 'exercise', name: '', category: 'pattern', keyMode: 'weak', keysPerSession: 2, keys: [], abc: '', meter: '4/4', vary: null, notes: '', priority: 2, level: 0, focus: false, ivl: null, due: null }),
+  tune: (): Tune => ({ id: uid(), type: 'tune', name: '', style: 'Standard', keys: [], notes: '', mine: true, priority: 2, level: 0, focus: false }),
+  exercise: (): Exercise => ({ id: uid(), type: 'exercise', name: '', category: 'pattern', keyMode: 'weak', keysPerSession: 2, keys: [], abc: '', meter: '4/4', vary: null, notes: '', priority: 2, level: 0, focus: false }),
 };
 /** A new tune or exercise, to fill in (in its sheet) before it's added: blank.tune(), blank.exercise(). */
 export { blank };

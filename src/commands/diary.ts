@@ -73,7 +73,7 @@ export const updateNote = command<UpdateInput>({
     }
     if (media) { e.media = media; did.push('recordings'); }
     if (done != null) { e.done = done; did.push(done ? 'done' : 'not done'); }
-    if (!e.flag) e.done = false;
+    if (!e.flag && !e.wrap) e.done = false;
     note(done && did.length === 1 ? `Marked done: ${short(e.text)}` : `Note ${short(e.text)}: ${did.join(', ')}`);
     return { updated: e.id };
   },

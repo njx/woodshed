@@ -51,6 +51,7 @@ const TOOL_LABELS: Record<string, (input: any) => string> = {
   get_practice_stats: () => 'Checked your practice stats',
   get_history: () => 'Looked back over your practice',
   get_diary: () => 'Read your diary',
+  get_wrap_up: () => 'Looked at today’s wrap-up',
   report_unsupported: () => 'Noted a request for later',
   suggest_improvement: () => 'Noted an idea for the app',
 };

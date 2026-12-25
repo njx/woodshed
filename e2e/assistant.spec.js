@@ -1,7 +1,7 @@
 import { test, expect } from './app.js';
 import { message, connect } from './claude.js';
 
-const search = { query: null, type: 'tune', levels: ['familiar'], style: null, key: null, due_only: null, focus_only: null, not_played_in_days: null, sort: 'priority', limit: 5 };
+const search = { query: null, type: 'tune', levels: ['familiar'], style: null, key: null, focus_only: null, not_played_in_days: null, sort: 'priority', limit: 5 };
 
 async function mockApi(page) {
   const api = { requests: [], badKey: false, error: null };

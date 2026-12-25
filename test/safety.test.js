@@ -77,10 +77,10 @@ describe('checking imported data', () => {
     expect(ex).toMatchObject({ priority: 2, keyMode: 'weak', category: 'other', keys: [3], tempo: null });
     expect(t).toMatchObject({ keys: [12], level: 0 });
     expect(s.log).toHaveLength(1); // the entry without a date is dropped
-    expect(s.log[0]).toMatchObject({ rating: null, bpm: null, prev: { ivl: null, due: null } });
+    expect(s.log[0]).toMatchObject({ rating: null, bpm: null });
     expect(s.diary[0].id).toMatch(/^[\w-]+$/);
     expect(s.diary[0]).toMatchObject({ flag: null, itemId: null, media: [{ id: 'c1', kind: 'audio' }] });
-    expect(s.plan.items).toEqual([expect.objectContaining({ itemId: 'ok1', bucket: 'learn' })]);
+    expect(s.plan.items).toEqual([expect.objectContaining({ itemId: 'ok1', bucket: 'back' })]);
     expect(s.settings).toMatchObject({ instruments: ['tenor'], view: 'tenor', exercises: 2 });
   });
 

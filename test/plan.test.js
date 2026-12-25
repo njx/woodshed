@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { store } from '../src/store.js';
-import { buildPlan, chooseKey, ensurePlan, itemStatus, syncFocus, weightFor } from '../src/plan.js';
+import { buildPlan, chooseKey, ensurePlan, itemStatus, syncFocus } from '../src/plan.js';
 import { exec } from '../src/commands/core.js';
 import { updateItem, removeFromToday, swapInToday } from '../src/commands/index.js';
 import { itemStats, markPlayed } from '../src/practice.js';
@@ -27,68 +27,33 @@ describe('daily set', () => {
     expect(new Set(plan.items.map((i) => i.itemId)).size).toBe(4);
   });
 
-  it('mixes the groups: rarely two from one while another has tunes, and each comes up across days', () => {
-    let doubled = 0;
-    const seen = { hone: 0, learn: 0, fresh: 0 };
-    for (let n = 0; n < 60; n++) {
-      setState(library(), { settings: { tunes: 2 } });
+  // How often the one free place goes to a new tune, out of 600.
+  const newShare = (items, settings) => {
+    let n = 0;
+    for (let i = 0; i < 600; i++) {
+      setState(items, { settings: { tunes: 1, ...settings } });
       buildPlan();
-      const b = buckets(store.state.plan);
-      if (b[0] === b[1]) doubled++;
-      for (const x of b) seen[x]++;
+      if (buckets(store.state.plan)[0] === 'fresh') n++;
     }
-    expect(doubled).toBeLessThan(15);
-    for (const n of Object.values(seen)) expect(n).toBeGreaterThan(15);
-  });
+    return n;
+  };
 
-  it('a group that’s come up the last few days pulls less', () => {
+  it('a critical new tune gets in sooner', () => {
     const items = library();
-    const log = ['2026-09-30', '2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05'].flatMap((d) => items.filter((t) => t.level >= 2).slice(0, 2).map((t) => entry(t.id, d)));
-    let hone = 0;
-    for (let n = 0; n < 120; n++) {
-      setState(items, { log, settings: { tunes: 1, priority: 'off' } });
-      buildPlan();
-      if (buckets(store.state.plan)[0] === 'hone') hone++;
-    }
-    expect(hone).toBeLessThan(25); // (40 if all pulled the same)
+    const before = newShare(items, { priority: 'strong' });
+    items[17].priority = 1;
+    expect(newShare(items, { priority: 'strong' })).toBeGreaterThan(before + 100);
   });
 
-  it('goes by priority: a group with a critical tune pulls harder', () => {
-    const items = library();
-    items[17].priority = 1; // a new tune, critical
-    let fresh = 0;
-    for (let n = 0; n < 120; n++) {
-      setState(items, { settings: { tunes: 1, priority: 'strong' } });
-      buildPlan();
-      if (buckets(store.state.plan)[0] === 'fresh') fresh++;
-    }
-    expect(fresh).toBeGreaterThan(60); // (40 if all pulled the same)
+  it('a free place goes to a new tune about one time in four, or as Settings → New tunes says', () => {
+    const share = (newTunes) => newShare(library(), { priority: 'off', newTunes });
+    const some = share('some');
+    expect(some).toBeGreaterThan(110); expect(some).toBeLessThan(190); // (about 150)
+    expect(share('more')).toBeGreaterThan(250); // (about 300)
+    expect(share('fewer')).toBeLessThan(110); // (about 72)
   });
 
-  it('a tune you know but haven’t played here counts as well overdue: it gets in ahead of one played lately', () => {
-    const lately = tune({ level: 1, ivl: 2 }); // played 3 days ago, on a 2-day interval
-    const untouched = tune({ level: 1 });
-    setState([lately, untouched], { log: [entry(lately.id, '2026-10-03')] });
-    const stats = itemStats();
-    // (3× overdue: weight 3^1.5 ≈ 5.2; 1.5× overdue: ≈ 1.8)
-    expect(weightFor(untouched, stats, 'learn')).toBeGreaterThan(2.5 * weightFor(lately, stats, 'learn'));
-  });
-
-  it('New tunes: More leans the mix toward tunes you don’t know yet, Fewer away from them', () => {
-    const share = (newTunes) => {
-      let n = 0;
-      for (let i = 0; i < 600; i++) {
-        setState(library(), { settings: { tunes: 1, priority: 'off', newTunes } });
-        buildPlan();
-        if (buckets(store.state.plan)[0] === 'fresh') n++;
-      }
-      return n;
-    };
-    expect(share('more')).toBeGreaterThan(255); // (about 300 of 600: twice the pull; alike, 200)
-    expect(share('fewer')).toBeLessThan(160); // (about 120)
-  });
-
-  it('gives focus tunes up to half the places (rounded up), taking turns; the rest go to the groups', () => {
+  it('gives focus tunes all but one of the places, taking turns', () => {
     const items = library();
     for (const i of [0, 7, 13]) items[i].focus = true;
     const focusIn = (tunes) => {
@@ -97,7 +62,7 @@ describe('daily set', () => {
       expect(store.state.plan.items).toHaveLength(tunes);
       return buckets(store.state.plan).filter((b) => b === 'focus').length;
     };
-    expect(focusIn(4)).toBe(2);
+    expect(focusIn(4)).toBe(3);
     expect(focusIn(3)).toBe(2);
     expect(focusIn(2)).toBe(1);
     expect(focusIn(1)).toBe(1);
@@ -118,14 +83,14 @@ describe('daily set', () => {
       buildPlan();
       seen.add(buckets(store.state.plan).join());
     }
-    expect(seen.size).toBeGreaterThan(1); // not always hone first
+    expect(seen.size).toBeGreaterThan(1); // not always the same one first
     const order = store.state.plan.items.map((i) => i.itemId);
     ensurePlan();
     syncFocus();
     expect(store.state.plan.items.map((i) => i.itemId)).toEqual(order);
   });
 
-  it('fills from other groups when one runs out', () => {
+  it('fills up with new ones when there are no others', () => {
     setState([tune({ level: 2 }), ...Array.from({ length: 5 }, () => tune({ level: 0 }))]);
     buildPlan();
     expect(store.state.plan.items).toHaveLength(4);
@@ -162,15 +127,10 @@ describe('daily set', () => {
     expect(store.state.plan.items).toHaveLength(4);
   });
 
-  it('prefers overdue tunes over ones just reviewed', () => {
-    const fresh = tune({ level: 2, ivl: 10 });
-    const stale = tune({ level: 2, ivl: 2 });
-    setState([fresh, stale], {
-      log: [entry(fresh.id, '2026-10-05'), entry(stale.id, '2026-09-20')],
-      settings: { tunes: 1 },
-    });
-    const picks = Array.from({ length: 50 }, () => { buildPlan(); return store.state.plan.items[0].itemId; });
-    expect(picks.filter((id) => id === stale.id).length).toBeGreaterThan(45);
+  it('prefers one whose rest is up to one still resting', () => {
+    const resting = tune({ level: 2 }), rested = tune({ level: 2 });
+    setState([resting, rested], { log: [entry(resting.id, '2026-10-03'), entry(rested.id, '2026-09-10')], settings: { tunes: 1 } });
+    for (let i = 0; i < 20; i++) { buildPlan(); expect(store.state.plan.items[0].itemId).toBe(rested.id); }
   });
 });
 

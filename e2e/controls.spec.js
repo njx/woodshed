@@ -296,19 +296,19 @@ test('an exercise in today’s set changed to No key: its card and notation lose
 test('a warm-up for a tune: Pick for me adds the next one @narrow', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
-  await page.fill('#q', 'Autumn Leaves');
-  await page.locator('.row', { hasText: 'Autumn Leaves' }).first().click();
+  await page.fill('#q', 'Solar');
+  await page.locator('.row', { hasText: 'Solar' }).first().click();
   await page.click('#add-today');
   await ui.backdrop();
   await ui.tab('today');
-  const tune = page.locator('.card', { has: page.locator('h2', { hasText: /^Autumn Leaves$/ }) });
+  const tune = page.locator('.card', { has: page.locator('h2', { hasText: /^Solar$/ }) });
   await tune.locator('[data-add-warm]').click();
   await page.click('#pick-for-me');
-  await expect(page.locator('#toast')).toContainText(/Added .+ before Autumn Leaves/);
-  await expect(page.locator('.card', { hasText: 'for Autumn Leaves' })).toHaveCount(1);
+  await expect(page.locator('#toast')).toContainText(/Added .+ before Solar/);
+  await expect(page.locator('.card', { hasText: 'for Solar' })).toHaveCount(1);
   await expect.poll(async () => {
     const { state } = await ui.saved();
-    const t = state.items.find((x) => x.name === 'Autumn Leaves');
+    const t = state.items.find((x) => x.name === 'Solar');
     return state.plan.items.filter((i) => i.warmup === t.id).length;
   }).toBe(1);
 });

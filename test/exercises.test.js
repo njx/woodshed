@@ -76,7 +76,7 @@ describe('exercises in the daily set', () => {
     for (const i of plan.slice(0, 2)) expect(i.keys).toHaveLength(3);
   });
 
-  it('focus exercises take up to half the exercises (rounded up), taking turns', () => {
+  it('focus exercises take all but one of the places, taking turns', () => {
     const items = [
       ...Array.from({ length: 3 }, () => exercise({ focus: true })),
       ...Array.from({ length: 4 }, () => exercise()),
@@ -88,7 +88,7 @@ describe('exercises in the daily set', () => {
       return store.state.plan.items.filter((i) => i.bucket === 'focus').length;
     };
     expect(focusIn(2)).toBe(1);
-    expect(focusIn(4)).toBe(2);
+    expect(focusIn(4)).toBe(3);
     expect(focusIn(1)).toBe(1);
   });
 
@@ -141,7 +141,7 @@ describe('upgrading mid-day', () => {
       plan: { date: TODAY, items: [{ itemId: t.id, bucket: 'learn', key: null }], skipped: [], focusSkipped: [] },
     });
     ensurePlan();
-    expect(store.state.plan.items.map((i) => i.bucket)).toEqual(['exercise', 'exercise', 'learn']);
+    expect(store.state.plan.items.map((i) => i.bucket)).toEqual(['exercise', 'exercise', 'back']);
     store.state.plan.items.splice(0, 1); // e.g. you skip one
     ensurePlan();
     expect(store.state.plan.items).toHaveLength(2);

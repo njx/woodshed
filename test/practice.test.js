@@ -1,66 +1,22 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { store } from '../src/store.js';
-import { schedule, overdue, isDue, itemStats, markPlayed, unmarkPlayed, rate, setLevel, levelSuggestion } from '../src/practice.js';
+import { markPlayed, unmarkPlayed, rate, setLevel, levelSuggestion } from '../src/practice.js';
 import { freezeToday, tune, setState, entry, TODAY } from './helpers.js';
 
 beforeEach(() => freezeToday());
 afterEach(() => vi.useRealTimers());
 
-describe('spaced repetition', () => {
-  it('starts at the base interval for the level, longer when solid, tomorrow when rough', () => {
-    const t = tune({ level: 2 }); // proficient: base 4 days
-    schedule(t, 'ok', {});
-    expect(t.ivl).toBe(4);
-    expect(t.due).toBe('2026-10-10');
-    schedule(t, 'solid', {});
-    expect(t.ivl).toBe(6);
-    schedule(t, 'rough', { ivl: 20 });
-    expect(t.ivl).toBe(1);
-  });
-
-  it('grows the interval on later sessions and caps it per level', () => {
-    const t = tune({ level: 1 }); // familiar: base 2, max 30
-    schedule(t, 'ok', { ivl: 10 });
-    expect(t.ivl).toBe(16);
-    schedule(t, 'solid', { ivl: 10 });
-    expect(t.ivl).toBe(25);
-    schedule(t, 'solid', { ivl: 20 });
-    expect(t.ivl).toBe(30);
-  });
-
-  it('measures how overdue an item is', () => {
-    const a = tune({ level: 2, ivl: 4 });
-    const b = tune({ level: 2 });
-    setState([a, b], { log: [entry(a.id, '2026-09-28')] });
-    const stats = itemStats();
-    expect(overdue(a, stats)).toBe(2); // 8 days on a 4-day interval
-    expect(overdue(b, stats)).toBe(3); // never played counts as well overdue
-  });
-
-  it('counts rated items whose review date has come as due', () => {
-    const due = tune({ level: 1, due: '2026-10-05' });
-    const later = tune({ level: 1, due: '2026-10-09' });
-    const fresh = tune({ level: 1 });
-    const unrated = tune({ level: null });
-    setState([due, later, fresh, unrated]);
-    const stats = itemStats();
-    expect([due, later, fresh, unrated].map((t) => isDue(t, stats))).toEqual([true, false, true, false]);
-  });
-});
-
 describe('logging', () => {
-  it('marking played schedules the next review; unmarking restores it', () => {
-    const t = tune({ level: 2, ivl: 8, due: '2026-10-06' });
+  it('marks played, rates, and takes it back', () => {
+    const t = tune({ level: 2 });
     setState([t]);
     markPlayed(t.id, { key: 3 });
     expect(store.state.log).toHaveLength(1);
     expect(store.state.log[0]).toMatchObject({ itemId: t.id, date: TODAY, key: 3, rating: 'ok' });
-    expect(t.ivl).toBe(13);
     rate(t.id, 'rough');
-    expect(t.ivl).toBe(1);
+    expect(store.state.log[0].rating).toBe('rough');
     unmarkPlayed(t.id);
     expect(store.state.log).toHaveLength(0);
-    expect(t).toMatchObject({ ivl: 8, due: '2026-10-06' });
   });
 
   it('only logs an item once per day', () => {

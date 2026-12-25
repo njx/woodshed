@@ -46,13 +46,13 @@ const CHOICES: { [K in ChoiceKey]: Choice<K> } = {
   },
   priority: {
     setting: 'priority', label: 'Priority matters', title: 'How much should priority matter?',
-    help: 'Tunes are picked mostly by when they’re due for review. Each time you play one and rate it, its next review is pushed further out — “Solid” pushes it further, “Rough” brings it back tomorrow. Priority tips the balance among tunes that are due.',
+    help: 'What you’re working on stays in the set anyway. When there’s a free place, priority tips the balance among what’s ready to come back, and among new ones.',
     options: [['off', 'Not at all'], ['some', 'Some'], ['strong', 'A lot']],
   },
   newTunes: {
     setting: 'newTunes', label: 'New tunes', title: 'How often should new tunes come up?',
-    help: 'Each day’s tunes mix ones to hone, ones you’re learning and ones you don’t know yet. This leans that mix toward new tunes, or away from them.',
-    options: [['fewer', 'Less often', 'Mostly tunes you know'], ['some', 'Some', 'A new one most days'], ['more', 'More often', 'New tunes about twice as often']],
+    help: 'What you’re working on comes first. When there’s a free place in the set, it goes to a tune coming back, or now and then to one you don’t know yet.',
+    options: [['fewer', 'Less often', 'About one free place in eight'], ['some', 'Some', 'About one in four'], ['more', 'More often', 'About half']],
   },
   newKeys: {
     setting: 'newKeys', label: 'Other keys for', title: 'Practice in other keys for',
@@ -147,10 +147,10 @@ export class SettingsView extends View {
       </section>
 
       <section class="panel">
-        <ws-heading label="Daily mix" help="Focus exercises and tunes come first, up to half of each, taking turns (least recently played first); then the most pressing of the rest, by priority and how overdue they are, mixing the kinds of exercise (Always exercises are extra, every day), and tunes to hone (proficient &amp; mastered), to learn (familiar) and new ones, from day to day. Changes apply to tomorrow’s set, or tap <b>Rebuild today’s set</b>."></ws-heading>
-        ${stepper('exercises', 'Exercises', 'Focus exercises first, up to half')}
-        ${stepper('tunes', 'Tunes', 'Focus tunes first, up to half')}
-        <div class="setting"><div><b>Tune order</b><span>Mixed up each day, or hone, then learn, then new</span></div>
+        <ws-heading label="Daily mix" help="What you’re working on comes first, all of it: what you said to play again in the last wrap-up, or what it filled in for you. Then any Focus ones, and in the places left, things coming back after a rest and now and then a new one. Always exercises are extra, every day. Changes apply to tomorrow’s set, or tap <b>Rebuild today’s set</b>."></ws-heading>
+        ${stepper('exercises', 'Exercises', 'What you’re working on, then others')}
+        ${stepper('tunes', 'Tunes', 'What you’re working on, then others')}
+        <div class="setting"><div><b>Tune order</b><span>Mixed up each day, or working on, then coming back, then new</span></div>
           ${seg('tuneOrder', [['mixed', 'Mixed'], ['group', 'By group']])}</div>
         <button class="ghost-btn" id="rebuild" @click=${() => { if (perform(cmd.newSet, {}, { quiet: true })) { goTo('today'); toast('Today’s set rebuilt'); } }}>${raw(ICON.shuffle)}<span>Rebuild today’s set</span></button>
       </section>

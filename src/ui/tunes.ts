@@ -1,7 +1,8 @@
 import { store } from '../store.js';
 import { ago } from '../dates.js';
 import { alphabetical, sortName } from '../util.js';
-import { itemStats, isDue } from '../practice.js';
+import { itemStats } from '../practice.js';
+import { beenAWhile, focusPlaces } from '../nextup.js';
 import { ICON, ui, saveUi, keysText, switchView, attachSwipe, perform, toast, type SwipeCard } from './shell.js';
 import { inToday, onlyWithTunes } from '../plan.js';
 import { pickTune } from './pickers.js';
@@ -49,9 +50,10 @@ export function tuneRow(t: Tune, stats: Stats): TemplateResult {
       <span class="row-sub">${keys ? html`<span class="row-key">${keys}</span> · ` : nothing}${t.style} · ${ago(s?.last)}${s?.count ? ` · ${s.count}×` : ''}</span>`,
   html`${pips(t.level)}${priBadge(t.priority)}`);
 }
+const awhile = (t: Item, s: Stats) => beenAWhile(t, s.get(t.id)?.last);
 export const FILTERS: Filter<Tune>[] = [
   { id: 'all', label: 'All', fn: () => true },
-  { id: 'due', label: 'Due', fn: isDue },
+  { id: 'while', label: 'Been a while', fn: awhile },
   { id: 'focus', label: 'Focus', fn: (t) => t.focus },
   { id: 'on', label: 'On', fn: (t) => !t.focus && !t.off },
   { id: 'off', label: 'Off', fn: (t) => t.off },
@@ -74,7 +76,7 @@ const SORTS: Record<string, { label: string; fn: (a: Item, b: Item, s: Stats) =>
 
 const EXERCISE_FILTERS: Filter<Exercise>[] = [
   { id: 'all', label: 'All', fn: () => true },
-  { id: 'due', label: 'Due', fn: isDue },
+  { id: 'while', label: 'Been a while', fn: awhile },
   { id: 'always', label: 'Always', fn: (t) => t.always },
   { id: 'focus', label: 'Focus', fn: (t) => t.focus },
   { id: 'on', label: 'On', fn: (t) => !t.always && !t.focus && !t.off && !t.fromTune },
@@ -127,7 +129,7 @@ export class LibraryView extends View {
       .sort((a, b) => (SORTS[ui.sort] || SORTS.priority).fn(a, b, stats));
     // How many are focused, next to the Focus filter (more than a day's worth take turns).
     const focused = items.filter((t) => t.focus).length;
-    const max = Math.ceil(store.state.settings[exercises ? 'exercises' : 'tunes'] / 2);
+    const max = focusPlaces(kind);
     const focusCount = focused ? html` <span class="count ${focused > max ? 'over' : ''}" title=${focused > max ? `${max} a day, taking turns` : ''}>${focused}</span>` : nothing;
     const view = TRANSPOSITIONS[store.state.settings.view];
     const multi = store.state.settings.instruments.length > 1;

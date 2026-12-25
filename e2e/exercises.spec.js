@@ -446,7 +446,7 @@ test('an exercise that only goes with a tune: not in a key on its own; it goes i
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
-  await page.locator('#tune-list .row', { hasText: 'Cross-arpeggios' }).click();
+  await page.locator('#tune-list .row', { hasText: 'Bebop dominant scale' }).click();
   await expect(page.locator('#add-today')).toHaveText('Add to today’s set');
   await ui.setting('use');
   await page.click('.sub-panel [data-field="use"] [data-v="tunes"]');
@@ -454,17 +454,17 @@ test('an exercise that only goes with a tune: not in a key on its own; it goes i
   await ui.panelDone();
   await expect(page.locator('[data-open="use"] .set-value')).toHaveText('With a tune');
   await expect(page.locator('.sheet [data-open="keys"]')).toHaveCount(0); // (a tune's keys)
-  await expect.poll(async () => (await ui.saved()).state.items.find((x) => x.name === 'Cross-arpeggios').tunesOnly).toBe(true);
+  await expect.poll(async () => (await ui.saved()).state.items.find((x) => x.name === 'Bebop dominant scale').tunesOnly).toBe(true);
   // Its button picks the tune, and it goes in before it.
   await expect(page.locator('#add-today')).toHaveText('Try it through a tune…');
   await page.click('#add-today');
   await page.fill('#pick-q', 'blue bossa');
   await page.locator('.pick-list [data-pick]:visible').click();
-  await expect(page.locator('#toast')).toContainText('with Cross-arpeggios before it');
+  await expect(page.locator('#toast')).toContainText('with Bebop dominant scale before it');
   await ui.backdrop();
   // Swiped in the library: the same.
   await ui.tab('tunes');
-  await page.fill('#q', 'Cross-arpeggios');
+  await page.fill('#q', 'Bebop dominant scale');
   await ui.swipe(page.locator('#tune-list .row').first(), 160);
   await expect(page.locator('#pick-q')).toBeVisible();
 });

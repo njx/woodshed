@@ -3,7 +3,7 @@ import { BUCKETS, RATINGS, SHIFTS, LEVELS, TRANSPOSITIONS, CATEGORIES } from '..
 import { dateStr, niceDate } from '../dates.js';
 import {
   itemStats, itemById, planEntry, isPlanItemPlayed, playTempo,
-  levelSuggestion, overdue,
+  levelSuggestion,
 } from '../practice.js';
 import { ensurePlan } from '../plan.js';
 import {
@@ -13,7 +13,7 @@ import {
 import * as cmd from '../commands/index.js';
 import { tuneRow } from './tunes.js';
 import { openItem } from './item.js';
-import { rememberPanel, openNote } from './diary.js';
+import { rememberPanel, lastTimePanel, openNote } from './diary.js';
 import { openPracticeTime } from './timesheet.js';
 import { pickWarmup } from './pickers.js';
 import { openRecorder } from './recorder.js';
@@ -26,6 +26,8 @@ import { metronome } from '../metronome.js';
 import { tuner } from '../tuning.js';
 import { writtenName } from '../pitch.js';
 import { tempoSuggestion, tempoByKey, keyTempo } from '../tempo.js';
+import { standings } from '../nextup.js';
+import { openWrapUp, canWrapUp } from './wrapup.js';
 import './extimer.js';
 import { canRecord } from '../media.js';
 import { chartFor } from '../charts.js';
@@ -50,6 +52,7 @@ export class TodayView extends View {
     ensurePlan();
     const plan = state.plan!;
     const stats = itemStats();
+    const ask = standings({ beforeToday: true });
     const items = plan.items.filter((it) => itemById(it.itemId));
     const done = items.filter((it) => isPlanItemPlayed(it)).length;
     const today = dateStr();
@@ -66,10 +69,14 @@ export class TodayView extends View {
       </header>
       <ws-timer></ws-timer>
       ${state.settings.instrumentsChosen ? nothing : welcome()}
+      ${lastTimePanel()}
       ${rememberPanel()}
       ${items.length ? nothing : html`<p class="empty">No tunes yet. Add some on the Tunes tab.</p>`}
-      <ul class="cards">${repeat(plan.items.filter((it) => itemById(it.itemId)), (it) => it.pid, (it) => html`<ws-card .item=${it} .stats=${stats}></ws-card>`)}</ul>
-      <button class="ghost-btn" id="more" @click=${() => this.oneMore()}>${raw(ICON.plus)}<span>One more tune</span></button>
+      <ul class="cards">${repeat(plan.items.filter((it) => itemById(it.itemId)), (it) => it.pid, (it) => html`<ws-card .item=${it} .stats=${stats} .ask=${ask}></ws-card>`)}</ul>
+      <div class="set-btns">
+        <button class="ghost-btn" id="more" @click=${() => this.oneMore()}>${raw(ICON.plus)}<span>One more tune</span></button>
+        ${canWrapUp() ? html`<button class="ghost-btn" id="wrap-up" @click=${openWrapUp}>${raw(ICON.check)}<span>Wrap up</span></button>` : nothing}
+      </div>
       ${extras.length ? html`
         <h3 class="section-label">Also played today</h3>
         <ul class="list" @click=${(e: Event) => {
@@ -153,6 +160,7 @@ export const swapInToday = (item: PlanItem): void => { perform(cmd.swapInToday, 
 export class Card extends View {
   @property({ attribute: false }) item!: PlanItem;
   @property({ attribute: false }) stats!: Map<Id, ItemStats>;
+  @property({ attribute: false }) ask!: ReturnType<typeof standings>;
   @state() private opened = false;
   private swiping = false;
 
@@ -160,7 +168,6 @@ export class Card extends View {
     const it = this.item;
     const t = itemById(it.itemId);
     if (!t) return nothing; // (deleted: its card is on its way out)
-    const s = this.stats.get(t.id);
     const entry = planEntry(it);
     const played = !!entry;
     // The key (or, once played, the rating) beside the ✓; with neither, the name is.
@@ -168,7 +175,10 @@ export class Card extends View {
       ? html`<div class="rating" role="group" aria-label="How did it go?">${RATINGS.map((r) => html`<button class=${entry.rating === r.v ? 'on' : ''} data-v=${r.v} @click=${(e: Event) => this.rate(e, r.v)}>${r.label}</button>`)}</div>`
       : keyChip(it, t);
     const name = html`<h2>${t.name}</h2>`;
-    const late = !played && (it.bucket === 'hone' || it.bucket === 'learn') && s?.count && overdue(t, this.stats) >= 1.5;
+    // How it came to be in the set, first (after Focus).
+    const why = it.warmup || it.bucket === 'always' ? '' : this.ask(t).label;
+    const own = !!why && it.bucket !== 'focus';
+    const about = it.warmup ? `for ${itemById(it.warmup)?.name || 'a tune'}` : t.type === 'exercise' ? (t.category === 'other' ? 'Exercise' : CATEGORIES[t.category]) : t.style;
     return html`
     <li class="card-wrap">
       <div class="swipe-bg" aria-hidden="true">
@@ -178,9 +188,8 @@ export class Card extends View {
         <button class="sa-${a}" data-act=${n} tabindex="-1" @click=${(e: Event) => { e.stopPropagation(); closeSwipes(); fn(); }}>${raw(a === 'swap' ? ICON.swap : ICON.skip)}<span>${a === 'swap' ? 'Swap' : 'Remove'}</span></button>`)}</div>`}
       <article class="card b-${it.bucket} ${played ? 'done' : ''}" data-item-id=${t.id} tabindex="0" aria-expanded=${String(this.opened)} @click=${(e: Event) => this.tap(e)}>
         <div class="card-top">
-          <span class="bucket"><i></i>${it.warmup ? 'Warm-up' : BUCKETS[it.bucket].label}</span>
-          <span class="style">${it.warmup ? `for ${itemById(it.warmup)?.name || 'a tune'}` : t.type === 'exercise' ? CATEGORIES[t.category] || '' : t.style}</span>
-          ${late ? html`<em class="late">overdue</em>` : nothing}
+          <span class="bucket"><i></i>${it.warmup ? 'Warm-up' : own ? why : BUCKETS[it.bucket].label}</span>
+          <span class="style">${[about, !own && why].filter(Boolean).join(' · ')}</span>
           ${priBadge(t.priority)}
           <span class="card-tools">${t.type === 'exercise' && !it.warmup ? html`<ws-ex-timer-chip .item=${t}></ws-ex-timer-chip>` : nothing}${t.id === LONG_TONES ? this.toneChip() : nothing}${this.noteChip(t)}${this.recChip(t)}${this.tempoChip(t, it)}</span>
         </div>
@@ -345,7 +354,7 @@ export class Timer extends View {
     const gap = g ? html`<button class="pill-btn" id="pt-gap" aria-label="Add to earlier session (counting the ${fmtDuration(g.ms)} between)" @click=${() => { countGap(); cmd.dataChanged(); render(); }}>${raw(ICON.plus)}Add to earlier session</button>` : nothing;
     if (running()) {
       return bar('on', html`<span class="pt-dot" aria-hidden="true"></span>Practicing · <b id="pt-clock">${fmtClock(total)}</b> today`,
-        html`${gap}<button class="pill-btn" id="pt-end" aria-label="End practice" @click=${() => perform(cmd.endPractice, {})}>${raw(ICON.stop)}End</button>`);
+        html`${gap}<button class="pill-btn" id="pt-end" aria-label="End practice" @click=${() => { perform(cmd.endPractice, {}); if (canWrapUp()) openWrapUp(); }}>${raw(ICON.stop)}End</button>`);
     }
     const away = awayStop();
     if (away) {

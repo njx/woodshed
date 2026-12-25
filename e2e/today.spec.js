@@ -8,10 +8,9 @@ test('first run picks instruments and builds a set @narrow', async ({ page, ui }
   await expect(page.locator('.welcome')).toHaveCount(0);
   // Two exercises up top, then four tunes (mixed up); no warm-ups till asked for.
   await expect(page.locator('.card:not(.b-exercise)')).toHaveCount(4);
-  const buckets = await page.$$eval('.card .bucket', (bs) => bs.map((b) => b.textContent));
-  expect(buckets).toHaveLength(6);
-  expect(buckets.slice(0, 2)).toEqual(['Exercise', 'Exercise']);
-  expect(buckets).not.toContain('Warm-up');
+  const cards = await page.$$eval('.card', (cs) => cs.map((c) => [c.classList.contains('b-exercise'), c.querySelector('.bucket').textContent]));
+  expect(cards.map(([exercise]) => exercise)).toEqual([true, true, false, false, false, false]);
+  for (const [, why] of cards) expect(['New', 'Been a while']).toContain(why);
   await ui.expectNoSideScroll();
 });
 
@@ -156,7 +155,7 @@ test('tune order: mixed by default, or by group from Settings (applies to today)
   await page.click('.seg[data-setting="tuneOrder"] [data-v="group"]');
   await ui.tab('today');
   const buckets = await page.$$eval('.card:not(.b-exercise) .bucket', (b) => b.map((x) => x.textContent));
-  const rank = { Focus: 0, Hone: 1, Learn: 2, New: 3 };
+  const rank = { Focus: 0, 'Been a while': 2, New: 3 };
   expect(buckets.map((b) => rank[b])).toEqual([...buckets.map((b) => rank[b])].sort());
 });
 
@@ -192,7 +191,7 @@ test('a tune can be focus, on, or off (left out of the pool) @narrow', async ({ 
   // Focused: counted by the Focus filter.
   await row.click();
   await page.click('#item-status [data-v="focus"]');
-  await expect(page.locator('#item-status-hint')).toContainText('a few focus items a day');
+  await expect(page.locator('#item-status-hint')).toContainText('Kept in your set until you say otherwise');
   await ui.backdrop();
   await expect(page.locator('.chip[data-f="focus"] .count')).toHaveText('1');
   await ui.expectNoSideScroll();
@@ -230,7 +229,7 @@ test('cards show just the name and chips; explanations are behind ⓘ @narrow', 
   await expect(text).toBeHidden();
   await btn.click();
   await expect(text).toBeVisible();
-  await expect(text).toContainText('Focus exercises and tunes come first, up to half of each');
+  await expect(text).toContainText('What you’re working on comes first');
   await btn.click();
   await expect(text).toBeHidden();
   await ui.expectNoSideScroll();
@@ -239,17 +238,17 @@ test('cards show just the name and chips; explanations are behind ⓘ @narrow', 
 test('a tune or exercise swiped right in the library goes into today’s set (with Undo); its details have a button for it @narrow', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
-  await page.fill('#q', 'Autumn Leaves');
-  const row = page.locator('#tune-list .row', { hasText: 'Autumn Leaves' }).first();
+  await page.fill('#q', 'Solar');
+  const row = page.locator('#tune-list .row', { hasText: 'Solar' }).first();
   await expect(row.locator('.today-mark')).toHaveCount(0);
   await ui.swipe(row, 160);
-  await expect(page.locator('#toast')).toContainText('Added Autumn Leaves to today’s set');
+  await expect(page.locator('#toast')).toContainText('Added Solar to today’s set');
   await expect(row.locator('.today-mark')).toHaveCount(1);
   await expect(page.locator('.sheet')).toHaveCount(0); // (a swipe, not a tap)
   await ui.swipe(row, 160);
   await expect(page.locator('#toast')).toContainText('already in today’s set');
   await ui.tab('today');
-  await expect(page.locator('.card h2', { hasText: /^Autumn Leaves$/ })).toHaveCount(1);
+  await expect(page.locator('.card h2', { hasText: /^Solar$/ })).toHaveCount(1);
   // Undo, from the library.
   await ui.tab('tunes');
   await page.fill('#q', '');

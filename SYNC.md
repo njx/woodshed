@@ -156,7 +156,7 @@ And by kind:
 | Diary | Merge by field; if both changed the **text**, keep both, one under the other |
 | Tunes and exercises | Merge by field; same for their notes. `keyTempos` merges key by key |
 | Practice sessions | Sent when they start and end, and every few minutes between; kept in order of start (`awayStop` and `awayGap` look at the last ones). Time two devices both counted is counted once: `practicedMs` and `practicedByDay` add up lengths now, so they need to handle overlaps |
-| Wrap-ups (end of a session) | One for each session, under its id, with only the choices you changed (the rest are worked out). Merge by field, tune by tune; if both changed the note, keep both |
+| Wrap-ups (end of a session) | One for each day practiced, under its date, with only the choices you changed (the rest are worked out). Merge tune by tune. The note for next time is a diary entry |
 | The assistant's memory and ideas | Added and deleted; ideas need ids first |
 | Settings | Merge by field |
 
@@ -184,9 +184,9 @@ Settings. It should stay empty.
 
 ### Today's set
 
-How the set is picked is changing first (see “The day's set” in `IDEAS.md`), which makes this easier: **what
+How the set is picked has changed (`src/nextup.ts`), which makes this easier: **what
 you're working on is worked out from the log and the wrap-ups, not stored,** so there's no schedule to
-merge. (The review dates, `ivl` and `due`, and the log's `prev` go.)
+merge. (The review dates, `ivl` and `due`, and the log's `prev` are gone.)
 
 The app picks a set at once, and saves it. The assistant may then go over it, which can take a minute or a
 whole conversation. **Its changes are edits to the saved set,** like yours. So the slow part never holds
@@ -356,7 +356,7 @@ which must never run twice at once.
 
 ## Order of work
 
-First, the new way of picking the set (`IDEAS.md`): it takes away data that would otherwise need merging. Then:
+The new way of picking the set is in: it took away data that would otherwise have needed merging. Next:
 
 1. **Before any server:** the window lock; the `reId` fix, then fixed ids for the starting tunes and exercises;
    ids for ideas; log entry ids from their cards; overlapping practice time; the test with every field; and

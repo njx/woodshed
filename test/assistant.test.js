@@ -70,12 +70,12 @@ describe('tool definitions', () => {
 describe('reading', () => {
   it('names keys as written for the instrument being viewed', () => {
     expect(concertKey('Dm')).toBe(12); // written Dm on tenor = concert Cm
-    const res = runTool('search_library', { query: 'solar', type: null, levels: null, style: null, key: null, due_only: null, focus_only: null, not_played_in_days: null, sort: null, limit: null });
+    const res = runTool('search_library', { query: 'solar', type: null, levels: null, style: null, key: null, focus_only: null, not_played_in_days: null, sort: null, limit: null });
     expect(res.items[0]).toMatchObject({ name: 'Solar', keys: ['Dm'], level: 'familiar', priority: 'critical' });
   });
 
   it('filters by key, level and how long ago', () => {
-    const base = { query: null, type: 'tune', levels: null, style: null, key: null, due_only: null, focus_only: null, not_played_in_days: null, sort: null, limit: null };
+    const base = { query: null, type: 'tune', levels: null, style: null, key: null, focus_only: null, not_played_in_days: null, sort: null, limit: null };
     expect(runTool('search_library', { ...base, key: 'C' }).items.map((i) => i.name)).toEqual(['Stella by Starlight']); // concert B♭
     expect(runTool('search_library', { ...base, levels: ["don't know"] }).items.map((i) => i.name)).toEqual(['Naima']);
     expect(runTool('search_library', { ...base, not_played_in_days: 14 }).total).toBe(3); // never played, or Stella a month ago

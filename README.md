@@ -3,23 +3,44 @@
 A phone-friendly practice planner for working through a list of jazz tunes. It started as an
 interactive version of a "300 Tunes" spreadsheet. Ideas not built yet are in [IDEAS.md](IDEAS.md).
 
-Each day it hands you a short set of tunes to play (4 by default), mixing:
+Each day it hands you a short set of tunes (4 by default) and exercises. The idea is a few days on
+something, then a rest, then back to it for a few more. Each card says how it came to be there:
 
-- **Hone**: tunes you're proficient at or have mastered, to keep them sharp
-- **Learn**: tunes you're familiar with, to get them under your fingers
-- **New**: tunes you don't know yet
+- **Day 2**, **Day 3**…: what you're working on
+- **After 2 weeks**: something coming back after a rest
+- **Been a while**: played over two months ago, or known but not played here yet
+- **New**: a tune you don't know yet
 
-A tune or exercise is **Focus**, **On** or **Off** (at the top of its details). Focus puts it first
-in your set, taking turns, least recently played first: focus tunes and exercises take up to half the day's
-tunes and exercises (two of four; one of two). One turned on today is in today's set
-straight away. The Focus filter in the library shows how many there are. Swipe a Focus card left to skip
-it for just today. On (the default) means it can be picked for the set (and, for an exercise,
-offered as a warm-up). Off leaves it out of the pool for now, to work from a smaller set of tunes
-or exercises for a while. The library filters by each.
+### The wrap-up
+
+When you **End** practice (or tap **Wrap up** under the set), everything you played is listed with what
+comes next for it, already filled in, and why:
+
+- **Again**: in the next set. Filled in for something new or coming back, up to three days in a row, or
+  that went Rough today
+- **Next week**: back in about a week
+- **Rest**: back in its own time, about two weeks at first (longer for ones you know), and longer each time.
+  Filled in at four days in a row, or for one you know (Proficient or Mastered) that went well
+
+Change what's wrong, or nothing: skipped, it stands as filled in. Again at four days gives it three more.
+Under **⋯**, leave something out for good, or keep it in (Focus). Days are days you practiced, not calendar
+days. Always exercises aren't asked about.
+
+**For next time** is a note to yourself: what got better, what didn't, what to think about. It's at the top
+of Today when you next practice, until you tap Done or write another, and it's kept in the diary. You can
+also just tell the assistant how it went, and it fills all this in.
+
+A tune or exercise is **Focus**, **On** or **Off** (at the top of its details). Focus keeps it in your set until
+you say otherwise. It's seldom needed, as what you're working on stays in by itself; with more than all
+but one of the day's places, they take turns, least recently played first. One turned on today is in
+today's set straight away. The Focus filter in the library shows how many there are. Swipe a Focus card
+left to skip it for just today, or give it a Rest in the wrap-up. On (the default) means it can be picked
+for the set (and, for an exercise, offered as a warm-up). Off leaves it out of the pool for now, to work
+from a smaller set of tunes or exercises for a while. The library filters by each.
 
 An exercise can also be **Always**: in every day's set, however many there are, on top of the day's
-number of exercises (and of focus ones' share of it). Always exercises come first. Swipe one's card
-left to take it out for just today.
+number of exercises. Always exercises come first. Swipe one's card left to take it out for just today. (A
+daily scale workout, say, with a list of things to try in its notes.)
 
 Swipe a card **right** (or tap ✓) when you've played it, and **left** to swap in a different
 suggestion. To add a particular tune or exercise, swipe it **right** in the library (a ✓ shows it's
@@ -30,7 +51,7 @@ Ipanema* is under G.) Once it's played, rate how it went (Rough / OK / Solid) on
 A card shows just the name, its note / record / tempo buttons (small, on its top line), and its
 key beside the ✓ (with no key, the name is); how well you
 know it, when you last played it and how often are in its details. A priority badge shows only
-for critical and high priority, and "overdue" when a tune is well past its review.
+for critical and high priority.
 
 ## Exercises
 
@@ -402,31 +423,23 @@ which don't cover it. The Anthropic console has the official numbers.
 - **A practice day runs until 4am,** so a late session that crosses midnight counts as one day: the
   set, ratings, tempos and diary notes all stay with the evening you started.
 
-- **The daily mix** (Settings → Daily mix): by default 2 exercises and 4 tunes, focus ones
-  included (up to half of each, or more if there's nothing else to pick). The rest of the
-  exercises are picked the same way as the tunes, with their kind (scale, arpeggio, pattern, lick…)
-  as the group, so a day's are usually of different kinds. The rest of the tunes are picked by
-  priority and how overdue they are, mixing hone, learn and new: each place goes to a group, pulled by its most pressing tune's priority
-  (a critical one that's due pulls hardest; one played recently, hardly at all), less for each tune
-  already from that group today and
-  for each of the last few days one came up — then to a tune in it. So with two focus tunes and four
-  a day, you get the two plus two others, usually from different groups, and a different pair of
-  groups from one day to the next. The tunes come in a
-  **mixed-up order** each day (focus tunes first), or **by group** (hone, learn, new) if you prefer;
-  either way you can play them in any order.
+- **The daily mix** (Settings → Daily mix): by default 2 exercises and 4 tunes. First comes everything to be
+  played again, all of it, even if that's more than the number; then Focus ones. Any places left go to
+  what's ready to come back, or is known and hasn't been played in a good while, and now and then to
+  something new. There's luck in it, leaning to higher priority and what's been away longest for it;
+  exercises, to kinds (scale, arpeggio, pattern, lick…) not in the set yet. Something to be played again
+  that you don't get to is let go after three days practiced without it, or two weeks. The tunes come in a
+  **mixed-up order** each day (focus tunes first), or **by group** (working on, coming back, new) if you
+  prefer; either way you can play them in any order.
 
-- **Spaced repetition.** Every tune has a review interval. Playing it pushes the next review
-  further out: "OK" stretches the interval by about 1.6×, "Solid" by 2.5×, and "Rough" brings it
-  back tomorrow. Starting intervals depend on familiarity (Familiar 2 days, Proficient 4,
-  Mastered 7). Tunes that are most overdue are the most likely picks; one you know but haven't
-  played here yet counts as well overdue, so it gets in ahead of tunes you've played lately.
-- **New tunes** (Settings → Picking): how often tunes you don't know yet come up — less often,
-  some (a new one most days), or more often (about twice as often).
+- **New tunes** (Settings → Picking): how often a free place goes to a tune you don't know yet: about one in
+  four, or one in eight, or half. A critical one gets in sooner.
 - **Familiarity changes.** You set how well you know a tune in its detail sheet. After you play a
   tune, its card suggests a change when your ratings point that way: up a level after 3 Solid
   sessions in a row, down after 2 Rough ones (counting only sessions since the level last
   changed).
-- **Priority** (Critical / High / Medium / Low) tips the balance among tunes that are due. You can
+- **Priority** (Critical / High / Medium / Low) tips the balance among what's ready to come back, and
+  among new ones. You can
   set how much it matters, or turn it off.
 - **Keys.** Each tune stores its usual concert key(s). Tunes that are commonly played in more than
   one key (Autumn Leaves in Gm/Em, Summertime in Am/Dm…) rotate through them. Mastered tunes (or
@@ -563,7 +576,9 @@ npm run build    # production build in dist/
 
 Layout:
 
-- `src/practice.ts`: practice log, spaced-repetition scheduling, level suggestions
+- `src/practice.ts`: practice log, level suggestions
+- `src/nextup.ts`: what comes next for something played (again, next week, a rest), and why; `src/plan.ts`
+  makes the day's set from it
 - `src/plan.ts`: picking the daily set and the key for each item
 - `src/theory.ts`: scale and chord types, generated notation for them, and choosing types
 - `src/chords.ts`: chord charts — reading, naming and transposing chords, editing as text, and

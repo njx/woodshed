@@ -3,60 +3,10 @@
 A running list of feature ideas and known follow-ups. Rough size: S (an evening), M (a few
 sessions), L (a big piece, or needs a native app).
 
-## The day's set: what you said at the last wrap-up (next, once agreed)
+## The day's set: next steps
 
-In place of spaced repetition, and of picking a tune for one day. You **invest a few days in a tune, let it
-rest, and come back to it** before long. Nothing is ever “due”. What comes back is decided in one place, the
-wrap-up at the end of a session, which is filled in for you.
-
-### The wrap-up
-
-When you end practice: everything played, tunes and exercises alike, each with a choice already made and a
-few words on why. Change what's wrong, or nothing. It works offline and without the assistant.
-
-| Choice | What it does |
-|---|---|
-| **Again** | In the next set |
-| **Next week** | Back in about a week |
-| **Rest** | Back in its own time: about two weeks, then longer |
-| **Leave out** (in its ⋯) | Off, until you turn it on: “I don't really like this one” |
-
-How it's filled in, and what it says:
-
-| It says | Filled in |
-|---|---|
-| New · Back after 3 weeks · Day 2 · 3 days in a row | Again |
-| Rough today | Again |
-| 4 days in a row | Rest |
-| You know this one (proficient or mastered, and it went well) | Rest |
-
-- **Skipped, it stands as filled in.** So there's no second, hidden rule, and it's always plain why something
-  came back. Rating something solid doesn't by itself end it: it needn't be solid to be done, nor done
-  because it's solid.
-- Days are days practiced, not calendar days.
-- **Always** exercises aren't asked about: they stay. (A daily scale workout is one of these, with a list of
-  things to try in its notes, rather than one picked for you.)
-- **A note**, for all of it: what got better, what didn't, what to think about next time. It's at the top of
-  Today when you next practice, and in the diary. This is the thread from one session to the next.
-- With the assistant, you can just talk: it fills in the same thing, and keeps what doesn't fit a choice (“once
-  I've got the bridge, bring it back in E♭”) as a note to itself.
-- A tune you've just made a video of is where this matters: that's when one tends to be dropped, and it
-  should be Again, or Next week.
-
-### The next set
-
-1. What's **Again**, all of it, even if that's more than the day's number.
-2. What's **back**: Next week's and Rest's whose time has roughly come, with some luck in it.
-3. Any places left: something that's been a while, or new. Nothing new is started while 1 fills the set.
-
-- With four tunes and about four days each, that's about 20 spells a month; with each tune coming back three
-  times or so, about 5 new ones.
-- Exercises have their own number of places, filled the same way, with their kinds still mixed.
-- **Focus** stays as “keep this in until I say so”, but should seldom be needed.
-- **Worked out, not stored:** only what you change in a wrap-up is saved. The rest comes from the log, the same
-  way each time, so there's no schedule to go wrong or to sync.
-- On the card, the same few words: “Day 2”, “Back after 2 weeks”, “Been a while”, “New”. `ivl`, `due`, the log's
-  `prev`, the review dates and the Library's Due filter go. Ratings stay.
+The wrap-up and the picking that follows it are in (see the README, and `src/nextup.ts`). The numbers there
+(four days, a week, two weeks, three more) are a first guess: see how they feel.
 
 ### The assistant, on top
 
@@ -77,11 +27,6 @@ Its card says one, the one longest ago for that tune, kept in its history: roots
 line (3rds and 7ths); arpeggios through the changes; the melody from memory; the melody in another key; two
 choruses with chord tones on the strong beats; a solo from one short idea. A list you can edit. A few days on
 one tune gives these their point: a different one each day. These take over from most warm-ups.
-
-### To settle
-
-- Four days, a week, two weeks: a first guess at each.
-- Without the timer, there's no End to tap. Offer the wrap-up on Today once something's been played?
 
 ## Backing tracks and other apps
 

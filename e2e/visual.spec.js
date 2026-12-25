@@ -106,7 +106,7 @@ test('pickers: a warm-up for a tune, a tune for an exercise @visual @narrow', as
   await ui.tab('tunes');
   await page.fill('#q', 'Autumn Leaves');
   await page.locator('.row', { hasText: 'Autumn Leaves' }).first().click();
-  await page.click('#add-today');
+  if (await page.locator('#add-today').count()) await page.click('#add-today'); // (it may be in the set)
   await ui.backdrop();
   await ui.tab('today');
   await page.locator('.card', { has: page.locator('h2', { hasText: /^Autumn Leaves$/ }) }).locator('[data-add-warm]').click();
@@ -121,4 +121,13 @@ test('pickers: a warm-up for a tune, a tune for an exercise @visual @narrow', as
   await expect(page).toHaveScreenshot(...shot('pick-tune'));
   await page.fill('#pick-q', 'blue');
   await expect(page).toHaveScreenshot(...shot('pick-tune-search'));
+});
+
+
+test('the wrap-up @visual @narrow', async ({ page, ui }) => {
+  await ui.start();
+  for (let i = 0; i < 4; i++) await page.locator('.card:not(.done) .check').first().click();
+  await page.click('#wrap-up');
+  await settle(page);
+  await expect(page).toHaveScreenshot(...shot('wrap-up'));
 });

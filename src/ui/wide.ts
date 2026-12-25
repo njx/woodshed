@@ -1,6 +1,7 @@
 import { $, $$, isWide } from './shell.js';
 import { looking } from './looking.js';
 import { itemById } from '../practice.js';
+import type { View } from './lit.js';
 import type { AssistantSheet } from './assistant.js';
 import type { ExerciseSheet } from './exercise.js';
 import type { TuneSheet } from './item.js';
@@ -19,6 +20,7 @@ const details = () => {
 export function rendered(): void {
   document.querySelector<AssistantSheet>('#chat-dock ws-assistant')?.requestUpdate();
   if (!isWide()) return;
+  document.querySelector<View>('#sheet-root.open ws-wrap-up')?.requestUpdate(); // (what's ticked on Today is in it)
   const open = details();
   if (open) {
     const now = itemById(open.item.id);

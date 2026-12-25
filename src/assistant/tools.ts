@@ -5,14 +5,15 @@ import { dateStr, daysBetween, addDays, parseDate } from '../dates.js';
 import { concertName, writtenNote } from '../pitch.js';
 import { toneDays } from '../longtones.js';
 import { keyName } from '../keys.js';
-import { itemStats, itemById, isDue, planEntry, playTempo } from '../practice.js';
+import { itemStats, itemById, planEntry, playTempo } from '../practice.js';
+import { standings, wrapItems } from '../nextup.js';
 import { tempoByKey, keyTempo } from '../tempo.js';
 import { ensurePlan, itemStatus } from '../plan.js';
 import { chartFor } from '../charts.js';
 import { chartToText, chartShift, usesSharps, progressions, noteName } from '../chords.js';
 import { SHAPES, typeInfo } from '../theory.js';
 import { keyFamiliarity, keySessions, entryKeys } from '../keystats.js';
-import { openTodos, entriesFor, FLAGS } from '../diary.js';
+import { openTodos, entriesFor, FLAGS, noteFromLastTime, todaysNextNote } from '../diary.js';
 import { recordingsFor } from '../listen.js';
 import { linkSite } from '../links.js';
 import { alphabetical } from '../util.js';
@@ -70,7 +71,6 @@ function itemSummary(t: Item, stats: ReturnType<typeof itemStats>) {
     status: itemStatus(t),
     last_played: s?.last || null,
     times_played: s?.count || 0,
-    due: isDue(t, stats),
     tempo: t.tempo || null,
     // A scale or arpeggio: its tempo in each key (others start at tempo).
     ...(tempoByKey(t) && t.keyTempos ? { tempo_in_key: Object.fromEntries(Object.entries(t.keyTempos).map(([k, b]) => [rootName(Number(k)), b])) } : {}),
@@ -105,6 +105,7 @@ function progressionList(t: Tune) {
 function planSummary() {
   ensurePlan();
   const stats = itemStats();
+  const ask = standings({ beforeToday: true });
   return store.state.plan!.items.map((it) => { // (ensurePlan made it)
     const t: AnyItem | undefined = itemById(it.itemId);
     if (!t) return null;
@@ -115,6 +116,7 @@ function planSummary() {
       name: t.name,
       type: t.type,
       group: it.bucket,
+      ...(it.warmup || it.bucket === 'always' ? {} : { why: ask(t).label }),
       key: it.key != null ? writtenName(it.key) : null,
       new_key: !!it.alt,
       ...(it.how ? { how_today: it.how } : {}),
@@ -136,16 +138,23 @@ function planSummary() {
 // A short snapshot added to each message so the assistant starts with the basics.
 export function appSnapshot(): string {
   const s = store.state.settings;
-  const stats = itemStats();
   const today = dateStr();
+  const last = noteFromLastTime();
   const plan = planSummary();
   const tunes = store.state.items.filter((t) => t.type === 'tune');
   return [
     `Today is ${today}. Keys and notes are shown as written for ${s.view === 'c' ? 'concert pitch' : `${TRANSPOSITIONS[s.view].label.toLowerCase()} (a ${TRANSPOSITIONS[s.view].key} instrument)`}; the instruments they play: ${s.instruments.map((i) => TRANSPOSITIONS[i].label).join(', ')}.`,
-    `Library: ${tunes.length} tunes (${tunes.filter((t) => isDue(t, stats)).length} due for review), ${store.state.items.length - tunes.length} exercises.`,
+    `Library: ${tunes.length} tunes, ${store.state.items.length - tunes.length} exercises.`,
     `Today's set: ${plan.map((p) => `${p.name}${p.played ? ' (played)' : ''}`).join('; ') || 'empty'}.`,
+    ...(last ? [`Their note for next time, from ${last.date}: ${last.text}`] : []),
     `Open to-dos: ${openTodos().length}. Diary: ${store.state.diary.length} notes.`,
   ].join('\n');
+}
+
+// What comes next for an item, as in the wrap-up.
+function nextUp(t: Item) {
+  const s = standings()(t);
+  return itemStatus(t) === 'always' ? {} : s.next ? { next: s.next, next_why: s.said ? 'they said so' : s.why } : {};
 }
 
 // What was played, by week, and what's been dropped.
@@ -181,7 +190,7 @@ const query = <I>(c: Omit<Command<I, object>, 'query'>): Command<I, object> => c
 
 interface SearchInput {
   query?: string; type?: Item['type']; levels?: Level[]; style?: string; key?: Key;
-  due_only?: boolean; focus_only?: boolean; not_played_in_days?: number;
+  focus_only?: boolean; not_played_in_days?: number;
   sort?: 'priority' | 'longest_ago' | 'recent' | 'most_played' | 'name'; limit?: number; brief?: boolean;
 }
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -189,7 +198,7 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '
 export const QUERIES: Command[] = [
   query<Record<string, never>>({
     name: 'get_today',
-    description: "Today's practice set: each item with its entry_id (for the commands that change today's set), its group (always = an exercise in every day's set, focus, exercise, hone = proficient/mastered, learn = familiar, fresh = new), suggested key(s), working tempo, and whether it's been played and how it was rated.",
+    description: "Today's practice set: each item with its entry_id (for the commands that change today's set), its group (always = an exercise in every day's set, focus, exercise, again = a tune they're working on, back = one coming back, fresh = new), why it's in the set (as its card says), suggested key(s), working tempo, and whether it's been played and how it was rated.",
     fields: {},
     run: () => ({ items: planSummary(), minutes_practiced_today: Math.round(practicedMs() / 60000), timer_running: !!running() }),
   }),
@@ -207,6 +216,21 @@ export const QUERIES: Command[] = [
           return { id: s.id, start: clock(s.start), end: on ? null : clock(end), minutes: Math.round((end - s.start) / 60000), running: on };
         }),
         lesson_minutes: Math.round((lessonsByDay().get(day) || 0) / 60000),
+      };
+    },
+  }),
+  query<Record<string, never>>({
+    name: 'get_wrap_up',
+    description: 'The wrap-up of today’s practice: each tune and exercise played (not Always exercises), what comes next for it (again, week or rest: see set_next), why the app filled that in, or that they’ve said so; and today’s note for next time, if there is one.',
+    fields: {},
+    run: () => {
+      const ask = standings();
+      return {
+        played: wrapItems().map((t) => {
+          const s = ask(t);
+          return { item_id: t.id, name: t.name, type: t.type, ...(itemStatus(t) === 'off' ? { left_out: true } : { next: s.next, filled_in: s.filled, why: s.why, they_said_so: s.said }) };
+        }),
+        note_for_next_time: todaysNextNote()?.text || null,
       };
     },
   }),
@@ -242,7 +266,6 @@ export const QUERIES: Command[] = [
       levels: f.opt(f.list(f.level())),
       style: f.opt(f.str('Tune style, e.g. Ballad, Latin, Blues, Standard')),
       key: f.opt(f.key('Only tunes usually played in this key (as written for the current instrument), e.g. "F" or "Gm"')),
-      due_only: f.opt(f.bool()),
       focus_only: f.opt(f.bool()),
       not_played_in_days: f.opt(f.int('Only items not played in at least this many days (never played counts)')),
       sort: f.opt(f.oneOf(['priority', 'longest_ago', 'recent', 'most_played', 'name'] as const)),
@@ -259,7 +282,6 @@ export const QUERIES: Command[] = [
         if (a.levels && !a.levels.includes(t.level ?? 0)) return false;
         if (a.style && (t.style || '').toLowerCase() !== a.style.toLowerCase()) return false;
         if (a.key != null && !(t.type === 'tune' && t.keys.includes(a.key))) return false;
-        if (a.due_only && !isDue(t, stats)) return false;
         if (a.focus_only && !t.focus) return false;
         if (a.not_played_in_days) {
           const last = stats.get(t.id)?.last;
@@ -295,7 +317,7 @@ export const QUERIES: Command[] = [
       return {
         ...itemSummary(t, stats),
         goal_tempo: t.goalTempo || null,
-        next_review: t.due || null,
+        ...nextUp(t),
         notes: t.notes || '',
         // (Names only: a link itself can be all it takes to open a private file.)
         ...(t.links ? { links: t.links.map((l) => ({ name: l.name, site: linkSite(l.url) })) } : {}),

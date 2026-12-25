@@ -48,13 +48,10 @@ interface ItemBase {
   priority: Priority;
   level: Level;
   notes: string;
-  /** Always in today's set (they take turns, see plan.ts pickFocus). */
+  /** Kept in the set until you say otherwise (they take turns if there are many, see plan.ts syncFocus). */
   focus: boolean;
   /** Left out of the daily picks (see plan.ts itemStatus). */
   off?: boolean;
-  /** Spaced repetition: days until the next review, and when that is. */
-  ivl: number | null;
-  due: DateStr | null;
   levelSetAt?: number;
   /** Working tempo and goal (BPM), see tempo.ts. */
   tempo?: number | null;
@@ -203,8 +200,6 @@ export interface LogEntry {
   keyBpm?: (number | null)[];
   /** Played as a warm-up for this tune. */
   warmup?: Id;
-  /** Where its review stood before this (for undoing a rating). */
-  prev: { ivl: number | null; due: DateStr | null };
 }
 
 /** An item's totals from the practice log (see practice.ts itemStats). */
@@ -228,6 +223,8 @@ export interface DiaryEntry {
   text: string;
   flag: 'remember' | 'teacher' | null;
   done: boolean;
+  /** The note for next time, from a wrap-up: at the top of Today until the next one, or it's done. */
+  wrap?: true;
   /** A take: a recording made from an item, rather than a note. */
   take?: boolean;
   /** A lesson that day (it counts as a practice day), and how long it was. */
@@ -245,11 +242,11 @@ export interface LongTone { id: Id; date: DateStr; at: number; midi: number; ms:
 
 export interface Settings {
   exercises: number;
-  /** Tunes a day, focus ones included (up to half of them: see plan.ts syncFocus, fillTunes). */
+  /** Tunes a day, focus ones included (see plan.ts buildPlan). */
   tunes: number;
   priority: string;
   newKeys: 'mastered' | 'proficient' | 'never';
-  /** How strongly tunes you don't know yet pull for a place in the day's set (see plan.ts pull). */
+  /** How often a place in the day's set goes to a tune you don't know yet (see plan.ts pickNext). */
   newTunes: 'fewer' | 'some' | 'more';
   instruments: Transposition[];
   view: Transposition;
@@ -272,6 +269,11 @@ export interface Settings {
   metroBass?: boolean;
 }
 
+/** What comes next for something played: in the next set, back in a week, or a rest (see nextup.ts). */
+export type Next = 'again' | 'week' | 'rest';
+/** A day's wrap-up: what was changed in it, by item (the rest is worked out, see nextup.ts). */
+export interface Wrap { date: DateStr; next: Record<Id, Next> }
+
 export interface MemoryNote { id: Id; date: DateStr; text: string }
 
 export interface State {
@@ -283,6 +285,7 @@ export interface State {
   settings: Settings;
   sessions: PracticeSession[];
   longTones: LongTone[];
+  wraps: Wrap[];
   /** The running practice session's id. */
   timing: Id | null;
   /** The day the welcome was last shown. */

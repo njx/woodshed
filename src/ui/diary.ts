@@ -1,7 +1,7 @@
 import { store } from '../store.js';
 import { dateStr, niceDate } from '../dates.js';
 import { itemById } from '../practice.js';
-import { FLAGS, entryById, openTodos, diaryDays, todoText, findItemByName, linkableItems } from '../diary.js';
+import { FLAGS, entryById, openTodos, diaryDays, todoText, findItemByName, linkableItems, noteFromLastTime } from '../diary.js';
 import { canRecord, clipUrl, clipFile, fmtDuration, fmtSize, playOnSpeaker } from '../media.js';
 import { fmtDuration as practiceDuration } from '../practicetime.js';
 import { openRecorder } from './recorder.js';
@@ -44,7 +44,7 @@ export function noteRows(entries: DiaryEntry[], { showDate = false, back, onChan
   return entries.map((e) => {
     const tune = e.itemId ? itemById(e.itemId) : null;
     const lesson = e.lesson ? `Lesson${e.lessonMs ? ` · ${fmtMinutes(e.lessonMs)}` : ''}` : null;
-    const meta = [showDate || e.lesson ? dayLabel(e.date) : timeLabel(e.at), lesson, tune?.name, e.flag ? FLAGS[e.flag].label : null].filter(Boolean);
+    const meta = [showDate || e.lesson ? dayLabel(e.date) : timeLabel(e.at), lesson, tune?.name, e.flag ? FLAGS[e.flag].label : null, e.wrap ? 'For next time' : null].filter(Boolean);
     return html`
     <li class="note ${e.flag ? `flag-${e.flag}` : ''} ${e.lesson ? 'lesson' : ''} ${e.done ? 'done' : ''}" data-note=${e.id} @click=${() => openNote(e.id, { back })}>
       ${e.flag
@@ -99,6 +99,16 @@ async function toggleListPlay(btn: HTMLElement) {
   btn.classList.add('playing');
   audio.onended = () => { btn.classList.remove('playing'); URL.revokeObjectURL(url); listPlayer = null; };
   audio.play().catch(() => { btn.classList.remove('playing'); toast('Couldn’t play this recording'); });
+}
+
+// The last wrap-up's note, at the top of Today until it's done with (✓) or there's a newer one.
+export function lastTimePanel() {
+  const e = noteFromLastTime();
+  return e ? html`
+    <section class="remember" id="last-time">
+      <h3 class="section-label">${raw(ICON.note)}From last time<button class="link-btn" id="last-time-done" @click=${() => perform(cmd.updateNote, { note: e.id, done: true })}>Done</button></h3>
+      <p @click=${() => openNote(e.id)}>${e.text}</p>
+    </section>` : nothing;
 }
 
 // Open "remember" items, for the top of the Today screen.

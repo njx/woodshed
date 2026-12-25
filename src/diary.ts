@@ -1,5 +1,5 @@
 import { store } from './store.js';
-import { dateStr, niceDate } from './dates.js';
+import { dateStr, niceDate, addDays } from './dates.js';
 import { uid } from './util.js';
 import { itemById } from './practice.js';
 import type { Clip, DateStr, DiaryEntry, Id, Item } from './types.js';
@@ -52,6 +52,15 @@ export function deleteEntry(id: Id): void {
 }
 
 const newestFirst = (a: DiaryEntry, b: DiaryEntry) => b.date.localeCompare(a.date) || b.at - a.at;
+
+// The note for next time, from a wrap-up: today's, to write; and the last one before today (until it's
+// done with, or a month old), to read.
+export const todaysNextNote = (): DiaryEntry | undefined => store.state.diary.find((e) => e.wrap && e.date === dateStr());
+export function noteFromLastTime(): DiaryEntry | null {
+  const today = dateStr();
+  const e = store.state.diary.filter((x) => x.wrap && x.date < today).sort(newestFirst)[0];
+  return e && !e.done && e.date >= addDays(today, -30) ? e : null;
+}
 
 // Open flagged entries, newest first. flag: 'remember' | 'teacher' | undefined for both.
 export function openTodos(flag?: Flag | null): DiaryEntry[] {

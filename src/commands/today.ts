@@ -4,7 +4,7 @@ import { VARY, chooseTypes } from '../theory.js';
 import { itemStats, itemById, isPlanItemPlayed, planEntry, markPlayed as logPlayed, unmarkPlayed as unlog, rate, todaysEntry } from '../practice.js';
 import { clampBpm } from '../tempo.js';
 import {
-  ensurePlan, addToToday as addItem, todayItem, setTodayKeys, setTodayKey, refreshTypes, typeCounts, makePlanItem, pickItem, pickTune, pickFocus, onlyWithTunes,
+  ensurePlan, addToToday as addItem, todayItem, setTodayKeys, setTodayKey, refreshTypes, typeCounts, makePlanItem, pickNext, bucketOf, pickFocus, onlyWithTunes,
   excludedIds, swapWarmup, dropOrphanWarmups, buildPlan, addWarmups as addTuneWarmups, addWarmup as addOneWarmup, tryWithTune as tryThrough,
 } from '../plan.js';
 import { command, f, CommandError } from './core.js';
@@ -70,7 +70,7 @@ export const addToToday = command<AddInput>({
 // again today). A tune's warm-ups go with it.
 export const removeFromToday = command<{ entry: Id }>({
   name: 'remove_from_today',
-  description: "Take something out of today's set (it won't be suggested again today; a focus or always one is back tomorrow). Not once it's been played.",
+  description: "Take something out of today's set (it won't be suggested again today; a focus or always one is back tomorrow; for longer than today, set_next). Not once it's been played.",
   fields: { entry: f.entry() },
   undoToast: true,
   run({ entry }, { note }) {
@@ -87,10 +87,10 @@ export const removeFromToday = command<{ entry: Id }>({
 });
 
 // Another in its place: a warm-up for another warm-up for the same tune, a focus item for another
-// focus one, anything else for a pick from its group.
+// focus one, anything else for another pick.
 export const swapInToday = command<{ entry: Id }>({
   name: 'swap_in_today',
-  description: "Swap something in today's set for another, picked by the app: a warm-up for another warm-up for the same tune, a focus item for another focus one, a tune or exercise for another from its group. Not an always one (it can be taken out for today), nor once it's been played.",
+  description: "Swap something in today's set for another, picked by the app: a warm-up for another warm-up for the same tune, a focus item for another focus one, anything else for one coming back or a new one. Not an always one (it can be taken out for today), nor once it's been played.",
   fields: { entry: f.entry() },
   undoToast: true,
   run({ entry }, { note }) {
@@ -105,13 +105,13 @@ export const swapInToday = command<{ entry: Id }>({
     }
     if (it.bucket === 'always') throw new CommandError(`${t.name} is always in the set: take it out for today instead.`);
     const focus = it.bucket === 'focus';
-    const other = focus ? pickFocus(t) : pickItem(it.bucket, excludedIds(), itemStats());
+    const other = focus ? pickFocus(t) : pickNext(plan, t.type, excludedIds());
     if (!other) {
       throw new CommandError(focus ? `No other focus ${t.type === 'exercise' ? 'exercises' : 'tunes'} to swap in`
-        : it.bucket === 'exercise' ? 'No other exercises to suggest' : 'No other tunes to suggest');
+        : t.type === 'exercise' ? 'No other exercises to suggest' : 'No other tunes to suggest');
     }
     (focus ? plan.focusSkipped : plan.skipped).push(it.itemId);
-    plan.items[i] = makePlanItem(other, itemStats(), it.bucket);
+    plan.items[i] = makePlanItem(other, itemStats(), focus ? 'focus' : bucketOf(other));
     dropOrphanWarmups();
     note(`Swapped out ${t.name}`);
     return { swapped: t.name, for: other.name };
@@ -159,7 +159,7 @@ export const setHowToday = command<{ entry: Id; how: string }>({
 interface PlayedInput { item: Id; entry?: Id; keys?: number[]; rating?: Rating }
 export const markPlayed = command<PlayedInput>({
   name: 'mark_played',
-  description: "Log that the user played a tune or exercise today (as the ✓ on its card does), optionally with how it went: rough, ok (the default) or solid — this schedules its next review. Give entry_id for the one in today's set (a warm-up is logged as a warm-up for its tune).",
+  description: "Log that the user played a tune or exercise today (as the ✓ on its card does), optionally with how it went: rough, ok (the default) or solid (this helps decide what comes next: see get_wrap_up). Give entry_id for the one in today's set (a warm-up is logged as a warm-up for its tune).",
   fields: { item: f.item(), entry: f.opt(f.entry()), keys: f.opt(f.app()), rating: f.opt(f.oneOf(RATING_IDS)) },
   run({ item, entry, keys, rating }, { note }) {
     const t = itemById(item)!; // (checked by its field, or by the app)
@@ -174,7 +174,7 @@ export const markPlayed = command<PlayedInput>({
 
 export const unmarkPlayed = command<{ item: Id; entry?: Id }>({
   name: 'unmark_played',
-  description: "Take back that something was played today (its session is removed from the log, and its review goes back to how it was).",
+  description: "Take back that something was played today (its session is removed from the log).",
   fields: { item: f.item(), entry: f.opt(f.entry()) },
   run({ item, entry }, { note }) {
     const t = itemById(item)!;
@@ -218,7 +218,7 @@ export const oneMoreTune = command<Record<string, never>>({
   fields: {},
   run(_, { note }) {
     ensurePlan();
-    const t = pickTune(store.state.plan!, excludedIds(), itemStats());
+    const t = pickNext(store.state.plan!, 'tune', excludedIds());
     if (!t) throw new CommandError('No more tunes to suggest');
     store.state.plan!.items.push(makePlanItem(t, itemStats()));
     dropOrphanWarmups();

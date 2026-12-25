@@ -2,7 +2,7 @@ import { store, flush } from '../store.js';
 import { dateStr, niceDate } from '../dates.js';
 import { ensurePlan } from '../plan.js';
 import { itemById } from '../practice.js';
-import { openTodos } from '../diary.js';
+import { openTodos, noteFromLastTime } from '../diary.js';
 import { timedToday, streak } from '../practicetime.js';
 import * as cmd from '../commands/index.js';
 import { ICON, goTo, perform } from './shell.js';
@@ -47,6 +47,8 @@ function planLines() {
   if (focus.length) lines.push(html`Focus on ${focus.map((f, i) => html`${i ? ', ' : ''}<b>${f}</b>`)}`);
   const prepped = new Set(items.filter((x) => x.it.warmup && itemById(x.it.warmup)).map((x) => x.it.warmup)).size;
   if (prepped) lines.push(`Warm-ups from the chords before ${prepped === 1 ? 'one of them' : `${prepped} of them`}`);
+  const last = noteFromLastTime()?.text.trim();
+  if (last) lines.push(html`From last time: ${last.length > 120 ? `${last.slice(0, 118).trimEnd()}…` : last}`);
   const remember = openTodos('remember').length;
   if (remember) lines.push(`${remember} thing${remember > 1 ? 's' : ''} to remember`);
   return lines;

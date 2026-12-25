@@ -2,7 +2,7 @@ import { uid } from './util.js';
 import { readLinks } from './links.js';
 import { VARY, SHAPES, CHORDS } from './theory.js';
 import { SOUNDS, SWING } from './sounds.js';
-import { LEVELS, BUCKETS, RATINGS, CATEGORIES, KEY_MODES, TRANSPOSITIONS, LEGACY_INSTRUMENTS, LISTEN_SERVICES, DEFAULT_SETTINGS } from './constants.js';
+import { LEVELS, BUCKETS, NEXT, RATINGS, CATEGORIES, KEY_MODES, TRANSPOSITIONS, LEGACY_INSTRUMENTS, LISTEN_SERVICES, DEFAULT_SETTINGS } from './constants.js';
 import type { Chart, DateStr, DiaryEntry, Id, Item, Key, LogEntry, LongTone, Plan, PracticeSession, Progression, Settings, Shape, State, Vary } from './types.js';
 
 // Makes saved or imported state safe to use: every field the app reads gets the type it expects.
@@ -44,8 +44,7 @@ function item(t: Raw, ids: Set<Id>): Item | null {
   else delete t.tunesOnly;
   if (t.off && !t.focus && !t.always) t.off = true; // left out of the pool (see plan.js itemStatus)
   else delete t.off;
-  t.ivl = num(t.ivl, 0, 3650);
-  t.due = isDate(t.due) ? t.due : null;
+  delete t.ivl; delete t.due; // (review dates, from earlier versions)
   t.tempo = int(Math.round(t.tempo), 10, 400);
   t.goalTempo = int(Math.round(t.goalTempo), 10, 400);
   if (t.links) t.links = readLinks(t.links);
@@ -140,8 +139,7 @@ function logEntry(e: Raw, ids: Set<Id>): LogEntry | null {
   else delete e.keyBpm;
   e.alt = !!e.alt;
   e.shift = int(e.shift, -11, 11);
-  const prev = e.prev && typeof e.prev === 'object' ? e.prev : {};
-  e.prev = { ivl: num(prev.ivl, 0, 3650), due: isDate(prev.due) ? prev.due : null };
+  delete e.prev; // (from earlier versions)
   return e;
 }
 
@@ -153,6 +151,7 @@ function diaryEntry(e: Raw, ids: Set<Id>): DiaryEntry | null {
   e.flag = oneOf(e.flag, ['remember', 'teacher'], null);
   e.done = !!e.done;
   if (e.take) e.take = true; else delete e.take;
+  if (e.wrap) e.wrap = true; else delete e.wrap;
   if (e.lesson) e.lesson = true; else delete e.lesson;
   e.lessonMs = e.lesson ? num(e.lessonMs, 0, 12 * 3600000) ?? undefined : undefined;
   if (e.lessonMs == null) delete e.lessonMs;
@@ -193,7 +192,7 @@ function plan(p: Raw, ids: Set<Id>): Plan | null {
     ...(ids.has(warmup) ? { warmup } : {}), // a warm-up for this tune
     ...it,
     pid: isId(it.pid) && !pids.has(it.pid) ? (pids.add(it.pid), it.pid) : (() => { const x = uid(); pids.add(x); return x; })(),
-    bucket: oneOf(it.bucket, Object.keys(BUCKETS), 'learn'),
+    bucket: oneOf(it.bucket, Object.keys(BUCKETS), 'back'),
     key: int(it.key, 0, 23),
     keys: it.keys == null ? it.keys : keyList(it.keys, 11),
     ...(it.types != null ? { types: typeList(it.types) } : {}),
@@ -256,6 +255,11 @@ export function sanitizeState(s: Raw): State {
   s.settings = settings(s.settings);
   s.sessions = (Array.isArray(s.sessions) ? s.sessions : []).map(session).filter(Boolean);
   s.longTones = (Array.isArray(s.longTones) ? s.longTones : []).map(longTone).filter(Boolean);
+  // What was said in each day's wrap-up (one for a day).
+  const wrapped = new Set<DateStr>();
+  s.wraps = (Array.isArray(s.wraps) ? s.wraps : [])
+    .filter((w: Raw) => w && isDate(w.date) && w.next && typeof w.next === 'object' && !wrapped.has(w.date) && wrapped.add(w.date))
+    .map((w: Raw) => ({ date: w.date, next: Object.fromEntries(Object.entries(w.next).filter(([id, n]) => ids.has(id) && NEXT.some((x) => x.v === n))) }));
   s.greetedOn = isDate(s.greetedOn) ? s.greetedOn : null;
   // Hints dismissed (or done): shown no more (see ui/shell.js hintHtml).
   s.hintsSeen = (Array.isArray(s.hintsSeen) ? s.hintsSeen : []).filter((h: unknown) => typeof h === 'string' && /^[a-z-]{1,30}$/.test(h));

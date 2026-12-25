@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { store, seedState, migrate, SCHEMA_VERSION } from '../src/store.js';
 import { loadSeedCharts, chartFor, seedChart } from '../src/charts.js';
 import { nextWarmups, altWarmup, harmonyOf, warmupOf } from '../src/warmups.js';
-import { buildPlan, addWarmups, swapWarmup, setItemStatus, pickItem, tryWithTune, pickFocus, ensurePlan, dropOrphanWarmups, addToToday, todayItem, setTodayKeys, setTodayKey } from '../src/plan.js';
+import { buildPlan, addWarmups, swapWarmup, setItemStatus, pickNext, tryWithTune, pickFocus, ensurePlan, dropOrphanWarmups, addToToday, todayItem, setTodayKeys, setTodayKey } from '../src/plan.js';
 import { markPlayed, unmarkPlayed, isPlanItemPlayed, isPlayedToday, deleteItem, rate, levelSuggestion, playTempo, itemById } from '../src/practice.js';
 import { exec } from '../src/commands/core.js';
 import { setWarmupTempo } from '../src/commands/index.js';
@@ -135,7 +135,7 @@ describe('exercises turned off', () => {
     buildPlan(true);
     const ids = store.state.plan.items.filter((i) => i.bucket === 'exercise').map((i) => i.itemId);
     expect(ids).toEqual([keep.id]);
-    expect(pickItem('exercise', new Set([keep.id]), new Map())).toBe(null);
+    expect(pickNext(store.state.plan, 'exercise', new Set([keep.id]))).toBe(null);
     expect(nextWarmups(byName('Autumn Leaves'), { key: 19, n: 6 })).toEqual([]);
     setItemStatus(byName('Scales: major and minors'), 'focus');
     expect(byName('Scales: major and minors').off).toBeUndefined();
@@ -426,7 +426,7 @@ describe('the bass over part of a chart', () => {
 
 describe('focus', () => {
   it('a few focus tunes a day, taking turns (least recently played first); one turned on today is in', () => {
-    store.state.settings.tunes = 4; // (half of them focus ones, at most)
+    store.state.settings.tunes = 3; // (all but one of them focus ones, at most)
     const tunes = store.state.items.filter((t) => t.type === 'tune' && chartFor(t)).slice(0, 4);
     for (const t of tunes) t.focus = true;
     // The first two were played lately; the others never.

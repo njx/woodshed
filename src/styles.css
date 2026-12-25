@@ -464,8 +464,8 @@ body.has-tuner-pill .az { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
 .talk { position: fixed; z-index: 21; right: 0; bottom: 0; width: var(--corner); height: var(--corner); border-radius: 100% 0 0 0; background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 16px rgba(0, 0, 0, .16); }
 .talk svg { position: absolute; right: 27%; bottom: 27%; width: 26px; height: 26px; }
 .talk:active { background: color-mix(in srgb, var(--accent) 85%, #000); }
-body:has(#sheet-root.open :is(ws-tune-sheet, ws-exercise-sheet)) .talk { z-index: 31; }
-.sheet-body:has(> :is(ws-tune-sheet, ws-exercise-sheet)) { padding-bottom: calc(var(--corner) + 12px); }
+body:has(#sheet-root.open :is(ws-tune-sheet, ws-exercise-sheet, ws-wrap-up)) .talk { z-index: 31; }
+.sheet-body:has(> :is(ws-tune-sheet, ws-exercise-sheet, ws-wrap-up)) { padding-bottom: calc(var(--corner) + 12px); }
 
 /* ---------- Toast ---------- */
 .toast {
@@ -1320,10 +1320,9 @@ body:has(#view[data-tab="today"]) .metro-pill, body:has(#view[data-tab="today"])
 .play-row .bass-btn span { position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip: auto !important; }
 #m-tap { white-space: nowrap; }
 /* Cards: just the chips under the name (how well you know it, and when you last played it, are
-   in its details); "overdue" in the top line. */
+   in its details). */
 .card-sub { justify-content: flex-start; gap: 6px; }
 .card-sub .note-chip, .card-sub .rec-chip, .card-sub .tempo-chip { margin-left: 0 !important; }
-.card-top .late { flex: none; font-style: normal; font-size: 12px; font-weight: 700; color: var(--danger); }
 /* ⓘ: a small round "i" by a heading; its text below, shown on tap. */
 .info-btn { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; vertical-align: 1px; border-radius: 50%; border: 1.5px solid var(--ink-3); color: var(--ink-3); background: transparent; font: italic 700 12px/1 var(--serif); text-transform: none; letter-spacing: 0; padding: 0; flex: none; }
 .info-btn[aria-expanded="true"] { background: var(--ink-3); color: var(--bg); }
@@ -1377,6 +1376,21 @@ body:has(#view[data-tab="today"]) .metro-pill, body:has(#view[data-tab="today"])
 .mt-level { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 12px 0; }
 .mt-level i { display: block; height: 100%; background: var(--good); transition: width .05s linear; }
 .mt-info { white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, monospace; color: var(--ink-2); background: var(--surface); border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
+
+/* ---------- The wrap-up ---------- */
+.set-btns { display: flex; gap: 10px; }
+.set-btns .ghost-btn { flex: 1; min-width: 0; }
+.wrap-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.wrap-list li { padding: 11px 0; border-top: 1px solid var(--line); }
+.wrap-name { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.wrap-name b { min-width: 0; font: 600 18px/1.2 var(--serif); }
+.wrap-name small { flex: none; font-size: 13px; color: var(--ink-3); }
+.wrap-next { display: flex; align-items: center; gap: 8px; }
+.wrap-next .seg { flex: 1; }
+#last-time { padding: 12px 14px; background: var(--accent-soft); border-radius: var(--radius); }
+#last-time .section-label { margin: 0 0 4px; }
+#last-time .link-btn { margin: 0 0 0 auto; }
+#last-time p { margin: 0; white-space: pre-wrap; cursor: pointer; }
 
 /* ---------- Wide screens ---------- */
 /* A desktop, or a tablet on its side (the same size as isWide() in shell.ts): the tabs down the left,

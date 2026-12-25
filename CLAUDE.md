@@ -38,6 +38,8 @@ samples, and the app itself. The README has the user-facing tour and the code la
   their module (`src/assistant/key.ts`). Never in `store.state`, a backup, a log, or reach of a command or
   an assistant tool (`test/key.test.js` checks). The page connects only where the policy in
   `vite.config.js` allows. Check this in every review.
+- What comes next for something played is worked out from the log in `src/nextup.ts`; only what the user
+  changes in a wrap-up is stored (`state.wraps`). `src/plan.ts` makes the day's set from it.
 - Data safety: `src/validate.ts` checks everything loaded or imported; schema migrations are in
   `src/store.ts` (bump `SCHEMA_VERSION`); a copy is kept before an upgrade, import or reset
   (`keepCopy`).

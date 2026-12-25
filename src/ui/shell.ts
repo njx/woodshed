@@ -426,7 +426,7 @@ Object.assign(ICON, {
 // (Always /) Focus / On / Off for a tune or exercise (see plan.js itemStatus), with what it means.
 export const STATUS_HINTS = {
   always: 'In every day’s set, on top of the day’s number of exercises.',
-  focus: 'Comes up first: a few focus items a day (Settings), taking turns.',
+  focus: 'Kept in your set until you say otherwise. (With more than there’s room for, they take turns.)',
   on: { tune: 'Picked for your set when it’s due.', exercise: 'Picked for your set now and then, and offered as a warm-up.' },
   off: { tune: 'Left out for now: not picked for your set.', exercise: 'Left out for now: not picked, and not offered as a warm-up.' },
 };

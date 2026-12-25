@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { LEVELS, PRIORITIES, RATINGS, SHIFTS, TRANSPOSITIONS, LISTEN_SERVICES } from '../constants.js';
-import { dateStr, niceDate, ago } from '../dates.js';
+import { niceDate, ago } from '../dates.js';
 import { writtenToConcert } from '../keys.js';
 import {
   itemStats, itemById, isPlayedToday, isPlanItemPlayed, levelSuggestion, } from '../practice.js';
@@ -240,7 +240,7 @@ export class TuneSheet extends View {
     return html`
       <div class="history">
         <div class="history-head">
-          <div><b>${s?.count || 0}×</b> played · last ${ago(s?.last)}${t.due ? html`<br><small>Next review ${t.due <= dateStr() ? html`<b>due now</b>` : niceDate(t.due, { month: 'short', day: 'numeric' })}</small>` : nothing}</div>
+          <div><b>${s?.count || 0}×</b> played · last ${ago(s?.last)}</div>
           <button class="pill-btn ${played ? 'on' : ''}" id="log-today" @click=${() => this.logToday()}>${raw(ICON.check)}${played ? 'Played today' : 'Log for today'}</button>
         </div>
         ${entries.length ? html`<ul class="history-list">${entries.slice(0, 8).map((e) => html`

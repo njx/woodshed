@@ -30,7 +30,12 @@ describe('migration', () => {
     expect(s.items[0]).toMatchObject({ id: 'a', type: 'tune', name: 'Solar', seedName: 'Solar', level: 2 });
     expect(s.log[0]).toMatchObject({ itemId: 'a' });
     expect(s.log[0].tuneId).toBeUndefined();
-    expect(s.plan.items[0]).toMatchObject({ itemId: 'a', bucket: 'hone' });
+    expect(s.plan.items[0]).toMatchObject({ itemId: 'a', bucket: 'back' });
+    // (v18: no review dates.)
+    expect(s.items[0]).not.toHaveProperty('ivl');
+    expect(s.items[0]).not.toHaveProperty('due');
+    expect(s.log[0]).not.toHaveProperty('prev');
+    expect(s.wraps).toEqual([]);
     expect(s.settings).toMatchObject({ view: 'tenor', instruments: ['tenor', 'c'], listen: 'apple', tunes: 4 }); // (B♭: tenor sax, to start with)
   });
 

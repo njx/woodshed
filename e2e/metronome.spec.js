@@ -149,6 +149,13 @@ test('opened for another tune, the metronome’s controls don’t change one run
 
 test('a scale or arpeggio keeps a tempo for each key @narrow', async ({ page, ui }) => {
   await ui.start();
+  // (One in today's set, in keys we know.)
+  await ui.editSavedClosed((s) => {
+    const x = s.items.find((t) => t.name === 'Major 7 arpeggio');
+    const it = s.plan.items.find((i) => i.itemId === x.id) || s.plan.items.find((i) => i.bucket === 'exercise');
+    Object.assign(it, { itemId: x.id, keys: [11, 5, 1, 8] });
+    delete it.types;
+  });
   const card = page.locator('.card.b-exercise', { has: page.locator('h2', { hasText: 'Major 7 arpeggio' }) });
   await expect(card.locator('.keychip')).toContainText('In B · F · D♭ · A♭');
   // The metronome opens in today's first key, with the others to pick.

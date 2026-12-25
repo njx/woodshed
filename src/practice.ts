@@ -1,6 +1,6 @@
 import { store } from './store.js';
-import { BASE_INTERVAL, MAX_INTERVAL, LEVELS, SOLID_TO_LEVEL_UP, ROUGH_TO_LEVEL_DOWN } from './constants.js';
-import { dateStr, daysBetween, addDays } from './dates.js';
+import { LEVELS, SOLID_TO_LEVEL_UP, ROUGH_TO_LEVEL_DOWN } from './constants.js';
+import { dateStr } from './dates.js';
 import { uid } from './util.js';
 import { entryKeys } from './keystats.js';
 import { tempoByKey, keyTempo } from './tempo.js';
@@ -28,37 +28,6 @@ export function itemStats(): Map<Id, ItemStats> {
     }
   }
   return stats;
-}
-
-// ---------- Spaced repetition ----------
-
-// How overdue an item is: 1 = due today, 2 = twice its interval since last played. One never
-// played here counts as well overdue (3), so a tune you know but haven't worked on yet gets in
-// ahead of one played lately, rather than the ones in rotation coming round again and again.
-export function overdue(t: Item, stats: Map<Id, ItemStats>): number {
-  const last = stats.get(t.id)?.last;
-  if (!last) return 3;
-  const since = daysBetween(last, dateStr());
-  if (since <= 0) return 0;
-  return since / (t.ivl || BASE_INTERVAL[t.level]);
-}
-
-export function isDue(t: Item, stats: Map<Id, ItemStats>): boolean {
-  return t.level >= 1 && (!t.due || t.due <= dateStr()) && stats.get(t.id)?.last !== dateStr();
-}
-
-// Set the next review from a rating, starting from the interval before today's session.
-export function schedule(t: Item, rating: Rating | null, prev: LogEntry['prev']): void {
-  const base = BASE_INTERVAL[t.level];
-  const p = prev.ivl || base;
-  let ivl;
-  if (rating === 'rough') ivl = 1;
-  else if (rating === 'solid') ivl = Math.max(Math.round(base * 1.5), Math.round(p * 2.5));
-  else ivl = Math.max(base, Math.round(p * 1.6));
-  // The very first time through, don't jump ahead too far.
-  if (!prev.ivl && rating !== 'rough') ivl = rating === 'solid' ? Math.round(base * 1.5) : base;
-  t.ivl = Math.min(ivl, MAX_INTERVAL[t.level]);
-  t.due = addDays(dateStr(), t.ivl);
 }
 
 // ---------- Logging ----------
@@ -97,8 +66,6 @@ export function markPlayed(itemId: Id, planItem?: Partial<PlanItem> | null): voi
   if (entryFor(itemId, planItem)) return;
   const t = itemById(itemId);
   if (!t) return;
-  // Played again today (before another tune): scheduled from where it was this morning.
-  const earlier = todaysEntry(itemId);
   const entry: LogEntry = {
     id: uid(), date: dateStr(), itemId, at: Date.now(),
     ...(planItem?.pid ? { pid: planItem.pid } : {}),
@@ -107,21 +74,17 @@ export function markPlayed(itemId: Id, planItem?: Partial<PlanItem> | null): voi
     ...(planItem?.types?.length ? { types: [...planItem.types] } : {}),
     ...(planItem?.prog ? { progName: planItem.prog.name } : {}),
     ...(planItem?.how ? { how: planItem.how } : {}),
-    rating: 'ok', prev: earlier ? { ...earlier.prev } : { ivl: t.ivl, due: t.due },
+    rating: 'ok',
     ...(playTempo(t, planItem) ? { bpm: playTempo(t, planItem) } : {}),
     // A scale or arpeggio: its tempo in each key.
     ...(tempoByKey(t) && !planItem?.warmup && planItem?.keys?.length && planItem.keys.some((k) => keyTempo(t, k)) ? { keyBpm: planItem.keys.map((k) => keyTempo(t, k)) } : {}),
     ...(planItem?.warmup ? { warmup: planItem.warmup } : {}), // played as a warm-up for that tune
   };
   store.state.log.push(entry);
-  schedule(t, entry.rating, entry.prev);
 }
 export function rate(itemId: Id, rating: Rating, planItem: Partial<PlanItem> | null = null): void {
   const e = entryFor(itemId, planItem);
-  const t = itemById(itemId);
-  if (!e || !t) return;
-  e.rating = rating;
-  schedule(t, rating, e.prev);
+  if (e) e.rating = rating;
 }
 // Deletes a tune or exercise with its practice history and takes it out of today's set.
 // Diary notes about it are kept, no longer linked to it. Returns how many sessions went.
@@ -139,31 +102,22 @@ export function deleteItem(id: Id): { sessions: number } {
     s.plan.focusSkipped = (s.plan.focusSkipped || []).filter((x) => x !== id);
   }
   for (const e of s.diary) if (e.itemId === id) e.itemId = null;
+  for (const w of s.wraps) delete w.next[id];
   return { sessions };
 }
 
 export function unmarkPlayed(itemId: Id, planItem: Partial<PlanItem> | null = null): void {
   const e = entryFor(itemId, planItem);
-  if (!e) return;
-  store.state.log = store.state.log.filter((x) => x !== e);
-  const t = itemById(itemId);
-  if (!t || !e.prev) return;
-  // Still played earlier today: scheduled by that; otherwise back to how it was.
-  const other = todaysEntry(itemId);
-  if (other) schedule(t, other.rating, other.prev);
-  else { t.ivl = e.prev.ivl; t.due = e.prev.due; }
+  if (e) store.state.log = store.state.log.filter((x) => x !== e);
 }
 
 // ---------- Familiarity ----------
 
-// Ratings logged before a level change no longer count toward level suggestions, and an
-// item played today is rescheduled for its new level.
+// Ratings logged before a level change no longer count toward level suggestions.
 export function setLevel(t: Item, level: Level): void {
   if (t.level === level) return;
   t.level = level;
   t.levelSetAt = Date.now();
-  const e = todaysEntry(t.id);
-  if (e) schedule(t, e.rating, e.prev);
 }
 
 // Newest-first entries, one per day (the latest): an exercise played as warm-ups before several

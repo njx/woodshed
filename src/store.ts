@@ -13,7 +13,7 @@ import type { State, Exercise, Id, Tune } from './types.js';
 //
 // Schema (version 10):
 //   items:    practice items, all with { id, type, name, priority 1–4, level null|0–3, notes,
-//             focus, ivl, due, levelSetAt }, plus by type:
+//             focus, levelSetAt }, plus by type:
 //             tune:     { seedName?, style, keys [concert key, 0–23], mine, recordings?, chart?,
 //                         chartEdited? } (chart: chord chart, see chords.js and charts.js)
 //             exercise: { category, keyMode, keysPerSession, keys [roots 0–11, for 'fixed'],
@@ -21,7 +21,7 @@ import type { State, Exercise, Id, Tune } from './types.js';
 //                         vary: null | { kind 'scale'|'chord', types [ids], shape, pattern },
 //                         fromTune? (its chords come from a tune: only a warm-up) }
 //             all items may have tempo (working BPM), goalTempo, tempoSetAt (see tempo.js)
-//   log:      { id, date, itemId, pid? (the plan item it was played from), at, key, keys?, types?, alt, shift, rating, bpm?, prev: { ivl, due } }
+//   log:      { id, date, itemId, pid? (the plan item it was played from), at, key, keys?, types?, alt, shift, rating, bpm? }
 //             (exercises log every key practiced in keys; bpm is the tempo it was played at)
 //   plan:     today's set { date, items: [{ pid, itemId, bucket, key, keys?, types?, alt, shift,
 //             warmup?, prog?, mix? }] (mix: its random place among the day's tunes; pid: the plan item's own id, as an exercise can be in a set more
@@ -33,9 +33,10 @@ import type { State, Exercise, Id, Tune } from './types.js';
 //             media.js; recorded clips themselves live in IndexedDB's media store)
 //   sessions: practice time [{ id, date, start, end (ms), away? }]; timing: id of the running one
 //             or null (see practicetime.js); greetedOn: the day the welcome was last shown
+//   wraps:    each day's wrap-up { date, next: { item id: again | week | rest } } (see nextup.ts)
 //   longTones: notes held with the tuner's long-tone tracking on [{ id, date, at, midi, ms }]
 //   settings: see DEFAULT_SETTINGS
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 const STATE_KEY = 'state';
 const COPIES_KEY = 'copies';
 const MAX_COPIES = 3;
@@ -68,8 +69,6 @@ export function seedExercises(since = 0): Exercise[] {
     priority: 3,
     level: 0,
     focus: false,
-    ivl: null,
-    due: null,
   } as Exercise));
 }
 
@@ -89,8 +88,6 @@ export function seedState(): State {
       mine: !!t.mine,
       chart: seedChart({ name: t.name }),
       focus: false,
-      ivl: null,
-      due: null,
     } as Tune)), ...seedExercises()],
     log: [],
     diary: [],
@@ -213,6 +210,12 @@ export function migrate(s: Raw): State {
     // v17: built-in exercises, under fixed ids (see ensureBuiltins, below, which makes them).
     s.version = 17;
   }
+  if (s.version < 18) {
+    // v18: no review dates: what comes next goes by the log and the wrap-ups (see nextup.ts), and
+    // validate.ts drops the old fields.
+    s.wraps ??= [];
+    s.version = 18;
+  }
   const out = normalize(s);
   ensureBuiltins(out);
   return out;
@@ -235,10 +238,17 @@ function ensureBuiltins(s: State): void {
 function reId(s: State, from: Id, to: Id): void {
   const swap = (id: Id) => (id === from ? to : id);
   for (const t of s.items) t.id = swap(t.id);
-  for (const e of s.log) e.itemId = swap(e.itemId);
+  for (const e of s.log) {
+    e.itemId = swap(e.itemId);
+    if (e.warmup) e.warmup = swap(e.warmup);
+  }
+  for (const w of s.wraps) w.next = Object.fromEntries(Object.entries(w.next).map(([id, n]) => [swap(id), n]));
   for (const e of s.diary) if (e.itemId) e.itemId = swap(e.itemId);
   if (s.plan) {
-    for (const it of s.plan.items) it.itemId = swap(it.itemId);
+    for (const it of s.plan.items) {
+      it.itemId = swap(it.itemId);
+      if (it.warmup) it.warmup = swap(it.warmup);
+    }
     s.plan.skipped = s.plan.skipped.map(swap);
     s.plan.focusSkipped = s.plan.focusSkipped.map(swap);
   }

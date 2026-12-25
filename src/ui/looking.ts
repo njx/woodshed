@@ -3,6 +3,7 @@ import { itemById } from '../practice.js';
 import type { Id } from '../types.js';
 import type { ExerciseSheet } from './exercise.js';
 import type { TuneSheet } from './item.js';
+import type { WrapUp } from './wrapup.js';
 
 // What the user has on screen when they open the assistant, in words (so “this one” means
 // something); and, if that's a tune's or an exercise's details, a way out of them and back.
@@ -26,6 +27,8 @@ export function looking(): Looking {
       back: () => { if (itemById(id)) (tune ?? exercise!).back(); }, // (not if it's been deleted)
     };
   }
+  const wrap = document.querySelector<WrapUp>('#sheet-root.open ws-wrap-up');
+  if (wrap) return { text: `${screen}, with the wrap-up of today's session open.`, leave: closeSheet, back: wrap.back };
   const cards = ui.tab === 'today' ? $$('.card[aria-expanded="true"]').map((c) => name(c.dataset.itemId)).filter(Boolean) : [];
   return { text: `${screen}${cards.length ? `, with the card of ${cards.join(' and ')} open` : ''}.`, leave: () => {}, back: () => {} };
 }
