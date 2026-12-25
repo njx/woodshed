@@ -51,7 +51,7 @@ How to help:
 
 // Sent with a message that was spoken, and (aloud) whose reply will be read out.
 const SPOKEN = 'They said this aloud and the phone transcribed it, so tune names and musical terms may be misheard: go by what sounds alike in their library, and ask if it could be more than one.';
-const ALOUD = 'Your reply will be read aloud: answer as you would speak, in a sentence or two of plain words, with no lists, headings or symbols. If there’s a lot to tell, say the few things that matter most and offer the rest. They may be holding an instrument, so ask at most one question.';
+const ALOUD = 'Your reply will be read aloud: answer as you would speak, in a sentence or two of plain words, with no lists, headings or symbols. If there’s a lot to tell, say the few things that matter most and offer the rest. They may be holding an instrument, so ask at most one question. Sound friendly, professional and cool, like a good bandmate, not perky: no exclamation marks, cheering or praise for its own sake.';
 
 // The SDK (loaded when first needed) and a client for the current key.
 interface Sdk { Anthropic: typeof Anthropic; client: Anthropic }

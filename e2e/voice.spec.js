@@ -236,7 +236,7 @@ async function fakeGoogle(page, say = () => null) {
   await page.route('https://texttospeech.googleapis.com/**', (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
     const body = JSON.parse(route.request().postData());
-    asked.push({ text: body.input.text, voice: body.voice.name, key: route.request().headers()['x-goog-api-key'] });
+    asked.push({ text: body.input.text, voice: body.voice.name, pace: body.audioConfig.speakingRate, key: route.request().headers()['x-goog-api-key'] });
     const other = say(body);
     return route.fulfill(other ? { ...other, headers: cors } : { status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ audioContent: wav.toString('base64') }) });
   });
@@ -269,6 +269,9 @@ test('Google’s voice: set up with a key once it works, chosen by ear, and it r
   await expect(page.locator('[data-voice="Kore"]')).toHaveAttribute('aria-pressed', 'true');
   await page.click('[data-voice="Puck"]');
   await expect.poll(() => asked.at(-1).voice).toBe('en-US-Chirp3-HD-Puck');
+  await page.click('#voice-pace [data-v="0.9"]');
+  await expect(page.locator('#voice-pace .on')).toHaveText('Slower');
+  await expect.poll(() => asked.at(-1).pace).toBe(0.9);
   await expect(page.locator('#voice-used')).toContainText('of 1,000,000 free characters');
   await ui.expectNoSideScroll();
   await ui.backdrop();

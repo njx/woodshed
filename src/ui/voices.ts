@@ -1,8 +1,8 @@
 import { hasVoiceKey, setVoiceKey } from '../assistant/key.js';
-import { GoogleSpeech, VOICES, FREE, VoiceError, charsUsed, chooseVoice, chosenVoice, synthesize, usedUp, wakeAudio, type GoogleVoice } from '../googlevoice.js';
+import { GoogleSpeech, VOICES, PACES, FREE, VoiceError, charsUsed, choosePace, chooseVoice, chosenPace, chosenVoice, synthesize, usedUp, wakeAudio, type GoogleVoice } from '../googlevoice.js';
 import { toast } from './shell.js';
 import { customElement, state } from 'lit/decorators.js';
-import { View, html, nothing, openSheetView } from './lit.js';
+import { View, html, nothing, openSheetView, segButtons } from './lit.js';
 
 // Settings → Assistant → Voice: what reads the assistant's replies. The phone's own voice, or one of
 // Google's, with the user's own key.
@@ -35,7 +35,7 @@ export class VoicesSheet extends View {
     try {
       await synthesize('Hello.', { key });
       await setVoiceKey(key);
-      if (!chosenVoice()) chooseVoice(VOICES[0]);
+      if (!chosenVoice()) chooseVoice('Kore');
       this.play();
     } catch (err) {
       this.problem = err instanceof VoiceError ? `That didn’t work: ${err.message}. A key you’ve just made or changed can take a few minutes.` : 'Couldn’t save the key on this device.';
@@ -72,11 +72,13 @@ export class VoicesSheet extends View {
       ${hasVoiceKey() ? this.voices(problem) : this.setup(problem)}`;
   }
   private voices(problem: unknown) {
-    const now = chosenVoice(), chip = (v: GoogleVoice | null, label: string) => html`<button class="chip ${now === v ? 'on' : ''}" data-voice=${v ?? 'phone'} aria-pressed=${String(now === v)} @click=${() => this.choose(v)}>${label}</button>`;
+    const now = chosenVoice(), chip = (v: GoogleVoice | null, label: unknown) => html`<button class="chip ${now === v ? 'on' : ''}" data-voice=${v ?? 'phone'} aria-pressed=${String(now === v)} @click=${() => this.choose(v)}>${label}</button>`;
     return html`
       <p>Tap one to hear it. It’s then the one that reads replies.</p>
       <div class="field-label">Google</div>
-      <div class="chips wrap">${VOICES.map((v) => chip(v, v))}</div>
+      <div class="chips wrap">${(Object.keys(VOICES) as GoogleVoice[]).map((v) => chip(v, html`${v} <small>${VOICES[v]}</small>`))}</div>
+      <div class="setting"><div><b>Pace</b></div>
+        <div class="seg" id="voice-pace">${segButtons(PACES, chosenPace(), (p) => { choosePace(p); this.requestUpdate(); wakeAudio(); this.play(); })}</div></div>
       <div class="field-label">On this device</div>
       <div class="chips wrap">${chip(null, 'The phone’s')}</div>
       ${problem}

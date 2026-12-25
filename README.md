@@ -407,7 +407,8 @@ turned into text by the browser's speech recognition and read by the phone's own
 iPhone, the first use asks for the microphone and speech recognition.
 
 **A better voice:** Settings → Assistant → **Voice** can read replies with one of Google's instead (Cloud
-Text-to-Speech, `src/googlevoice.ts`), with a Google key of your own; the steps are there. It's kept like
+Text-to-Speech, `src/googlevoice.ts`), with a Google key of your own; the steps are there. There are
+calmer and brighter voices, and a pace. It's kept like
 the Anthropic key. The text that's read goes to Google. The first million characters a month are free, and
 the app goes back to the phone's voice just before that, by its own count on that device; it does the same
 whenever Google can't be reached.

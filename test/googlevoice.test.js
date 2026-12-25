@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { _resetDb } from '../src/db.js';
 import { setVoiceKey } from '../src/assistant/key.js';
-import { synthesize, pieces, googleOn, usedUp, charsUsed, chooseVoice, chosenVoice } from '../src/googlevoice.js';
+import { synthesize, pieces, googleOn, usedUp, charsUsed, chooseVoice, chosenVoice, choosePace, chosenPace } from '../src/googlevoice.js';
 
 const KEY = 'google-key-123';
 let asked, answer, left;
@@ -25,8 +25,17 @@ describe('Google’s voice', () => {
     expect(asked[0].url).toBe('https://texttospeech.googleapis.com/v1/text:synthesize');
     expect(asked[0].headers['x-goog-api-key']).toBe(KEY);
     expect(asked[0].body).not.toContain(KEY);
-    expect(JSON.parse(asked[0].body)).toMatchObject({ input: { text: 'Play Solar.' }, voice: { name: 'en-US-Chirp3-HD-Puck' } });
+    expect(JSON.parse(asked[0].body)).toMatchObject({ input: { text: 'Play Solar.' }, voice: { name: 'en-US-Chirp3-HD-Puck' }, audioConfig: { speakingRate: 1 } });
     expect(JSON.stringify(left)).not.toContain(KEY);
+  });
+
+  it('talks at the pace chosen, and keeps it with another voice', async () => {
+    choosePace(0.9);
+    chooseVoice('Charon');
+    await synthesize('Play Solar.');
+    expect(JSON.parse(asked[0].body)).toMatchObject({ voice: { name: 'en-US-Chirp3-HD-Charon' }, audioConfig: { speakingRate: 0.9 } });
+    left['woodshed.voice'] = JSON.stringify({ voice: 'toString', pace: 7 }); // (nonsense)
+    expect([chosenVoice(), chosenPace()]).toEqual(['Kore', 1]);
   });
 
   it('is on with a key, unless the phone’s voice is chosen', async () => {
@@ -72,5 +81,6 @@ describe('Google’s voice', () => {
     expect(Math.max(...cut.map((p) => p.length))).toBeLessThanOrEqual(301);
     expect(cut.join(' ').replace(/\s+/g, ' ')).toBe(`${long}.`);
     expect(pieces(' \n ')).toEqual([]);
+    expect(pieces('Nice work! Ready for another?! Go!!')).toEqual(['Nice work.', 'Ready for another? Go.']);
   });
 });

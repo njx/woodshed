@@ -7,8 +7,17 @@ import { getVoiceKey, hasVoiceKey } from './assistant/key.js';
 // when this can't.
 
 const SPEAK = 'https://texttospeech.googleapis.com/v1/text:synthesize';
-export const VOICES = ['Kore', 'Leda', 'Sulafat', 'Zephyr', 'Iapetus', 'Orus', 'Puck', 'Umbriel'] as const;
-export type GoogleVoice = (typeof VOICES)[number];
+// Google's word for each voice; the calmer ones first.
+export const VOICES = {
+  Charon: 'informative', Schedar: 'even', Algieba: 'smooth', Umbriel: 'easy-going', Iapetus: 'clear', Sadaltager: 'knowledgeable',
+  Gacrux: 'mature', Despina: 'smooth', Vindemiatrix: 'gentle', Achernar: 'soft', Sulafat: 'warm',
+  Kore: 'firm', Orus: 'firm', Leda: 'youthful', Zephyr: 'bright', Puck: 'upbeat',
+} as const;
+export type GoogleVoice = keyof typeof VOICES;
+const FIRST: GoogleVoice = 'Kore'; // until one's chosen
+// How fast it talks (1: as the voice does by itself).
+export const PACES = [[0.9, 'Slower'], [1, 'Normal'], [1.1, 'Faster']] as const;
+export type Pace = (typeof PACES)[number][0];
 
 // Google charges past a million characters a month: this stops short of that, by this device's count.
 export const FREE = 1_000_000;
@@ -18,21 +27,24 @@ const LATE_MS = 4000; // longer than it should take to play: the phone isn't pla
 const AHEAD = 3; // how many pieces to have ready, or on their way
 const LONGEST = 300; // characters in a piece (Google turns down very long sentences)
 
-// The voice chosen (null: the phone's), and the characters read this month: remembered on this device.
+// The voice chosen (null: the phone's), its pace, and the characters read this month: remembered on this device.
 const KEPT = 'woodshed.voice';
-interface Kept { voice: GoogleVoice | null; month: string; chars: number }
+interface Kept { voice: GoogleVoice | null; pace: Pace; month: string; chars: number }
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 function kept(): Kept {
   let k: Partial<Kept> | null = null;
   try { k = JSON.parse(localStorage.getItem(KEPT) || 'null'); } catch { /* (none) */ }
-  const voice = k?.voice === null ? null : VOICES.find((v) => v === k?.voice) ?? VOICES[0];
+  const voice = k?.voice === null ? null : k?.voice && Object.hasOwn(VOICES, k.voice) ? k.voice : FIRST;
+  const pace = PACES.find(([p]) => p === k?.pace)?.[0] ?? 1;
   const chars = k?.month === thisMonth() && Number.isFinite(k.chars) ? k.chars! : 0;
-  return { voice, month: thisMonth(), chars };
+  return { voice, pace, month: thisMonth(), chars };
 }
 function keep(k: Kept) { try { localStorage.setItem(KEPT, JSON.stringify(k)); } catch { /* (for now, then) */ } }
 
 export const chosenVoice = (): GoogleVoice | null => kept().voice;
 export const chooseVoice = (voice: GoogleVoice | null): void => keep({ ...kept(), voice });
+export const chosenPace = (): Pace => kept().pace;
+export const choosePace = (pace: Pace): void => keep({ ...kept(), pace });
 export const charsUsed = (): number => kept().chars;
 export const usedUp = (): boolean => charsUsed() >= ENOUGH;
 /** Whether replies are to be read with one of Google's voices. */
@@ -52,7 +64,7 @@ function reason(status: number, body: string): string {
 }
 
 /** Some words, as sound (an MP3). key: one to try, instead of the one that's kept. */
-export async function synthesize(text: string, { voice = chosenVoice() ?? VOICES[0], key, signal }: { voice?: GoogleVoice; key?: string; signal?: AbortSignal } = {}): Promise<ArrayBuffer> {
+export async function synthesize(text: string, { voice = chosenVoice() ?? FIRST, key, signal }: { voice?: GoogleVoice; key?: string; signal?: AbortSignal } = {}): Promise<ArrayBuffer> {
   const stop = new AbortController(), abort = () => stop.abort();
   signal?.addEventListener('abort', abort);
   const late = setTimeout(abort, WAIT_MS);
@@ -61,7 +73,7 @@ export async function synthesize(text: string, { voice = chosenVoice() ?? VOICES
       method: 'POST',
       signal: stop.signal,
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key ?? (await getVoiceKey()) },
-      body: JSON.stringify({ input: { text }, voice: { languageCode: 'en-US', name: `en-US-Chirp3-HD-${voice}` }, audioConfig: { audioEncoding: 'MP3' } }),
+      body: JSON.stringify({ input: { text }, voice: { languageCode: 'en-US', name: `en-US-Chirp3-HD-${voice}` }, audioConfig: { audioEncoding: 'MP3', speakingRate: chosenPace() } }),
     });
     if (!res.ok) throw new VoiceError(reason(res.status, await res.text()));
     const { audioContent } = await res.json();
@@ -76,10 +88,13 @@ export async function synthesize(text: string, { voice = chosenVoice() ?? VOICES
   }
 }
 
-/** Text in pieces to ask for: the first sentence alone (so it starts soon), then a few together. */
+/**
+ * Text in pieces to ask for: the first sentence alone (so it starts soon), then a few together. Without
+ * exclamation marks, which make it perky.
+ */
 export function pieces(text: string): string[] {
   const out: string[] = [];
-  for (let s of text.split(/(?<=[.!?…:]["”’)]*)\s+|\n+/)) {
+  for (let s of text.replace(/\?!+|!+\?/g, '?').replace(/!+/g, '.').split(/(?<=[.!?…:]["”’)]*)\s+|\n+/)) {
     s = s.trim();
     if (!s) continue;
     if (!/[.!?…:;,]["”’)]*$/.test(s)) s += '.';
