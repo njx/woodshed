@@ -1,7 +1,8 @@
 import { itemById } from '../practice.js';
 import { exTimer, MIN_MINUTES, MAX_MINUTES } from '../extimer.js';
 import { fmtClock, fmtDuration } from '../practicetime.js';
-import { ICON, render } from './shell.js';
+import * as cmd from '../commands/index.js';
+import { ICON, render, perform } from './shell.js';
 import { customElement, property, state } from 'lit/decorators.js';
 import { View, html, nothing, raw, openSheetView } from './lit.js';
 import type { Exercise } from '../types.js';
@@ -33,6 +34,7 @@ export function openExTimer(t: Exercise, back?: () => void): void {
   const el = document.createElement('ws-ex-timer') as TimerSheet;
   el.item = t;
   el.minutes = exTimer.minutes(t) ?? DEFAULT_MINUTES;
+  el.first = !t.timer;
   openSheetView(el, () => { render(); back?.(); });
 }
 
@@ -40,13 +42,26 @@ export function openExTimer(t: Exercise, back?: () => void): void {
 export class TimerSheet extends TimerView {
   @property({ attribute: false }) item!: Exercise;
   @state() minutes = DEFAULT_MINUTES;
+  first = false; // it had no usual time as this opened: what's set here is that, and is kept
 
-  // Going, the time left changes; otherwise how long it's set for (today).
+  // Its usual time, every day.
+  private usual(minutes: number) {
+    perform(cmd.updateItem, { item: this.item.id, timer: minutes });
+    exTimer.setMinutes(this.item.id, minutes); // (today's too, if that was changed)
+    this.requestUpdate();
+  }
+  start() {
+    if (this.first && !this.item.timer) this.usual(this.minutes);
+    exTimer.start(this.item.id, this.minutes);
+  }
+  // Going, the time left changes; otherwise how long it's set for: from now on if it had no time
+  // yet, or else for today.
   change(d: number) {
     const s = mine(this.item);
     if (s && !s.done) return exTimer.add(d);
     this.minutes = Math.max(MIN_MINUTES, Math.min(MAX_MINUTES, this.minutes + d));
-    exTimer.setMinutes(this.item.id, this.minutes);
+    if (this.first) this.usual(this.minutes);
+    else exTimer.setMinutes(this.item.id, this.minutes);
   }
   render() {
     const t = this.item, s = mine(t), other = !s && exTimer.state && !exTimer.state.done ? itemById(exTimer.state.itemId) : null;
@@ -62,10 +77,12 @@ export class TimerSheet extends TimerView {
       <div class="metro-actions">
         <button class="ghost-btn" id="xt-stop" ?disabled=${!going} @click=${() => exTimer.stop()}>Reset</button>
         ${running ? html`<button class="primary-btn metro-go on" id="xt-go" @click=${() => exTimer.pause()}><span>Pause</span></button>`
-        : html`<button class="primary-btn metro-go" id="xt-go" @click=${() => (going ? exTimer.resume() : exTimer.start(t.id, this.minutes))}>${raw(ICON.play)}<span>${going ? 'Resume' : 'Start'}</span></button>`}
+        : html`<button class="primary-btn metro-go" id="xt-go" @click=${() => (going ? exTimer.resume() : this.start())}>${raw(ICON.play)}<span>${going ? 'Resume' : 'Start'}</span></button>`}
       </div>
       ${other ? html`<p class="fine">Starting this stops the timer for ${other.name}.</p>` : nothing}
-      <p class="fine">${t.timer ? `Usually ${t.timer} min; a change here is for today.` : 'A change here is for today. To use the same time every day, set Timer in its details.'}</p>
+      ${this.first ? html`<p class="fine">${t.timer ? `Set to ${t.timer} min from now on.` : 'What you set here is kept, for every day.'}</p>`
+        : !going && this.minutes !== t.timer ? html`<p class="fine xt-usual">${this.minutes} min for today; usually ${t.timer}. <button class="link-btn" id="xt-usual" @click=${() => this.usual(this.minutes)}>Use ${this.minutes} every day</button></p>`
+        : html`<p class="fine">Usually ${t.timer} min; a change here is for today.</p>`}
       <p class="fine">It rings while Woodshed is open, and keeps the screen on. In another app you won’t hear it.</p>`;
   }
 }
@@ -99,6 +116,10 @@ export class TimerRow extends TimerView {
 
 export function mountExTimer(): void {
   document.body.appendChild(document.createElement('ws-ex-timer-pill'));
+  for (const [id, timer] of Object.entries(exTimer.setForADay())) {
+    const t = itemById(id);
+    if (t?.type === 'exercise' && !t.timer) perform(cmd.updateItem, { item: id, timer });
+  }
   exTimer.restore();
 }
 

@@ -1377,6 +1377,8 @@ body:has(#view[data-tab="today"]) .metro-pill, body:has(#view[data-tab="today"])
 .mt-level i { display: block; height: 100%; background: var(--good); transition: width .05s linear; }
 .mt-info { white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, monospace; color: var(--ink-2); background: var(--surface); border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
 
+.xt-usual .link-btn { font-size: inherit; padding: 4px 0; }
+
 /* ---------- The wrap-up ---------- */
 .set-btns { display: flex; gap: 10px; }
 .set-btns .ghost-btn { flex: 1; min-width: 0; }

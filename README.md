@@ -235,10 +235,10 @@ too.
 
 ## Exercise timer
 
-An exercise can have a **timer**: how long it usually runs is in its settings (**Timer**), and its
-card in today's set then shows it. Tap that to start it, or to change the time: before it starts,
-for today only; while it's running, adding or taking off minutes. Any exercise's details have one
-to start too, with or without a usual time. One runs at a time, counting down in a pill on every
+An exercise can have a **timer**: tap **Timer** in its details to set and start it. The first time you set
+is kept, for every day, and its card in today's set shows it. Tap that to start it, or to change the time:
+before it starts, for today only (or tap **Use it every day**); while it's running, adding or taking off
+minutes. The usual time is also in its settings (**Timer**; 0 for none). One runs at a time, counting down in a pill on every
 screen, and it rings when it's done until you tap **Stop** (or **+1 min**), for up to 30 seconds.
 
 It keeps the screen on, since a web app on a phone can't ring from the background: with the phone

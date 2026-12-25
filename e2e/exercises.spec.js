@@ -563,3 +563,64 @@ test('an exercise’s timer: its usual time, changed for today, counting down, a
   await ui.tab('today');
   await expect(chip).toHaveText('6:00');
 });
+
+test('a timer set where there was none is kept; one changed for today can be made the usual @narrow', async ({ page, ui }) => {
+  await ui.start();
+  const card = page.locator('.card.b-exercise').first();
+  const name = await card.locator('h2').textContent();
+  const usual = async () => (await ui.saved()).state.items.find((t) => t.name === name).timer;
+  await ui.details(card);
+  await expect(page.locator('#x-timer')).toContainText('No time set');
+  await page.click('#x-timer');
+  for (let i = 0; i < 2; i++) await page.click('.sheet [data-step="1"]');
+  await expect(page.locator('#xt-time')).toHaveText('7:00');
+  await expect.poll(usual).toBe(7);
+  await ui.backdrop();
+  await expect(page.locator('#x-timer')).toContainText('7 min');
+  // Opened again: changed for today only, unless it's said to be every day.
+  await page.click('#x-timer');
+  await page.click('.sheet [data-step="5"]');
+  await expect(page.locator('.xt-usual')).toContainText('12 min for today; usually 7');
+  await ui.expectNoSideScroll();
+  await page.waitForTimeout(400); // (time for it to be saved, if it were)
+  expect(await usual()).toBe(7);
+  await page.click('#xt-usual');
+  await expect.poll(usual).toBe(12);
+  // The next day (what was for today, gone).
+  await ui.backdrop();
+  await page.evaluate(() => localStorage.removeItem('woodshed.timer'));
+  await page.reload();
+  await expect(page.locator('.card', { has: page.locator('h2', { hasText: name }) }).locator('.timer-chip')).toHaveText('12:00');
+});
+
+test('starting a timer with no time set keeps that time too', async ({ page, ui }) => {
+  await ui.start();
+  const card = page.locator('.card.b-exercise').first();
+  const name = await card.locator('h2').textContent();
+  await ui.details(card);
+  await page.click('#x-timer');
+  await page.click('#xt-go');
+  await expect.poll(async () => (await ui.saved()).state.items.find((t) => t.name === name).timer).toBe(5);
+});
+
+test('times set for a day by an earlier version, for exercises with none, are kept (once)', async ({ page, ui }) => {
+  await ui.start();
+  const { state } = await ui.saved();
+  const [a, b] = state.plan.items.filter((i) => i.bucket === 'exercise').map((i) => i.itemId);
+  await ui.editSavedClosed(`(s) => { s.items.find((t) => t.id === '${b}').timer = 3; }`);
+  // (With the app closed: as it opens, it writes its own.)
+  await page.goto('./manifest.webmanifest');
+  await page.evaluate(([x, y]) => localStorage.setItem('woodshed.timer', JSON.stringify({ timer: null, today: { date: '2026-01-02', minutes: { [x]: 8, [y]: 9, gone: 4 } } })), [a, b]);
+  await page.goto('./');
+  const times = async () => { const s = (await ui.saved()).state; return [a, b].map((id) => s.items.find((t) => t.id === id).timer ?? null); };
+  await expect.poll(times).toEqual([8, 3]);
+  // Taken off, it stays off.
+  await ui.details(page.locator(`.card[data-item-id="${a}"]`));
+  await ui.setting('timer');
+  await page.click('#x-timer-min [data-min="0"]');
+  await expect.poll(times).toEqual([null, 3]);
+  await page.reload();
+  await expect(page.locator('.card').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await times()).toEqual([null, 3]);
+});

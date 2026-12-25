@@ -38,7 +38,7 @@ const listeners = new Set<() => void>();
 
 const isMs = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 function keep() {
-  try { localStorage.setItem(KEY, JSON.stringify({ timer, today })); } catch { /* (just not remembered) */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ timer, today, usual: true })); } catch { /* (just not remembered) */ }
 }
 function emit() { for (const fn of listeners) fn(); }
 
@@ -111,9 +111,9 @@ export const exTimer = {
     listeners.add(fn);
     return () => listeners.delete(fn);
   },
-  /** How long it's set for (minutes): as changed today, or the exercise's own; null if neither. */
+  /** How long it's set for (minutes): the exercise's own, or as changed for today; null if it has none. */
   minutes(t: Exercise): number | null {
-    return (today?.date === dateStr() ? today.minutes[t.id] : null) ?? t.timer ?? null;
+    return t.timer ? (today?.date === dateStr() ? today.minutes[t.id] : null) ?? t.timer : null;
   },
   /** Changed for today only. */
   setMinutes(id: Id, minutes: number): void {
@@ -160,6 +160,17 @@ export const exTimer = {
     silence();
     timer = null;
     changed();
+  },
+  /**
+   * Times set when one for an exercise without a usual time was only for that day (and so was lost the
+   * next): given once, to be kept.
+   */
+  setForADay(): Record<Id, number> {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!s || s.usual || !s.today?.minutes || typeof s.today.minutes !== 'object') return {};
+      return Object.fromEntries(Object.entries(s.today.minutes).filter((e): e is [Id, number] => Number.isInteger(e[1]) && (e[1] as number) >= MIN_MINUTES && (e[1] as number) <= MAX_MINUTES));
+    } catch { return {}; }
   },
   /** As the app opens: the one that was going, if any. */
   restore(): void {
