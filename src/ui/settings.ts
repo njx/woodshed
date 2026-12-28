@@ -137,7 +137,7 @@ export class SettingsView extends View {
       <header class="top"><div><p class="eyebrow">Woodshed</p><h1>Settings</h1></div><button class="pill-btn" id="settings-done" @click=${() => leaveSettings()}>Done</button></header>
 
       <section class="panel">
-        <ws-heading label="Instruments you play" help="Keys and notes are shown as written for these (a tenor sax reads in B♭, an octave below a soprano). With more than one, pick which to show under them, or tap the key (B♭ ⇄) in the Library to switch."></ws-heading>
+        <ws-heading label="Instruments you play" help="Keys and notes are shown as written for these (a tenor sax reads in B♭, an octave below a soprano). With more than one, pick which to show under them, or tap the key (B♭ ⇄), under the date on Today or in the Library, to switch."></ws-heading>
         <ul class="instruments">${(Object.entries(TRANSPOSITIONS) as [Transposition, (typeof TRANSPOSITIONS)[Transposition]][]).map(([id, tr]) => html`
           <li><label>
             <input type="checkbox" data-ins=${id} .checked=${live(s.instruments.includes(id))} @change=${(e: Event) => this.toggleInstrument(id, (e.target as HTMLInputElement).checked)}>

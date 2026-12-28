@@ -351,3 +351,29 @@ test('Settings: from Today’s first circle, and Done goes back; which instrumen
   await expect(page.locator('.card').first()).toBeVisible();
   await expect(page.locator('#reshuffle')).toHaveCount(0);
 });
+
+test('the instrument keys are shown for is under the date, and a tap there switches it @narrow', async ({ page, ui }) => {
+  await ui.start();
+  await expect(page.locator('#transpose')).toHaveCount(0); // (one instrument: nothing to switch)
+  const row = page.locator('.tt-row');
+  const height = (await row.boundingBox()).height;
+  await ui.tab('settings');
+  await page.click('[data-ins="tenor"]');
+  await page.click('[data-ins="alto"]');
+  await page.click('[data-view="tenor"]');
+  await page.click('#settings-done');
+  const key = page.locator('#transpose'), keys = () => page.locator('.card .keychip').allTextContents();
+  await expect(key).toHaveText('B♭ ⇄');
+  const before = await keys();
+  // It takes no room of its own, and the date is still all there.
+  expect((await row.boundingBox()).height).toBe(height);
+  expect(await page.locator('.tt-date').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await ui.expectNoSideScroll();
+  // (On the date is as good.)
+  const date = await page.locator('.tt-date').boundingBox();
+  await page.mouse.click(date.x + date.width / 2, date.y + date.height / 2);
+  await expect(key).toHaveText('E♭ ⇄');
+  expect(await keys()).not.toEqual(before);
+  await key.click();
+  await expect(key).toHaveText('C ⇄');
+});

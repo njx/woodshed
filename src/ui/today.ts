@@ -7,6 +7,7 @@ import {
 } from '../practice.js';
 import { ensurePlan } from '../plan.js';
 import {
+  switchView,
   $, ICON, render, toast, perform, haptic, attachSwipe, closeSwipes, kn, keysText,
   goTo, hintDone, overLabel, isWide,
 } from './shell.js';
@@ -51,6 +52,7 @@ export class TodayView extends View {
     const state = store.state;
     ensurePlan();
     const plan = state.plan!;
+    const ins = TRANSPOSITIONS[state.settings.view], multi = state.settings.instruments.length > 1;
     const stats = itemStats();
     const ask = standings({ beforeToday: true });
     const items = plan.items.filter((it) => itemById(it.itemId));
@@ -61,7 +63,10 @@ export class TodayView extends View {
     return html`
       <header class="top today-top">
         <div class="tt-row">
-          <h1 class="eyebrow tt-date"><span class="sr">Today’s set, </span>${niceDate(today, { month: 'short', day: 'numeric' })}</h1>
+          <div class="tt-left">
+            <h1 class="eyebrow tt-date"><span class="sr">Today’s set, </span>${niceDate(today, { month: 'short', day: 'numeric' })}</h1>
+            ${multi ? html`<button class="tt-key" id="transpose" aria-label="Keys for ${ins.label}. Tap to switch" @click=${switchView}>${ins.key} ⇄</button>` : nothing}
+          </div>
           ${progressRing(done, items.length)}
           ${toolsHtml()}
         </div>

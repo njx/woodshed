@@ -340,3 +340,15 @@ test('the phone’s voice can be chosen again, and Google’s key taken off', as
   await page.click('#voice-remove');
   await expect(page.locator('#voice-key')).toBeVisible();
 });
+
+test('the mic is in the middle of its corner, whatever its size @narrow', async ({ page, ui }) => {
+  await ui.start();
+  for (const size of [null, 64, 88]) {
+    if (size) await page.evaluate((n) => document.documentElement.style.setProperty('--corner', `${n}px`), size);
+    const [corner, icon] = [await page.locator('#talk').boundingBox(), await page.locator('#talk svg').boundingBox()];
+    const x = corner.x + corner.width - icon.x - icon.width / 2, y = corner.y + corner.height - icon.y - icon.height / 2;
+    // As far from the curve as from the two straight sides.
+    expect(Math.abs(x - y)).toBeLessThan(0.5);
+    expect(Math.abs(corner.width - Math.hypot(x, y) - x)).toBeLessThan(1);
+  }
+});

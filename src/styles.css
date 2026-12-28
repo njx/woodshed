@@ -462,7 +462,8 @@ body.has-tuner-pill .az { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
 /* The assistant's mic: a quarter circle in the bottom right corner, on every screen; over a tune's or
    an exercise's details too (which leave room for it at the end), but behind any other sheet. */
 .talk { position: fixed; z-index: 21; right: 0; bottom: 0; width: var(--corner); height: var(--corner); border-radius: 100% 0 0 0; background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 16px rgba(0, 0, 0, .16); }
-.talk svg { position: absolute; right: 27%; bottom: 27%; width: 26px; height: 26px; }
+/* (Its middle where the biggest circle that fits in the quarter has its own: √2 − 1 of the way out.) */
+.talk svg { position: absolute; right: calc(41.4% - 13px); bottom: calc(41.4% - 13px); width: 26px; height: 26px; }
 .talk:active { background: color-mix(in srgb, var(--accent) 85%, #000); }
 body:has(#sheet-root.open :is(ws-tune-sheet, ws-exercise-sheet, ws-wrap-up)) .talk { z-index: 31; }
 .sheet-body:has(> :is(ws-tune-sheet, ws-exercise-sheet, ws-wrap-up)) { padding-bottom: calc(var(--corner) + 12px); }
@@ -1168,7 +1169,11 @@ html { overflow-anchor: none; }
 /* Today's header: the date, how much is played, and tools; then the day's note. */
 .today-top { display: block; }
 .today-top .tt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.today-top .tt-date { flex: 1; min-width: 0; font-family: inherit; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.today-top .tt-left { position: relative; min-width: 0; margin-right: auto; }
+/* Which instrument's keys are shown, under the date: tapping either switches. */
+.tt-key { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; line-height: 1.2; color: var(--accent); white-space: nowrap; }
+.tt-key::after { content: ''; position: absolute; inset: -7px -8px; }
+.today-top .tt-date { font-family: inherit; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .today-top .ring, .today-top .ring svg { width: 38px; height: 38px; }
 .today-top .ring > span { padding-top: 10px; font-size: 14px; }
 .today-top .ring.complete > span { padding-top: 0; }

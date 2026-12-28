@@ -458,7 +458,7 @@ which don't cover it. The Anthropic console has the official numbers.
 - **Instruments.** Pick the instruments you play (Concert, soprano, tenor, alto or baritone sax,
   trumpet, clarinet, French horn). Keys and notes are shown as written for whichever one is active —
   keys by its key (B♭, E♭, F), and octaves by the instrument (a tenor reads an octave below a
-  soprano); pick which in Settings, under the instruments, or tap the key (B♭ ⇄) in the Library to switch. Data from
+  soprano); pick which in Settings, under the instruments, or tap the key (B♭ ⇄), under the date on Today or in the Library, to switch. Data from
   before instruments were named carries over as tenor sax (B♭), alto sax (E♭) or French horn (F).
 
 ## Diary
