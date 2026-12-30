@@ -100,8 +100,6 @@ one tune gives these their point: a different one each day. These take over from
     write up as a phrase.
   - Bar lines are the tricky part. Often they don't matter: a phrase idea only needs its own
     rhythm. Played with the metronome on, the app would know where the beats are.
-- **Drone** (S). A held root, with a fifth or the whole chord, to play long tones, scales and tuning
-  against; from the tuner, and from an exercise in its key. (An idea from other practice apps.)
 - **Tempo that climbs** (S–M). The metronome, or a loop over a few bars, goes up a little every so many
   times round, between two tempos you set. (Another.)
 - **Know what I'm playing** (M–L, to try). Record, and the app suggests which tune it was. Takes already

@@ -48,6 +48,17 @@ describe('the assistant’s memory', () => {
     expect(file).toMatch(/## Asked for, and not possible yet\n\n- Email my teacher/);
     expect(file).toContain('“brg” means the bridge');
   });
+
+  it('the assistant takes ideas off the list once the app does them, with an undo', () => {
+    runTool('report_unsupported', { request: 'Email my teacher' });
+    expect(runTool('remove_idea', { request: 'Email' }).error).toMatch(/word for word/);
+    beginGroup();
+    runTool('remove_idea', { request: 'Email my teacher' });
+    const { undo: entryUndo } = endGroup();
+    expect(store.state.assistantWishes).toEqual([]);
+    expect(undo(entryUndo)).toBe(true);
+    expect(store.state.assistantWishes).toHaveLength(1);
+  });
 });
 
 describe('looking further back', () => {

@@ -8,16 +8,17 @@ import { tune, setState } from './helpers.js';
 // The API keys (Anthropic's, and Google's for its voice) are only for calling those APIs: the assistant
 // can't read them, and they aren't in anything else that leaves the device.
 
-const KEY = 'sk-ant-api03-0123456789abcdefghij', VOICE_KEY = 'a-google-key-of-any-shape-123';
+const KEY = 'sk-ant-api03-0123456789abcdefghij', VOICE_KEY = 'a-google-key-of-any-shape-123', LISTEN_KEY = 'a-gemini-key-of-any-shape-456';
 const requests = [], script = [];
 vi.mock('@anthropic-ai/sdk', () => ({ default: class {
   constructor(opts) { requests.opts = opts; }
   beta = { messages: { stream: (params) => { requests.push(JSON.stringify(params)); return { on() {}, finalMessage: async () => script.shift() }; } } };
 } }));
 const { send, newConversation } = await import('../src/assistant/agent.js');
-const { getApiKey, setApiKey, getVoiceKey, setVoiceKey, withoutKeys } = await import('../src/assistant/key.js');
+const { getApiKey, setApiKey, getVoiceKey, setVoiceKey, getListenKey, setListenKey, withoutKeys } = await import('../src/assistant/key.js');
 const { QUERIES, runTool } = await import('../src/assistant/tools.js');
 const { COMMANDS } = await import('../src/commands/index.js');
+const { keepChat, loadChat } = await import('../src/assistant/chatstore.js');
 const { handoff } = await import('../src/assistant/memory.js');
 
 const usage = { input_tokens: 1, output_tokens: 1 };
@@ -30,6 +31,7 @@ beforeEach(async () => {
   setState([tune({ id: 'a', name: 'Solar' })]);
   await setApiKey(KEY);
   await setVoiceKey(VOICE_KEY);
+  await setListenKey(LISTEN_KEY);
 });
 
 describe('the API keys', () => {
@@ -45,16 +47,18 @@ describe('the API keys', () => {
     expect(requests.join()).toContain('Solar'); // (the tools did run)
     expect(requests.join()).not.toContain(KEY);
     expect(requests.join()).not.toContain(VOICE_KEY);
+    expect(requests.join()).not.toContain(LISTEN_KEY);
   });
 
   it('pasted into a message, a note or a tune’s notes, is taken out before it’s sent', async () => {
     store.state.items[0].notes = `Key: ${KEY}`;
-    store.state.memory = [{ id: 'm', date: '2026-10-06', text: `Remember ${KEY} and ${VOICE_KEY}` }];
+    store.state.memory = [{ id: 'm', date: '2026-10-06', text: `Remember ${KEY} and ${VOICE_KEY} and ${LISTEN_KEY}` }];
     script.push(says([{ type: 'tool_use', id: 'x', name: 'get_item', input: { item: 'a' } }], 'tool_use'), says([{ type: 'text', text: 'Hello' }]));
     await send(newConversation(), `here it is: ${KEY}`);
     expect(requests.join().match(/API key removed/g).length).toBeGreaterThanOrEqual(3);
     expect(requests.join()).not.toContain(KEY);
     expect(requests.join()).not.toContain(VOICE_KEY);
+    expect(requests.join()).not.toContain(LISTEN_KEY);
     expect(withoutKeys(`another Google one, AIza${'x'.repeat(35)}`)).toBe('another Google one, [API key removed]');
     expect(withoutKeys('an older one, sk-ant-api03-zzzzzzzzzzzz, too')).toBe('an older one, [API key removed], too');
   });
@@ -65,7 +69,16 @@ describe('the API keys', () => {
     expect(handoff()).not.toContain(KEY);
     expect(await getVoiceKey()).toBe(VOICE_KEY);
     expect(JSON.stringify(store.state) + handoff()).not.toContain(VOICE_KEY);
+    expect(await getListenKey()).toBe(LISTEN_KEY);
+    expect(JSON.stringify(store.state) + handoff()).not.toContain(LISTEN_KEY);
     for (const name of ['get_api_key', 'anthropicKey']) expect(runTool(name, {}).error).toBeTruthy();
+  });
+
+  it('pasted into the chat, isn’t in what’s kept of it', async () => {
+    const said = [{ role: 'user', text: `my key is ${KEY}`, at: 1 }];
+    await keepChat(said, null);
+    expect(said[0].text).toContain(KEY); // (as they see it)
+    expect((await loadChat()).entries[0].text).toBe('my key is [API key removed]');
   });
 
   it('can’t be stored: no copy is left in localStorage', async () => {
@@ -75,6 +88,7 @@ describe('the API keys', () => {
     await _resetDb();
     await expect(setApiKey(KEY)).rejects.toThrow();
     await expect(setVoiceKey(VOICE_KEY)).rejects.toThrow();
+    await expect(setListenKey(LISTEN_KEY)).rejects.toThrow();
     expect(JSON.stringify(left)).not.toContain(KEY);
     expect(JSON.stringify(left)).not.toContain(VOICE_KEY);
     vi.unstubAllGlobals();
@@ -88,6 +102,6 @@ describe('the API keys', () => {
     expect(COMMANDS.concat(QUERIES).map((c) => c.name).filter((n) => /key|secret|token|storage/i.test(n))).toEqual([]);
     const users = ['assistant', 'ui', 'commands', '.'].flatMap((d) => readdirSync(new URL(`../src/${d}`, import.meta.url)).filter((f) => f.endsWith('.ts')).map((f) => (d === '.' ? f : `${d}/${f}`)))
       .filter((f) => /from '[^']*\/key\.js'/.test(src(f)) && !/^keys/.test(f));
-    expect(users.sort()).toEqual(['assistant/agent.ts', 'googlevoice.ts', 'ui/assistant.ts', 'ui/settings.ts', 'ui/voices.ts']);
+    expect(users.sort()).toEqual(['assistant/agent.ts', 'assistant/chatstore.ts', 'gemini.ts', 'googlevoice.ts', 'ui/assistant.ts', 'ui/listeners.ts', 'ui/settings.ts', 'ui/voices.ts']);
   });
 });

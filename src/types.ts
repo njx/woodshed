@@ -1,4 +1,4 @@
-import type { Steadiness } from './pitch.js';
+import type { Loudness, Steadiness } from './pitch.js';
 // The app's data: what store.state holds (see store.ts for the schema's history, validate.ts for
 // how saved and imported data is checked before it's used).
 
@@ -97,6 +97,8 @@ export interface Exercise extends ItemBase {
   type: 'exercise';
   /** In every day's set, on top of the day's number of exercises (see plan.ts itemStatus). */
   always?: boolean;
+  /** Its place at the start of the day's set, when it's in it: 1 is first (see plan.ts placed). */
+  place?: number;
   /** How long its timer is set for, in minutes (see extimer.ts); none if unset. */
   timer?: number;
   category: Category;
@@ -241,7 +243,7 @@ export interface DiaryEntry {
 export interface PracticeSession { id: Id; date: DateStr; start: number; end: number; away?: boolean }
 
 /** A long tone timed by the tuner (see tuning.ts): the day, when it ended (ms), its concert MIDI note, how long (ms), and how steady (see pitch.ts; not in the first ones). */
-export interface LongTone { id: Id; date: DateStr; at: number; midi: number; ms: number; steady?: Steadiness }
+export interface LongTone { id: Id; date: DateStr; at: number; midi: number; ms: number; steady?: Steadiness; loud?: Loudness }
 
 export interface Settings {
   exercises: number;
@@ -314,6 +316,7 @@ declare global {
     continuous: boolean;
     interimResults: boolean;
     lang: string;
+    onspeechstart: (() => void) | null;
     onresult: ((ev: SpeechRecognitionEvent) => void) | null;
     onerror: ((ev: SpeechRecognitionErrorEvent) => void) | null;
     onend: ((ev: Event) => void) | null;

@@ -13,6 +13,8 @@
   --good: #2f7d4f;
   --good-soft: #dcefe2;
   --danger: #b4372d;
+  --sharp: var(--danger); /* off pitch, in the tuner */
+  --flat: var(--learn);
   --hone: #a8641c;
   --learn: #2d6f8e;
   --fresh: #7a4fa0;
@@ -840,14 +842,14 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .metro-go.on svg { fill: none; stroke: currentColor; }
 .goal-input { width: 84px; height: 40px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 16px; text-align: center; }
 
-.metro-pill {
+.metro-pill, .drone-pill {
   position: fixed; left: 12px; z-index: 25;
   bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
   display: flex; align-items: center; height: 44px; border-radius: 22px;
   background: var(--ink); color: var(--bg); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
 }
-.metro-pill[hidden] { display: none; }
-.metro-pill button { color: inherit; height: 44px; display: flex; align-items: center; }
+.metro-pill[hidden], .drone-pill[hidden] { display: none; }
+.metro-pill button, .drone-pill button { color: inherit; height: 44px; display: flex; align-items: center; }
 .mp-open { gap: 8px; padding: 0 6px 0 14px; max-width: 220px; }
 .mp-open b { font-variant-numeric: tabular-nums; }
 .mp-open span { font-size: 13px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -868,6 +870,10 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .chat-head { display: flex; align-items: center; justify-content: space-between; }
 .chat-head .eyebrow { margin: 0; }
 .chat-log { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 0 16px; }
+#chat-again { white-space: nowrap; }
+.chat-day { align-self: stretch; display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.chat-day::before, .chat-day::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.chat-more { align-self: center; }
 .chat-empty p { color: var(--ink-2); font-size: 15px; margin: 4px 0 12px; }
 .chat-empty .chip { height: auto; min-height: 36px; padding: 8px 14px; text-align: left; line-height: 1.25; }
 .msg { max-width: 92%; font-size: 15px; line-height: 1.45; }
@@ -937,14 +943,14 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .tuner-dial { position: relative; width: min(100%, 300px); margin: 4px auto 0; aspect-ratio: 1 / .78; overflow: hidden; }
 .tuner-dial svg { width: 100%; height: auto; display: block; overflow: visible; }
 .t-ring { fill: none; stroke: var(--surface-2); stroke-width: 14; transition: stroke .2s; }
-.tuner-dial.near .t-ring { stroke: var(--accent-soft); }
 .tuner-dial.good .t-ring { stroke: var(--good-soft); }
 .t-tick { stroke: var(--ink-3); stroke-width: 1.5; stroke-linecap: round; }
 .t-tick.zero { stroke: var(--good); stroke-width: 3; }
 .t-lbl { stroke: none; fill: var(--ink-3); font-size: 16px; font-weight: 600; }
 .t-needle line { stroke: var(--ink-3); stroke-width: 2; stroke-linecap: round; }
 .t-needle circle { fill: var(--ink-3); transition: fill .15s; }
-.tuner-dial.live .t-needle circle, .tuner-dial.live .t-needle line { fill: var(--accent); stroke: var(--accent); }
+.tuner-dial.sharp .t-needle circle, .tuner-dial.sharp .t-needle line { fill: var(--sharp); stroke: var(--sharp); }
+.tuner-dial.flat .t-needle circle, .tuner-dial.flat .t-needle line { fill: var(--flat); stroke: var(--flat); }
 .tuner-dial.good .t-needle circle, .tuner-dial.good .t-needle line { fill: var(--good); stroke: var(--good); }
 .t-readout { position: absolute; left: 0; right: 0; top: 34%; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .t-readout b { font-family: var(--serif); font-size: 52px; line-height: 1; color: var(--ink); display: flex; flex-direction: column; align-items: center; }
@@ -953,9 +959,11 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .tuner-dial:not(.live) .t-readout b { opacity: .35; }
 .t-readout span { font-size: 14px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .tuner-dial.good .t-readout span { color: var(--good); }
+.tuner-dial.sharp #t-cents { color: var(--sharp); }
+.tuner-dial.flat #t-cents { color: var(--flat); }
 .tuner-trace {
   display: block; width: 100%; height: 150px; margin-top: 8px; border-radius: 14px; background: var(--surface-2);
-  --t-band: var(--good-soft); --t-grid: var(--line); --t-label: var(--ink-3); --t-good: var(--good); --t-line: var(--accent);
+  --t-band: var(--good-soft); --t-grid: var(--line); --t-label: var(--ink-3); --t-good: var(--good);
 }
 .t-len-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .t-len { min-height: 22px; margin: 0; font-size: 14px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -965,6 +973,8 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .t-steady { min-height: 18px; margin: 2px 0 0; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .t-hist-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 6px; }
 .t-hist-top .chip { padding: 4px 10px; font-size: 13px; }
+.t-hist-top .chips { gap: 4px; flex-wrap: wrap; }
+@media (max-width: 359px) { .t-hist-top .chips { gap: 1px; } .t-hist-top .chip { padding: 4px 6px; } }
 .t-hist-head { margin: 0; font-size: 13px; color: var(--ink-3); }
 .t-hist-head b { color: var(--ink); }
 .t-hist-vs { margin: 0 0 4px; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -976,12 +986,17 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .t-try-bar i { display: block; height: 100%; background: var(--good); border-radius: 4px; }
 .t-try b { color: var(--ink); font-weight: 600; }
 .t-try-s { text-align: right; font-weight: 600; color: var(--ink-2); }
+.t-loud-line { width: 56px; height: 16px; flex: none; }
+.t-loud-line polyline { fill: none; stroke: var(--good); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.t-try-loud { display: flex; align-items: center; gap: 6px; }
 .t-try small { grid-column: 2 / 5; font-size: 11px; color: var(--ink-3); }
 .t-bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
 .t-bar { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; }
 .t-bar-fill { flex: 1; width: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
 .t-bar i { display: block; width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--ink-3); opacity: .45; }
 .t-bar.today i { background: var(--good); opacity: 1; }
+.t-bar.sharp i { background: var(--sharp); }
+.t-bar.flat i { background: var(--flat); }
 .t-bar-v { font-size: 11px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
 .t-bar-d { font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.1; display: flex; flex-direction: column; align-items: center; min-height: 26px; }
 .t-bar-d small { font-size: 10px; }
@@ -1138,6 +1153,19 @@ body:not(:has(#view[data-tab="today"])):has(.metro-pill:not([hidden])) .extimer-
 body.scrolled .today-top { padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 body.scrolled .today-top .tt-sub { display: none; }
 
+/* The drone's pill, over the metronome's or the exercise timer's if they're there (or both). */
+.drone-pill { z-index: 24; }
+body:has(.extimer-pill) .drone-pill, body:not(:has(#view[data-tab="today"])):has(.metro-pill:not([hidden])) .drone-pill { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 64px); }
+body:not(:has(#view[data-tab="today"])):has(.extimer-pill):has(.metro-pill:not([hidden])) .drone-pill { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 116px); }
+.drone-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 12px; }
+.drone-top button { width: auto; margin: 0; padding-inline: 20px; }
+.drone-note { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.drone-note b { font-family: var(--serif); font-size: 32px; line-height: 1.1; }
+.drone-note small { font-size: 13px; color: var(--ink-3); }
+.tuner-drone { display: block; margin: 8px 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.tuner-links { display: flex; gap: 14px; }
+.places { margin: 12px 0; padding-left: 24px; color: var(--ink-2); }
+
 /* Mini tuner: on the right, across from the metronome's pill. */
 .tuner-pill {
   position: fixed; right: 12px; z-index: 25;
@@ -1152,8 +1180,8 @@ body.scrolled .today-top .tt-sub { display: none; }
 .tp-meter { position: relative; width: 64px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 22%, transparent); }
 .tp-zero { position: absolute; left: 50%; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
 .tp-dot { position: absolute; top: -2px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: color-mix(in srgb, var(--bg) 40%, transparent); }
-.tuner-pill.live .tp-dot { background: var(--accent); }
-.tuner-pill.near .tp-dot { background: var(--heat-2, var(--accent)); }
+.tuner-pill.live .tp-dot { background: var(--sharp); }
+.tuner-pill.flat .tp-dot { background: var(--flat); }
 .tuner-pill.good .tp-dot { background: var(--good); }
 .tuner-pill.good .tp-note { color: var(--good-soft); }
 .tp-stop { padding: 0 14px 0 8px; }
@@ -1200,11 +1228,9 @@ html { overflow-anchor: none; }
 .today-metro.live.beat { background: var(--accent); color: #fff; }
 .today-metro.live.beat.accent { background: var(--danger); }
 .today-tuner.live.good { background: var(--good); color: #fff; box-shadow: 0 0 0 3px var(--good-soft); }
-/* Sharp: the top half filled; flat: the bottom half. Red, or orange when close. */
-.today-tuner { --off: var(--danger); }
-.today-tuner.near { --off: var(--accent); }
-.today-tuner.live.sharp { background: linear-gradient(var(--off) 50%, var(--ink) 50%); color: #fff; }
-.today-tuner.live.flat { background: linear-gradient(var(--ink) 50%, var(--off) 50%); color: #fff; }
+/* Sharp: the top half filled; flat: the bottom half; each its own colour. */
+.today-tuner.live.sharp { background: linear-gradient(var(--sharp) 50%, var(--ink) 50%); color: #fff; }
+.today-tuner.live.flat { background: linear-gradient(var(--ink) 50%, var(--flat) 50%); color: #fff; }
 .today-tuner .hd-live { position: relative; text-shadow: 0 0 3px rgba(0, 0, 0, .55); }
 @media (max-width: 359px) { .hd-tool { width: 37px; height: 37px; } .hd-tools { gap: 3px; } .today-top .tt-date { font-size: 11px; letter-spacing: 0; } .today-top .tt-row { gap: 6px; } .today-top .ring, .today-top .ring svg { width: 34px; height: 34px; } .today-top .ring > span { padding-top: 9px; font-size: 13px; } }
 /* On Today the circles show the metronome and tuner, so their pills aren't needed there. */
@@ -1461,7 +1487,7 @@ ws-voices .chip small { font-size: 11px; font-weight: 500; opacity: .7; }
 
   .az { right: auto; left: calc(var(--rail) + var(--list) - 25px); }
   .az-bubble { right: auto; left: calc(var(--rail) + var(--list) - 112px); }
-  .metro-pill, .extimer-pill { left: calc(var(--rail) + 12px); }
+  .metro-pill, .extimer-pill, .drone-pill { left: calc(var(--rail) + 12px); }
   .tuner-pill { right: auto; left: calc(var(--rail) + var(--list) - 12px); transform: translateX(-100%); }
   body:has(.metro-pill:not([hidden])) .tuner-pill { bottom: calc(env(safe-area-inset-bottom) + 64px); }
 }

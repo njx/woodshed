@@ -63,3 +63,14 @@ test('without the timer, Wrap up is under the set; opened again, it has what you
   await wrap(page, name).locator('[data-put-back]').click();
   await expect(wrap(page, name).locator('.seg .on')).toHaveText('Next week'); // (put back, as it was)
 });
+
+test('Wrap up stops the practice timer', async ({ page, ui }) => {
+  await ui.start();
+  await page.locator('.card .check').first().click(); // (which starts it)
+  await expect(page.locator('#pt-end')).toBeVisible();
+  await page.click('#wrap-up');
+  await expect(page.locator('.wrap-list li')).toHaveCount(1);
+  await expect.poll(async () => (await ui.saved()).state.timing).toBe(null);
+  await ui.backdrop();
+  await expect(page.locator('#pt-start')).toBeVisible();
+});

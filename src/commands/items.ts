@@ -3,7 +3,7 @@ import { CATEGORIES, KEY_MODES } from '../constants.js';
 import { uid } from '../util.js';
 import { VARY, SHAPES, SCALES, CHORDS, typeInfo, parsePattern } from '../theory.js';
 import { itemById, setLevel, deleteItem as dropItem } from '../practice.js';
-import { setItemStatus, isAlways, refreshKeys, refreshTypes, addToToday as addItem } from '../plan.js';
+import { setItemStatus, setPlace, isAlways, refreshKeys, refreshTypes, addToToday as addItem } from '../plan.js';
 import { setTempo, setKeyTempo, tempoByKey, clampBpm } from '../tempo.js';
 import { keyName } from '../keys.js';
 import { isBuiltin } from '../builtins.js';
@@ -38,6 +38,8 @@ export interface ItemFields {
   tempo_key?: number;
   goal_tempo?: number;
   timer?: number;
+  /** Its place at the start of the day's set: 1 is first; 0, none. */
+  place?: number;
   keys?: Key[];
   key_mode?: KeyMode;
   keys_per_session?: number;
@@ -69,6 +71,7 @@ const itemFields = (): { [K in keyof ItemFields]-?: Field<NonNullable<ItemFields
   tempo_key: f.opt(f.root('With tempo, for a scale or arpeggio exercise: the key it’s for (each keeps its own tempo; keys without one start at the exercise’s)')),
   goal_tempo: f.opt(f.int('Goal tempo, quarter-note BPM (0 clears it)')),
   timer: f.opt(f.int('Exercises: how long its practice timer is set for, in minutes (0: none). The user starts it, from its card in today\'s set or its details.')),
+  place: f.opt(f.int('Exercises: its place at the start of the day\'s set, on the days it\'s in it: 1 is first, 2 second (others move along); 0 takes it away. It doesn\'t put it in the set: that\'s status always.')),
   keys: f.opt(f.list(f.key(), 'Tunes: the usual keys, most common first. Exercises: the keys for key_mode fixed (giving keys sets it, unless key_mode is given).')),
   key_mode: f.opt(f.oneOf(KEY_MODE_IDS, 'Exercises: weak = weakest keys; fourths/chromatic continue around; random; fixed = only `keys`; none = no key (played as written)')),
   keys_per_session: f.opt(f.int('Exercises: how many keys each time (1–12)')),
@@ -123,7 +126,7 @@ function varyFrom(t: { vary: Vary | null }, a: ItemFields): Vary | null {
  */
 export function applyItem(t: Item, a: ItemFields): string[] {
   const x = t.type === 'exercise' ? t : null;
-  const exerciseOnly = (['key_mode', 'keys_per_session', 'category', 'use', 'vary', 'types', 'shape', 'pattern', 'abc', 'meter', 'harmony', 'as_written', 'home', 'timer'] as const).filter((k) => a[k] != null);
+  const exerciseOnly = (['key_mode', 'keys_per_session', 'category', 'use', 'vary', 'types', 'shape', 'pattern', 'abc', 'meter', 'harmony', 'as_written', 'home', 'timer', 'place'] as const).filter((k) => a[k] != null);
   if (!x && exerciseOnly.length) throw new CommandError(`Only exercises have ${exerciseOnly.join(', ')}.`);
   if (a.name != null && !a.name.trim()) throw new CommandError('The name is empty.');
   if (a.name != null && isBuiltin(t.id) && a.name.trim() !== t.name) throw new CommandError(`${t.name} is built in: its name stays.`);
@@ -154,6 +157,7 @@ export function applyItem(t: Item, a: ItemFields): string[] {
     if (a.key_mode) { x.keyMode = a.key_mode; keysChanged = true; did.push(`keys: ${KEY_MODES[a.key_mode].label.toLowerCase()}`); }
     if (a.keys_per_session != null) { x.keysPerSession = Math.max(1, Math.min(12, a.keys_per_session)); keysChanged = true; did.push(`${x.keysPerSession} keys a session`); }
     if (a.timer != null) { if (a.timer > 0) x.timer = Math.min(180, a.timer); else delete x.timer; did.push(x.timer ? `timer → ${x.timer} min` : 'no timer'); }
+    if (a.place != null) { setPlace(x, a.place); did.push(x.place ? `number ${x.place} in the set` : 'anywhere in the set'); }
     if (a.category) { x.category = a.category; did.push(CATEGORIES[a.category].toLowerCase()); }
     if (a.use) {
       delete x.solo;

@@ -39,7 +39,8 @@ for the set (and, for an exercise, offered as a warm-up). Off leaves it out of t
 from a smaller set of tunes or exercises for a while. The library filters by each.
 
 An exercise can also be **Always**: in every day's set, however many there are, on top of the day's
-number of exercises. Always exercises come first. Swipe one's card left to take it out for just today. (A
+number of exercises. Always exercises come first, unless others have a place: **Order in the set**, in an
+exercise's details, makes it 1st, 2nd and so on, on the days it's in it. Swipe one's card left to take it out for just today. (A
 daily scale workout, say, with a list of things to try in its notes.)
 
 Swipe a card **right** (or tap ✓) when you've played it, and **left** to swap in a different
@@ -354,11 +355,18 @@ wasn't really a long tone. Under it, a chart of the note you're on (or just play
 longest each day you held it over the last 90 days (up to 10 days), or **Steadiness**: the day's
 average score; today's in green, against your best day before. Under the chart, today's tries at
 the note, each with its length and steadiness — to see your long tones get longer and steadier.
+**Drift**, **Wobble** and **Volume** chart those: volume is how even the note's loudness was, and each try
+shows its shape, so a crescendo looks like one. (It's in dB as the mic hears it, so compare days only with
+the phone about as far away.)
 Each saved long tone counts as playing **Long tones**, a built-in exercise: it's marked played
 (from today's set, if it's there), and its card and details have a button that opens the tuner
 with tracking on. Being built in, its name stays and it can't be deleted (set it to Off to leave
 it out). Tracking is off each time the tuner starts, so
 holding a note to tune it isn't saved by mistake. The assistant can read them (and take one out).
+
+**Drone** (at the top of the tuner, and in an exercise's details) holds a note, with its pure fifth if you
+like, to play against (`src/drone.ts`). It goes on over other screens, with a pill to stop it. Out loud, the
+mic hears it as well as you, so long tones aren't saved while it plays unless you say you're on headphones.
 
 **Mini tuner** (in the tuner's top corner) keeps it listening while you go through today's set: the
 Tuner circle at the top of Today shows the note — green when in tune; when you're sharp its top half
@@ -397,6 +405,11 @@ put it right. Settings → Assistant → **Memory and ideas** lists them, to cha
 along with its ideas for the app and what you asked for that it can't do yet. **Share with Claude
 Code** there hands both lists over as one file (they're in backups too).
 
+**The chat goes on** from day to day, also after the app's been closed: scroll up for what was said before,
+under a heading for each day. The assistant is given the last stretch of it, and looks further back when it
+needs to; sending all of it every time would cost more and more. **New chat** starts a fresh subject. It's
+kept on the device, not in backups; **Memory and ideas** has **Clear the chat**.
+
 **Talking to it:** the mic in the corner opens the chat already listening. Tap again to
 send what you said, and the reply is read aloud, a sentence at a time as it arrives (**Stop** hushes
 it; tapping the mic talks over it). It listens only between those two taps, so it never hears you
@@ -405,6 +418,13 @@ play, and starting to talk stops the metronome and the tuner. What you type is a
 turned into text by the browser's speech recognition and read by the phone's own voice
 (`src/ui/dictation.ts`, `src/voice.ts`): neither costs anything, and only the text goes to Claude. On
 iPhone, the first use asks for the microphone and speech recognition.
+
+**Better listening:** Settings → Assistant → **Listening** can use Google's Gemini instead of the phone's speech
+recognition for what you say to the assistant (`src/gemini.ts`, `src/ui/listen.ts`), with a Gemini key of your
+own; the steps are there, and a place to try it. It records between the two taps, and your words show once
+they're sent. The recording goes to Google, with the names of tunes you've played lately to listen out for, and
+isn't kept. If Google can't be reached, it's still there to try again. About half a cent a minute. Dictating a
+note uses the phone's either way.
 
 **A better voice:** Settings → Assistant → **Voice** can read replies with one of Google's instead (Cloud
 Text-to-Speech, `src/googlevoice.ts`), with a Google key of your own; the steps are there. There are
@@ -507,8 +527,8 @@ diary note: audio plays right from the list, and the note shows players for each
   play-and-record while the recorder is open). With earbuds in, the click stays in your ears; the
   recorder offers a **Mic** choice when there's more than one, and starts with the phone's own mic
   (better for an instrument than an earbud's), remembering what you pick.
-- Recordings are stored on the device (in IndexedDB) and are **not** part of the JSON backup —
-  they're too big. Save the ones you want to keep. Settings shows how much space they use.
+- Recordings are stored on the device (in IndexedDB), and are in a backup only if it's exported with them.
+  Each can be saved on its own too. Settings shows how much space they use.
 - A take is saved as it's recorded, a second at a time, so a long one isn't held in memory, and
   one cut off (the phone closing the app, or the app closed before you kept it) is put in a
   "Recovered recording" note the next time the app opens.
@@ -541,7 +561,8 @@ of album track lists checked online.
   edits for tunes that are often called in more than one key.
 - All your data (edits, practice log, settings) is stored in IndexedDB on your device. Data saved
   by the first version (in `localStorage`) is picked up automatically. Use **Settings → Export
-  backup** now and then, and before switching phones.
+  backup** now and then, and before switching phones. **Export with recordings** (`src/backup.ts`) makes a
+  bigger one, a tar archive with the recordings as audio files beside the data; Import takes either.
 - Saved and imported data is checked on every load (`src/validate.ts`): fields get the types the
   app expects, and unsafe ids or values are replaced. If saved data can't be read, the app says so
   and offers to retry rather than starting over.
@@ -615,6 +636,7 @@ Layout:
 - `src/abc.ts`: building notation (ABC), note lengths, transposition
 - `src/diary.ts`: practice notes and flagged to-dos
 - `src/media.ts`: recorded clips (formats, storage, cleanup)
+- `src/backup.ts`: backups, with the recordings or without
 - `src/links.ts`: your links on tunes and exercises
 - `src/listen.ts`, `src/data/`: recordings and search links; the seed tunes and exercises
 - `src/ui/wide.ts`, and the end of `styles.css`: the layout on a wide screen (`isWide()` in `shell.ts`)

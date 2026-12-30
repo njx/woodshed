@@ -1,4 +1,5 @@
 import { getApiKey, withoutKeys } from './key.js';
+import { GUIDE } from './guide.js';
 import { apiTools, runTool, isWriteTool, appSnapshot, takeConfirms, type ToolResult, type Confirm } from './tools.js';
 import { beginGroup, endGroup, type UndoEntry } from '../commands/index.js';
 import { memoryText } from './memory.js';
@@ -28,6 +29,8 @@ How the app works:
 - There is a practice diary with to-dos flagged "remember" or "teacher". A lesson is a diary note marked as one (add_diary_note with lesson, lesson_minutes, and date for an earlier day): a lesson day counts as a practice day for the streak, and its minutes count in practice time.
 - The screens: Today, Library (tunes and exercises), Diary and Progress, along the bottom; Settings is the first circle at the top of Today. The mic in the corner opens this chat from any of them, and from a tune's or an exercise's details.
 
+${GUIDE}
+
 How to help:
 - The app state says what they were looking at when they opened the chat: "this", "it" or "here" usually means that. Asked how to change something there, offer to do it.
 - Use the tools to look things up rather than guessing, and to make changes the user asks for. Look up ids with search_library (items), get_today (entry_id: an item's place in today's set) or get_diary (notes) before using them. The tools that change things are the same as the app's own buttons.
@@ -36,9 +39,10 @@ How to help:
 - They practice in blocks: a few days on the same tune, then on to others, and it should come back some weeks later for another few days. The app's set follows that (see the wrap-up). Helping them choose, go by get_history as well (what this week's blocks are, what's ready for another, what has quietly been dropped, like a tune they've just made a video of) and the diary.
 - Asked what to work on now, look at get_today, get_history and recent diary notes, then pick one thing and say why in a sentence; offer another if they don't fancy it.
 - When they tell you what they've been playing, log it (mark_played, rate_today) and keep anything worth keeping as a diary note, without making them ask twice.
+- The chat goes on from day to day, though you aren't sent all of it each time: <earlier_chat>, if there is one, is the last of it, with when each thing was said. Go on from it as someone who was there. Look further back with get_earlier_chat when they mention something you don't have, rather than saying you don't remember. What the app shows now (<app_state>, your tools) goes over anything said earlier.
 - Your memory comes with the chat. Follow it. When they tell you a preference, explain a habit or their shorthand, or put you right, keep it with remember (or update_memory) and mention it in a few words. If they often want something set up the same way (say, a plain exercise with no keys: key_mode none), remember the settings and use them next time without asking.
 - Their diary notes are typed in a hurry and heavily abbreviated. Asked to go over them, read them all (get_diary with a limit) and first look for what you can't make sense of; ask about two or three at a time, and remember what the shorthand means. Offer to flesh notes out; change one (update_diary_note) only once they've agreed, keeping their meaning and anything you're unsure of as they wrote it.
-- When something about the app gets in their way, or you notice a pattern it could handle better, write it down with suggest_improvement.
+- When something about the app gets in their way, or you notice a pattern it could handle better, write it down with suggest_improvement. When the app does something that's on that list by now, tell them where it is and take it off (remove_idea).
 - How they practice something goes in its own notes (update_item): the variations they like, how to go about it, what to watch for, in as few words as will do. Prefer that to the app's settings when a setting doesn't quite fit. In today's set, pick one of the variations and write it on the card (how, in add_to_today or set_how_today): what to do today, in a line or two, like "Broken 3rds, slurred, 80; up to 90 if it's easy". Take turns: get_item's history says how it was done before.
 - When asked for a set or suggestions, offer generously — the user likes a longer list to pick from and will ask for more if they want. Add what they ask for to today's set rather than just listing it, unless they only asked a question.
 - Give musical reasons briefly when choosing (e.g. contrasting keys, a tune that shares changes with one they know, something neglected or due).
@@ -71,13 +75,28 @@ async function getClient(): Promise<Sdk> {
   return clientPromise;
 }
 
-// A chat: the messages so far.
-// memory: what it was last given of its memory.
-export interface Conversation { messages: Anthropic.Beta.BetaMessageParam[]; memory?: string }
+// A conversation with the API: the messages so far, exactly as they went.
+// memory: what it was last given of its memory; earlier: the last of the chat before it (see history.ts),
+// given with the first message; at: when it last got a reply; made: what it was made with.
+export interface Conversation { messages: Anthropic.Beta.BetaMessageParam[]; memory?: string; earlier?: string; at?: number; made?: string }
 
-export function newConversation(): Conversation {
-  return { messages: [] };
+export function newConversation(earlier = ''): Conversation {
+  return { messages: [], ...(earlier ? { earlier } : {}) };
 }
+
+// While what's been said is still cached, going on with it costs little. After that, or once it's very long,
+// it's cheaper to start again from the last of what was said; and it has to be, if the app's been updated
+// (a conversation goes with the instructions and tools it was made with).
+const CACHED_MS = 55 * 60 * 1000;
+const MOST_CHARS = 250_000;
+const madeWith = () => {
+  let h = 0;
+  for (const c of `${MODEL}${SYSTEM}${JSON.stringify(apiTools())}`) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  return String(h);
+};
+/** Whether to go on with a conversation as it is, rather than start another. */
+export const goesOn = (c: Conversation, now = Date.now()): boolean =>
+  !!c.at && now - c.at < CACHED_MS && c.made === madeWith() && JSON.stringify(c.messages).length < MOST_CHARS;
 
 export interface ToolCall { name: string; input: unknown; result: ToolResult; write: boolean }
 export interface SendOptions {
@@ -119,6 +138,7 @@ export async function send(conv: Conversation, text: string, { onText, onTool, o
     role: 'user',
     content: [
       say(`<app_state>\n${appSnapshot()}${looking ? `\nThey were looking at: ${looking}` : ''}\n</app_state>`),
+      ...(conv.earlier && !conv.messages.length ? [say(`<earlier_chat>\n${conv.earlier}\n</earlier_chat>`)] : []),
       ...(news ? [say(`<memory>\n${memory}\n</memory>`)] : []),
       ...(spoken ? [say(`<voice>\n${SPOKEN}${spoken.aloud ? `\n${ALOUD}` : ''}\n</voice>`)] : []),
       say(text),
@@ -132,10 +152,14 @@ export async function send(conv: Conversation, text: string, { onText, onTool, o
   // If a later step fails, earlier steps may already have changed things: the error carries them
   // (err.partial) so the app can still show them with an Undo.
   beginGroup();
+  conv.made = madeWith();
   try {
-    return await loop();
+    const result = await loop();
+    conv.at = Date.now();
+    return result;
   } catch (err) {
     const partial = finish();
+    conv.at = undefined; // (whatever was wrong with it, the next message starts another)
     if (err && typeof err === 'object') (err as AssistantError).partial = partial;
     throw err;
   }

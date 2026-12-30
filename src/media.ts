@@ -7,7 +7,7 @@ import type { Clip, DateStr, State } from './types.js';
 
 // Recorded clips. The Blob lives in IndexedDB's media store; diary entries carry the metadata:
 //   entry.media = [{ id, kind: 'audio' | 'video', mime, ms, size }]
-// Clips aren't part of the JSON backup (too large); each can be saved or shared on its own.
+// Clips are only in a backup exported with them (see backup.ts); each can be saved or shared on its own.
 
 // The first format this browser can record: Safari records MP4/AAC, Chrome and Firefox WebM/Opus.
 const FORMATS = {
@@ -158,11 +158,12 @@ export async function clipUrl(clip: Clip): Promise<string | null> {
   return blob ? URL.createObjectURL(blob) : null;
 }
 
+// What its file's name ends with.
+export const clipExt = (clip: Clip, blob: Blob): string => ((clip.mime || blob.type).includes('mp4') ? (clip.kind === 'audio' ? 'm4a' : 'mp4') : 'webm');
 export async function clipFile(clip: Clip, name: string): Promise<File | null> {
   const blob = await mediaGet(clip.id);
   if (!blob) return null;
-  const ext = (clip.mime || blob.type).includes('mp4') ? (clip.kind === 'audio' ? 'm4a' : 'mp4') : 'webm';
-  return new File([blob], `${name}.${ext}`, { type: blob.type });
+  return new File([blob], `${name}.${clipExt(clip, blob)}`, { type: blob.type });
 }
 
 // Clip ids no diary entry refers to (e.g. after deleting a note). Deleting notes doesn't

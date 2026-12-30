@@ -1,8 +1,9 @@
 import { store } from './store.js';
 import { openMic } from './media.js';
-import { detectPitch, noteOf, PitchTrace, NoteTimer, type EndedNote } from './pitch.js';
+import { dbOf, detectPitch, noteOf, PitchTrace, NoteTimer, type EndedNote } from './pitch.js';
 import { acquireAudio, onAudioReset, matchSampleRate, type Audio } from './audio.js';
 import { keepAwake } from './keepawake.js';
+import { drone } from './drone.js';
 
 /** tracking: saving long tones (off each time it starts). */
 export interface TunerState { running: boolean; error: boolean; mini: boolean; tracking: boolean }
@@ -31,8 +32,9 @@ let releaseAwake: (() => void) | null = null;
 let gen = 0; // each start; a mic request that answers after a stop (or a restart) is let go
 let last: TunerReading | null = null; // { midi, cents, hz, at } (at: performance.now())
 const trace = new PitchTrace(TRACE_SECONDS); // (its clock runs only while a note sounds)
-// How long the note sounding (or the last one) lasted; with tracking on, long ones are passed on to save.
-const lengths = new NoteTimer((n) => { if (st.tracking && n.ms >= LONG_TONE_MS) for (const fn of toneListeners) fn(n); });
+// How long the note sounding (or the last one) lasted; with tracking on, long ones are passed on to save
+// (not while the mic can hear the drone: it would be the drone's).
+const lengths = new NoteTimer((n) => { if (st.tracking && !drone.heard && n.ms >= LONG_TONE_MS) for (const fn of toneListeners) fn(n); });
 
 export const tuner = {
   get state(): TunerState { return { ...st }; },
@@ -177,7 +179,7 @@ function detect() {
     const cents = last && last.midi === n.midi && now - last.at < 200 ? last.cents * 0.6 + n.cents * 0.4 : n.cents;
     last = { midi: n.midi, cents, hz: p.hz, at: now };
     trace.add(now, { midi: n.midi, cents });
-    lengths.add(now, n);
+    lengths.add(now, { ...n, db: dbOf(Math.sqrt(buf!.reduce((a, x) => a + x * x, 0) / buf!.length)) });
   } else {
     trace.add(now, null);
     lengths.add(now, null);

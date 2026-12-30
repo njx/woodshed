@@ -5,7 +5,7 @@ import { concertName, writtenNote } from '../pitch.js';
 import { itemById, markPlayed } from '../practice.js';
 import { LONG_TONES } from '../builtins.js';
 import { command, f, CommandError } from './core.js';
-import type { Steadiness } from '../pitch.js';
+import type { Loudness, Steadiness } from '../pitch.js';
 
 // Long tones: notes held with the tuner's long-tone tracking on (see tuning.ts), for seeing
 // whether they're getting longer. Each is practice of the built-in Long tones exercise.
@@ -14,12 +14,12 @@ const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const dayName = (d: string) => (d === dateStr() ? 'today' : niceDate(d, { weekday: 'short', month: 'short', day: 'numeric' }));
 export const noteLabel = (midi: number) => writtenNote(midi, store.state.settings.view);
 
-export const logLongTone = command<{ midi: number; ms: number; steady: Steadiness | null }>({
+export const logLongTone = command<{ midi: number; ms: number; steady: Steadiness | null; loud?: Loudness }>({
   name: 'log_long_tone',
-  fields: { midi: f.app(), ms: f.app(), steady: f.app() },
+  fields: { midi: f.app(), ms: f.app(), steady: f.app(), loud: f.opt(f.app()) },
   undoToast: true,
-  run({ midi, ms, steady }, { note }) {
-    store.state.longTones.push({ id: uid(), date: dateStr(), at: Date.now(), midi, ms: Math.round(ms), ...(steady ? { steady: { ...steady } } : {}) });
+  run({ midi, ms, steady, loud }, { note }) {
+    store.state.longTones.push({ id: uid(), date: dateStr(), at: Date.now(), midi, ms: Math.round(ms), ...(steady ? { steady: { ...steady } } : {}), ...(loud ? { loud: { ...loud, curve: [...loud.curve] } } : {}) });
     note(`Long tone: ${noteLabel(midi)}, ${secs(ms)}${steady ? ` · steadiness ${steady.score}` : ''}`);
     // Long tones played today (from today's set, if it's there), the first time.
     const plan = store.state.plan?.date === dateStr() ? store.state.plan : null;

@@ -89,11 +89,13 @@ export const suggestImprovement = command<{ idea: string }>({
 // Done with, or not wanted.
 export const removeIdea = command<{ request: string }>({
   name: 'remove_idea',
-  fields: { request: f.app() },
+  description: 'Take something off the list of ideas and requests for the app (it comes with your memory): the app does it now, or they no longer want it.',
+  fields: { request: f.str('As it’s written on the list, in full', 2000) },
   undoToast: true,
   run({ request }, { note }) {
+    if (!store.state.assistantWishes.some((w) => w.request === request)) throw new CommandError('That isn’t on the list, word for word.');
     store.state.assistantWishes = store.state.assistantWishes.filter((w) => w.request !== request);
-    note('Taken off the list');
+    note(`Taken off the list for the app: ${short(request)}`);
     return {};
   },
 });

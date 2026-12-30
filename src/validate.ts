@@ -66,6 +66,7 @@ function item(t: Raw, ids: Set<Id>): Item | null {
     if (t.asWritten) t.asWritten = true; // notation shown only in C (see ui/exercise.js)
     else delete t.asWritten;
     if (int(t.timer, 1, 180) == null) delete t.timer; // minutes (see extimer.ts)
+    if (int(t.place, 1, 999) == null) delete t.place;
     // A scale or arpeggio's tempo in each key (see tempo.ts).
     if (t.keyTempos && typeof t.keyTempos === 'object') {
       const kt: Record<number, number> = {};
@@ -181,6 +182,11 @@ function longTone(x: Raw): LongTone | null {
   if (st && typeof st === 'object') {
     const avg = num(st.avg, -50, 50), drift = num(st.drift, -200, 200), wobble = num(st.wobble, 0, 100), score = num(st.score, 0, 100);
     if (avg != null && drift != null && wobble != null && score != null) out.steady = { avg, drift, wobble, score: Math.round(score) };
+  }
+  const l = x.loud;
+  if (l && typeof l === 'object') {
+    const avg = num(l.avg, -120, 20), spread = num(l.spread, 0, 100), curve = Array.isArray(l.curve) ? l.curve.map((v: Raw) => num(v, -120, 120)) : [];
+    if (avg != null && spread != null && curve.length > 1 && curve.length <= 20 && curve.every((v: number | null) => v != null)) out.loud = { avg, spread, curve };
   }
   return out;
 }

@@ -80,7 +80,7 @@ export class TodayView extends View {
       <ul class="cards">${repeat(plan.items.filter((it) => itemById(it.itemId)), (it) => it.pid, (it) => html`<ws-card .item=${it} .stats=${stats} .ask=${ask}></ws-card>`)}</ul>
       <div class="set-btns">
         <button class="ghost-btn" id="more" @click=${() => this.oneMore()}>${raw(ICON.plus)}<span>One more tune</span></button>
-        ${canWrapUp() ? html`<button class="ghost-btn" id="wrap-up" @click=${openWrapUp}>${raw(ICON.check)}<span>Wrap up</span></button>` : nothing}
+        ${canWrapUp() ? html`<button class="ghost-btn" id="wrap-up" @click=${() => { if (running()) perform(cmd.endPractice, {}); openWrapUp(); }}>${raw(ICON.check)}<span>Wrap up</span></button>` : nothing}
       </div>
       ${extras.length ? html`
         <h3 class="section-label">Also played today</h3>
@@ -138,10 +138,9 @@ function liveTools() {
       const name = note ? writtenName(note.midi, store.state.settings.view) : '';
       tn.classList.toggle('live', ts.running);
       tn.classList.toggle('good', !!note && off <= 5);
-      // Off pitch: an arc on the top half if sharp, the bottom half if flat; orange when close.
+      // Off pitch: the top half filled if sharp, the bottom half if flat, each its own colour.
       tn.classList.toggle('sharp', !!note && off > 5 && note.cents > 0);
       tn.classList.toggle('flat', !!note && off > 5 && note.cents < 0);
-      tn.classList.toggle('near', !!note && off > 5 && off <= 15);
       $('.hd-live', tn).textContent = ts.running ? name || '–' : '';
       tn.setAttribute('aria-label', !ts.running ? 'Tuner' : !note ? 'Tuner, listening'
         : off <= 5 ? `Tuner: ${name}, in tune` : `Tuner: ${name}, ${Math.round(off)} cents ${note.cents > 0 ? 'sharp' : 'flat'}`);

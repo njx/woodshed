@@ -32,7 +32,7 @@ vi.mock('@anthropic-ai/sdk', () => {
   return { default: Anthropic };
 });
 
-const { send, newConversation } = await import('../src/assistant/agent.js');
+const { send, newConversation, goesOn } = await import('../src/assistant/agent.js');
 const { default: Anthropic } = await import('@anthropic-ai/sdk');
 
 const usage = { input_tokens: 1000, output_tokens: 100 };
@@ -154,5 +154,31 @@ describe('assistant conversation loop', () => {
     const r = await send(newConversation(), 'loop forever');
     expect(r.stop).toBe('too_many_steps');
     expect(requests).toHaveLength(15);
+  });
+});
+
+describe('going on with a conversation', () => {
+  it('while it’s still cached and the app is the same; not after an error, long after, or once it’s huge', async () => {
+    script.push(reply([{ type: 'text', text: 'Hi.' }], 'end_turn'));
+    const conv = newConversation();
+    expect(goesOn(conv)).toBe(false); // (nothing said yet)
+    await send(conv, 'hello');
+    const kept = structuredClone(conv); // (as it's read back after the app's been closed)
+    expect(goesOn(kept)).toBe(true);
+    expect(goesOn(kept, Date.now() + 56 * 60000)).toBe(false);
+    expect(goesOn({ ...kept, made: 'another version' })).toBe(false);
+    expect(goesOn({ ...kept, messages: [{ role: 'user', content: 'x'.repeat(260_000) }] })).toBe(false);
+    script.push(() => { throw new Error('broken'); });
+    await send(conv, 'and again').catch(() => {});
+    expect(goesOn(conv)).toBe(false);
+  });
+
+  it('a new one is given the last of what was said, once', async () => {
+    script.push(reply([{ type: 'text', text: 'Yes.' }], 'end_turn'), reply([{ type: 'text', text: 'Sure.' }], 'end_turn'));
+    const conv = newConversation('2026-10-05 20:05 They: I like Solar');
+    await send(conv, 'remember?');
+    await send(conv, 'and now?');
+    const texts = requests[1].messages.flatMap((m) => m.content.map((c) => c.text)).join('\n');
+    expect(texts.match(/<earlier_chat>\n2026-10-05 20:05 They: I like Solar\n<\/earlier_chat>/g)).toHaveLength(1);
   });
 });

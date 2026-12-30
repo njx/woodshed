@@ -272,6 +272,9 @@ export async function loadState() {
       console.warn('Could not read old data', e);
     }
   }
+  // From a newer version than this one (an old copy of the app, opened again): it would be misread, and
+  // saved with what's new in it lost.
+  if (s && (s.version || 1) > SCHEMA_VERSION) throw new Error('newer');
   // Starting charts are only loaded when tunes need them (first run, or data from before charts).
   if (!s || (s.version || 1) < SCHEMA_VERSION) await loadSeedCharts();
   // An upgrade rewrites the data: a copy as it was first (see keepCopy).

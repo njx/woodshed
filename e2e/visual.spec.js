@@ -129,5 +129,6 @@ test('the wrap-up @visual @narrow', async ({ page, ui }) => {
   for (let i = 0; i < 4; i++) await page.locator('.card:not(.done) .check').first().click();
   await page.click('#wrap-up');
   await settle(page);
+  await page.locator('#toast').evaluate((t) => t.classList.remove('show')); // (that the timer's stopped)
   await expect(page).toHaveScreenshot(...shot('wrap-up'));
 });
