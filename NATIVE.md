@@ -1,7 +1,19 @@
-# Handoff: an iPhone shell for Woodshed
+# An iPhone shell for Woodshed
 
-A brief for Claude Code running on a Mac with Xcode. Read `CLAUDE.md` first (how the app is built, its
-rules, the tests), then this. Nothing native has been started.
+The brief for the iPhone app, and where it’s got to. Read `CLAUDE.md` first (how the app is built, its
+rules, the tests), then this.
+
+## Where it is
+
+The shell is in `ios/` (its `README.md` has how to install it and move the data over): a plain
+`WKWebView` with its own copy of the web files. It’s been run in the Simulator only (iOS 26.5):
+
+- Works: the layout, light and dark; importing a backup made by the web app; that data still there after
+  installing a new build; export, to the share sheet; a recording’s link, to the browser; samples; the
+  recorder, with the Simulator’s pretend mic; calls to Anthropic and Google from the app’s address.
+- `webkitSpeechRecognition` is there and starts. Whether it hears anything isn’t known.
+- Not tried: `irealb://` links (iReal Pro isn’t in the Simulator).
+- **For the phone:** the four questions below. No native speech or audio until they’re answered.
 
 ## What's wanted
 
@@ -30,14 +42,14 @@ session differ). Report the answers before building more; going further is the u
 
 ## Approach
 
-- **Capacitor or a plain `WKWebView`**: either will do. Prefer whichever needs less code of our own for
-  the mic, speech and sharing files; say which and why. Keep it in `ios/`, apart from the web code.
-- **The web files**: bundle `dist/` (`npm run build`), so it works offline. Vite's `base` is `./`, so
-  paths are relative already. Loading the live site instead would bring updates without a rebuild, but
-  offline then leans on the service worker, which needs app-bound domains in a web view.
-- **The service worker** (`src/sw.js`, registered at the end of `src/main.ts`) isn't needed with bundled
-  files: check that the app does without it.
-- **Keep the page's origin fixed from the first build.** IndexedDB and localStorage belong to it, so
+- **A plain `WKWebView`**, not Capacitor: the web view does the mic, sharing and picking files by itself,
+  so there's little for Capacitor to add but a dependency. In `ios/`, apart from the web code.
+- **The web files** are bundled (`dist/`), so it works offline, and where the web app is hosted can
+  change without touching the data. The cost: updates need a rebuild. `SYNC.md` (“It should load the
+  live site”) prefers the live site, so an old app can't stop syncing: to settle before syncing is
+  built. Bundled files with a way to update them would keep the address, and so the data.
+- **No service worker**: a web view doesn't offer one at this address, and the app does without.
+- **The page's origin is `woodshed://app`, for good.** IndexedDB and localStorage belong to it, so
   changing the scheme or host later looks like losing everything.
 - **Mic permission**: `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription` and
   `NSCameraUsageDescription` (the recorder takes video) in Info.plist, and the web view's
@@ -55,7 +67,7 @@ session differ). Report the answers before building more; going further is the u
 
 - The shell starts empty. It doesn't share storage with the Home Screen app. Move over with Settings →
   Export backup, then Import backup in the new app.
-- **Recordings aren't in backups**, nor is the Anthropic API key. Recordings have to be saved from their
+- **Recordings aren't in backups**, nor are the Anthropic and Google keys. Recordings have to be saved from their
   diary notes, or the export extended first. Say so before anyone switches.
 - Keep the Home Screen app until the new one has been used for a while. From the switch on, use one
   only: they don't sync.

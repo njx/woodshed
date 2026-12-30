@@ -16,6 +16,7 @@ if they set it up, Google's voices with their own Google key), samples, and the 
   before the first render (even importing a library first) shifts what's picked and the snapshots.
 - Pushing to `main` deploys (GitHub Pages, `.github/workflows/pages.yml`). Changes go on the working
   branch and to `main`.
+- `ios/` is the iPhone app: a web view around a copy of the built web app (`ios/README.md`, `NATIVE.md`).
 - A new behaviour gets a test that fails without it; check that it does.
 
 ## How it's built

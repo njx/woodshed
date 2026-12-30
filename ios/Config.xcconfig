@@ -1,0 +1,19 @@
+// The app's settings. What's yours alone (your Apple team) goes in Local.xcconfig, which isn't in the
+// repository: this one is public. See README.md.
+PRODUCT_NAME = Woodshed
+PRODUCT_BUNDLE_IDENTIFIER = io.github.njx.woodshed
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+IPHONEOS_DEPLOYMENT_TARGET = 18.0
+TARGETED_DEVICE_FAMILY = 1,2
+SWIFT_VERSION = 6.0
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = Info.plist
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+CODE_SIGN_STYLE = Automatic
+ENABLE_USER_SCRIPT_SANDBOXING = NO // (build-web.sh runs npm)
+ALWAYS_SEARCH_USER_PATHS = NO
+
+#include? "Local.xcconfig"
