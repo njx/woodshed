@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { _resetDb } from '../src/db.js';
 import { setVoiceKey } from '../src/assistant/key.js';
-import { synthesize, pieces, googleOn, usedUp, charsUsed, chooseVoice, chosenVoice, choosePace, chosenPace } from '../src/googlevoice.js';
+import { synthesize, pieces, googleOn, usedUp, charsUsed, keySite, chooseVoice, chosenVoice, choosePace, chosenPace } from '../src/googlevoice.js';
 
 const KEY = 'google-key-123';
 let asked, answer, left;
@@ -27,6 +27,16 @@ describe('Google’s voice', () => {
     expect(asked[0].body).not.toContain(KEY);
     expect(JSON.parse(asked[0].body)).toMatchObject({ input: { text: 'Play Solar.' }, voice: { name: 'en-US-Chirp3-HD-Puck' }, audioConfig: { speakingRate: 1 } });
     expect(JSON.stringify(left)).not.toContain(KEY);
+  });
+
+  it('can have its key limited to the website, but not in the iPhone app, which isn’t on one', async () => {
+    const blocked = () => new Response('{"error":{"details":[{"reason":"API_KEY_HTTP_REFERRER_BLOCKED"}]}}', { status: 403 });
+    answer = blocked;
+    expect(keySite()).toBe('https://example.test/*');
+    await expect(synthesize('Play Solar.')).rejects.toThrow('https://example.test/*');
+    vi.stubGlobal('location', { origin: 'woodshed://app' });
+    expect(keySite()).toBe(null);
+    await expect(synthesize('Play Solar.')).rejects.toThrow('limited to a website');
   });
 
   it('talks at the pace chosen, and keeps it with another voice', async () => {

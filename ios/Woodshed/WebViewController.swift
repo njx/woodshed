@@ -5,6 +5,7 @@ import WebKit
 // apps, and saving files.
 final class WebViewController: UIViewController {
     private var webView: WKWebView!
+    private var endings: [Date] = [] // when iOS ended the page, lately
     private var saving: [ObjectIdentifier: URL] = [:] // downloads under way, and where each is going
 
     override func viewDidLoad() {
@@ -71,9 +72,17 @@ extension WebViewController: WKNavigationDelegate {
     }
 
     // iOS can end the page to get memory back (usually while the app's in the background), which leaves
-    // it blank: load it again. (Everything's saved as you go.)
+    // it blank: load it again. (Everything's saved as you go.) If it keeps happening, something's wrong
+    // with the page: stop, and say so, rather than go round forever.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.load(URLRequest(url: BundledFiles.home))
+        endings = endings.filter { $0.timeIntervalSinceNow > -60 } + [Date()]
+        guard endings.count > 3 else { webView.load(URLRequest(url: BundledFiles.home)); return }
+        let alert = UIAlertController(title: "Woodshed keeps stopping", message: "Your practice data is still on this phone. Don’t delete the app: that would delete it too.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Try again", style: .default) { [weak self] _ in
+            self?.endings = []
+            self?.webView.load(URLRequest(url: BundledFiles.home))
+        })
+        _ = show(alert)
     }
 }
 

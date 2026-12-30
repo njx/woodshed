@@ -6,9 +6,11 @@ rules, the tests), then this.
 ## Where it is
 
 The shell is in `ios/` (its `README.md` has how to install it and move the data over): a plain
-`WKWebView` with its own copy of the web files. It’s been run in the Simulator only (iOS 26.5):
+`WKWebView` with its own copy of the web files. It’s been run in the Simulator only (iOS 26.5).
+`NATIVE-REVIEW.md` is a review of it, now dealt with except for the live site or its own copy, which is the
+user’s to decide.
 
-- Works: the layout, light and dark; importing a backup made by the web app; that data still there after
+- Works: the layout, light and dark; importing a backup, with recordings too; that data still there after
   installing a new build; export, to the share sheet; a recording’s link, to the browser; samples; the
   recorder, with the Simulator’s pretend mic; calls to Anthropic and Google from the app’s address.
 - `webkitSpeechRecognition` is there and starts. Whether it hears anything isn’t known.
@@ -67,8 +69,7 @@ session differ). Report the answers before building more; going further is the u
 
 - The shell starts empty. It doesn't share storage with the Home Screen app. Move over with Settings →
   Export backup, then Import backup in the new app.
-- **Recordings aren't in backups**, nor are the Anthropic and Google keys. Recordings have to be saved from their
-  diary notes, or the export extended first. Say so before anyone switches.
+- Recordings come too, if it’s exported with them. The keys aren't in any backup. What else isn't: `ios/README.md`.
 - Keep the Home Screen app until the new one has been used for a while. From the switch on, use one
   only: they don't sync.
 - Check that export (`navigator.share` with a file, or a download link), import (a file input), links

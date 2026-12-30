@@ -50,12 +50,15 @@ export const usedUp = (): boolean => charsUsed() >= ENOUGH;
 /** Whether replies are to be read with one of Google's voices. */
 export const googleOn = (): boolean => hasVoiceKey() && !!chosenVoice() && !usedUp();
 
+/** The website a Google key can be limited to. None in the iPhone app: its page isn't on one (woodshed://app). */
+export const keySite = (): string | null => (location.origin.startsWith('http') ? `${location.origin}/*` : null);
+
 /** Why it didn't work, to tell the user ('' for nothing they can do about). */
 export class VoiceError extends Error {}
 function reason(status: number, body: string): string {
   const has = (code: string) => body.includes(code);
   if (has('API_KEY_INVALID')) return 'Google doesn’t recognize that key';
-  if (has('REFERRER_BLOCKED')) return `the key doesn’t allow this website (${location.origin}/*)`;
+  if (has('REFERRER_BLOCKED')) return keySite() ? `the key doesn’t allow this website (${keySite()})` : 'the key is limited to a website, so it can’t be used in this app: it needs one that isn’t';
   if (has('API_KEY_SERVICE_BLOCKED')) return 'the key doesn’t allow Cloud Text-to-Speech';
   if (has('SERVICE_DISABLED')) return 'Cloud Text-to-Speech isn’t enabled in that Google project';
   if (has('BILLING_DISABLED')) return 'that Google project has no billing set up';

@@ -1,5 +1,5 @@
 import { hasVoiceKey, setVoiceKey } from '../assistant/key.js';
-import { GoogleSpeech, VOICES, PACES, FREE, VoiceError, charsUsed, choosePace, chooseVoice, chosenPace, chosenVoice, synthesize, usedUp, wakeAudio, type GoogleVoice } from '../googlevoice.js';
+import { GoogleSpeech, VOICES, PACES, FREE, VoiceError, charsUsed, choosePace, chooseVoice, chosenPace, chosenVoice, keySite, synthesize, usedUp, wakeAudio, type GoogleVoice } from '../googlevoice.js';
 import { toast } from './shell.js';
 import { customElement, state } from 'lit/decorators.js';
 import { View, html, nothing, openSheetView, segButtons } from './lit.js';
@@ -92,7 +92,7 @@ export class VoicesSheet extends View {
       <ol class="steps">
         <li>Open <a href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com" target="_blank" rel="noopener">Cloud Text-to-Speech</a> in Google Cloud, sign in, and enable it. It asks for a project and a billing account.</li>
         <li>Under <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a>, create an API key and copy it.</li>
-        <li>In the key’s settings, limit it to this website, <b>${location.origin}/*</b>, and to the Cloud Text-to-Speech API.</li>
+        <li>In the key’s settings, limit it to ${keySite() ? html`this website, <b>${keySite()}</b>, and to ` : nothing}the Cloud Text-to-Speech API.${keySite() ? nothing : ' (Not to a website: this app isn’t one, so the key wouldn’t work here.)'}</li>
         <li>Paste it here.</li>
       </ol>
       <label class="field">
