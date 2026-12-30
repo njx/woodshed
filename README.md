@@ -405,6 +405,11 @@ put it right. Settings → Assistant → **Memory and ideas** lists them, to cha
 along with its ideas for the app and what you asked for that it can't do yet. **Share with Claude
 Code** there hands both lists over as one file (they're in backups too).
 
+**The chat goes on** from day to day, also after the app's been closed: scroll up for what was said before,
+under a heading for each day. The assistant is given the last stretch of it, and looks further back when it
+needs to; sending all of it every time would cost more and more. **New chat** starts a fresh subject. It's
+kept on the device, not in backups; **Memory and ideas** has **Clear the chat**.
+
 **Talking to it:** the mic in the corner opens the chat already listening. Tap again to
 send what you said, and the reply is read aloud, a sentence at a time as it arrives (**Stop** hushes
 it; tapping the mic talks over it). It listens only between those two taps, so it never hears you

@@ -2,6 +2,7 @@ import { running, practicedMs, timeByDay, practiceDays, streak, lessonsByDay } f
 import { store } from '../store.js';
 import { LEVELS, PRIORITIES, TRANSPOSITIONS, CATEGORIES, KEY_MODES } from '../constants.js';
 import { dateStr, daysBetween, addDays, parseDate } from '../dates.js';
+import { lookBack } from './history.js';
 import { shapeOf, concertName, writtenNote } from '../pitch.js';
 import { toneDays } from '../longtones.js';
 import { keyName } from '../keys.js';
@@ -259,6 +260,12 @@ export const QUERIES: Command[] = [
         })),
       };
     },
+  }),
+  query<{ words?: string; from?: DateStr; to?: DateStr; limit?: number }>({
+    name: 'get_earlier_chat',
+    description: 'Look back over what you and they said in this chat, further than what you were given of it (it goes back weeks): by words in it, by day, or just the latest. Newest first, or with words, those with the most of them first.',
+    fields: { words: f.opt(f.str('Words to look for, any of them', 200)), from: f.opt(f.str('From this day on, like 2026-10-24')), to: f.opt(f.str('Up to this day')), limit: f.opt(f.int('How many (20 by default, 60 at most)')) },
+    run: ({ words, from, to, limit }) => lookBack({ words, from, to, limit: Math.max(1, Math.min(60, limit ?? 20)) }),
   }),
   query<SearchInput>({
     name: 'search_library',

@@ -1,6 +1,9 @@
 import { esc } from '../util.js';
 import { itemById } from '../practice.js';
-import { send, newConversation, describeError } from '../assistant/agent.js';
+import { send, newConversation, goesOn, describeError } from '../assistant/agent.js';
+import { carried, type Said } from '../assistant/history.js';
+import { keepChat, loadChat } from '../assistant/chatstore.js';
+import { dateStr, niceDate, addDays, today as practiceDay } from '../dates.js';
 import { getApiKey, setApiKey, hasKey, getVoiceKey } from '../assistant/key.js';
 import { fmtCost, getUsage, summarize } from '../assistant/cost.js';
 import { canUndo, undo as undoChanges, CommandError, type UndoEntry } from '../commands/index.js';
@@ -17,23 +20,37 @@ import { View, html, nothing, raw, openSheetView } from './lit.js';
 import type { AssistantError, Stop, TurnChanges } from '../assistant/agent.js';
 import type { Confirm } from '../assistant/tools.js';
 
-// Chat with the practice assistant. The conversation lasts while the app is open.
+// Chat with the practice assistant. It goes on from day to day (see assistant/history.ts).
 let conv = newConversation();
 // A message or a reply in the chat (see AssistantSheet.entry).
-interface Entry {
-  role: 'user' | 'bot';
-  text: string;
+interface Entry extends Said {
   tools?: string[];
   pending?: boolean;
-  changes?: string[];
   undo?: UndoEntry | null; // its changes, as one undo (see commands/core.ts)
-  undone?: boolean;
   confirms?: (Confirm & { done?: boolean })[]; // changes waiting for a tap (deleting something with history)
   stop?: Stop;
   error?: string;
 }
 let transcript: Entry[] = []; // what's shown: { role, text, tools, changes, undo, undone, error, stop }
+// Kept as it goes: whole, it's the conversation as the API has it; otherwise a reply's on its way.
+const keep = (whole: boolean) => {
+  const plain = transcript.map(({ role, text, at, changes, undone, tools, stop, error, pending }) => ({ role, text, at, changes, undone, tools, stop, error: pending ? 'Cut off when the app closed.' : error }));
+  return keepChat(plain, whole ? conv : null);
+};
+// The chat so far, read back as the app starts.
+const loaded = loadChat().then(({ entries, conv: was }) => {
+  transcript = entries as Entry[];
+  if (was) conv = was;
+  document.querySelector<AssistantSheet>('ws-assistant')?.requestUpdate();
+});
 let pendingNote: string | null = null; // told to the assistant with the next message (e.g. "I undid your changes")
+
+const SHOWN = 40; // of the latest, until they ask for more
+const dayOf = (at: number) => practiceDay(new Date(at)); // (a late night goes with the day before)
+function dayName(d: string): string {
+  const today = dateStr();
+  return d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : niceDate(d, { weekday: 'short', month: 'short', day: 'numeric' });
+}
 
 const SUGGESTIONS = [
   'What should I work on now?',
@@ -52,6 +69,7 @@ const TOOL_LABELS: Record<string, (input: any) => string> = {
   get_practice_stats: () => 'Checked your practice stats',
   get_history: () => 'Looked back over your practice',
   get_diary: () => 'Read your diary',
+  get_earlier_chat: () => 'Looked back over our chat',
   get_wrap_up: () => 'Looked at today’s wrap-up',
   report_unsupported: () => 'Noted a request for later',
   suggest_improvement: () => 'Noted an idea for the app',
@@ -83,6 +101,16 @@ try { aloud = localStorage.getItem(ALOUD_KEY) !== 'off'; } catch { /* (on) */ }
 
 getApiKey().catch(() => {}); // (so hasKey knows by the first tap)
 getVoiceKey().catch(() => {});
+
+/** Everything said, taken off this device (Settings → Assistant → Memory and ideas). */
+export async function clearChat(): Promise<void> {
+  await loaded;
+  transcript = [];
+  conv = newConversation();
+  await keep(true);
+  document.querySelector<AssistantSheet>('ws-assistant')?.requestUpdate();
+}
+export const chatLength = (): number => transcript.filter((e) => e.role !== 'new').length;
 
 // talk: listening straight away (the Talk button).
 export async function openAssistant({ talk = false, at = looking() } = {}) {
@@ -131,6 +159,7 @@ export class AssistantSheet extends View {
   @state() busy = false;
   @state() listening = false;
   @state() finishing = false; // the last words are coming in
+  @state() shown = SHOWN;
   @state() spent = 0; // what the assistant has cost today, in every chat
   looking = ''; // what was on screen when it was opened
   private gone = false;
@@ -182,9 +211,10 @@ export class AssistantSheet extends View {
             <button class="link-btn" id="chat-new" @click=${() => this.newChat()}>New chat</button>
           </span>
         </div>
-        <div class="chat-log" id="chat-log">${transcript.length
-          ? transcript.map((e, i) => this.entry(e, i))
-          : html`<div class="chat-empty">
+        <div class="chat-log" id="chat-log">
+          ${transcript.length > this.shown ? html`<button class="link-btn chat-more" id="chat-more" @click=${() => this.more()}>Earlier</button>` : nothing}
+          ${transcript.map((e, i) => (i < transcript.length - this.shown ? nothing : html`${this.day(i)}${this.entry(e, i)}`))}
+          ${transcript.length && transcript[transcript.length - 1].role !== 'new' ? nothing : html`<div class="chat-empty">
               <p>Ask me to plan or change today’s practice, find tunes, look at your progress, or answer music questions.</p>
               <div class="chips wrap">${SUGGESTIONS.map((x) => html`<button class="chip" data-suggest=${x} @click=${() => this.submit(x)}>${x}</button>`)}</div>
             </div>`}</div>
@@ -197,7 +227,22 @@ export class AssistantSheet extends View {
         </form>
       </div>`;
   }
+  // A day's heading, over the first thing said on it.
+  day(i: number) {
+    const d = dayOf(transcript[i].at), first = i === Math.max(0, transcript.length - this.shown);
+    if (first ? d === dateStr() : dayOf(transcript[i - 1].at) === d) return nothing;
+    return html`<p class="chat-day"><span>${dayName(d)}</span></p>`;
+  }
+  // More of what was said before, with what was in view staying where it is.
+  async more() {
+    const body = this.closest('.sheet-body'), below = body ? body.scrollHeight - body.scrollTop : 0;
+    this.shown += SHOWN * 2;
+    this.follow = false;
+    await this.updateComplete;
+    if (body) body.scrollTop = body.scrollHeight - below;
+  }
   entry(e: Entry, i: number) {
+    if (e.role === 'new') return html`<p class="chat-day" data-new><span>New chat</span></p>`;
     if (e.role === 'user') return html`<div class="msg user"><p>${e.text}</p></div>`;
     // Undo is offered for the latest changes only, and only while nothing else has changed since.
     const undoable = !e.undone && canUndo(e.undo);
@@ -235,9 +280,11 @@ export class AssistantSheet extends View {
   newChat() {
     if (this.busy) return;
     this.speech.stop();
+    if (!transcript.length || transcript[transcript.length - 1].role === 'new') return;
     conv = newConversation();
-    transcript = [];
+    transcript.push({ role: 'new', text: '', at: Date.now() });
     pendingNote = null;
+    keep(true);
     this.requestUpdate();
   }
 
@@ -246,6 +293,7 @@ export class AssistantSheet extends View {
     if (!e?.undo || this.busy) return;
     if (!undoChanges(e.undo)) { this.requestUpdate(); return toast('Can’t undo — other things have changed since'); }
     e.undone = true;
+    keep(true);
     pendingNote = 'I undid the changes you just made.';
     render();
     this.requestUpdate();
@@ -275,10 +323,14 @@ export class AssistantSheet extends View {
     this.speech.stop();
     this.input.value = '';
     this.fit();
-    transcript.push({ role: 'user', text });
-    const reply: Entry & { tools: string[] } = { role: 'bot', text: '', tools: [], pending: true };
-    transcript.push(reply);
     this.busy = true;
+    await loaded;
+    if (!goesOn(conv)) conv = newConversation(carried(transcript));
+    transcript.push({ role: 'user', text, at: Date.now() });
+    const reply: Entry & { tools: string[] } = { role: 'bot', text: '', tools: [], pending: true, at: Date.now() };
+    transcript.push(reply);
+    this.requestUpdate();
+    keep(false);
     this.controller = new AbortController();
     const finishTurn = (r: TurnChanges | undefined) => {
       reply.changes = r?.changes || [];
@@ -316,6 +368,7 @@ export class AssistantSheet extends View {
       if ((err as AssistantError)?.code === 'no_key') return openKeySetup(() => openAssistant());
     } finally {
       reply.pending = false;
+      keep(true);
       this.busy = false;
       this.controller = null;
       this.addUp();

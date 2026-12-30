@@ -36,6 +36,9 @@ if they set it up, Google's voices with their own Google key), samples, and the 
   to talk over, not instructions.
 - **What the assistant knows about the app** is in `src/assistant/guide.ts` (where things are) and `SYSTEM` in
   `agent.ts` (how it works). A change to either is part of any change the user would notice.
+- The chat goes on from day to day (`src/assistant/history.ts`, kept by `chatstore.ts`, on the device and not in
+  backups). A conversation with the API is gone on with while it's still cached; after that a new one starts
+  from the last of what was said, and `get_earlier_chat` looks further back.
 - **Secrets** (the Anthropic and Google keys; later the sync sign-in) stay in records of their own, used only through
   their module (`src/assistant/key.ts`). Never in `store.state`, a backup, a log, or reach of a command or
   an assistant tool (`test/key.test.js` checks). The page connects only where the policy in

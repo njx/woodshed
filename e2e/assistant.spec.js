@@ -222,3 +222,83 @@ test('the page can’t send anything anywhere but Anthropic, or run a script wri
   await page.locator('[data-suggest]').first().click();
   await expect(page.locator('.changes li')).toHaveCount(2);
 });
+
+test('the chat goes on after the app’s been closed, and the next day @narrow', async ({ page, ui }) => {
+  const sent = [];
+  let answer = 'Slowly, in halves.';
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    sent.push(JSON.parse(route.request().postData()).messages);
+    if (answer === null) return; // (never answers)
+    await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: message([{ type: 'text', text: answer }], 'end_turn') });
+  });
+  const ask = async (text) => { await expect(page.locator('#chat-send')).toHaveAttribute('aria-label', 'Send'); await page.fill('#chat-text', text); await page.click('#chat-send'); };
+  const open = async () => { await page.goto('./manifest.webmanifest'); await page.goto('./'); await page.click('#talk'); };
+  const texts = (messages) => messages.flatMap((m) => m.content.map((c) => c.text)).join('\n');
+  const later = (hours) => page.evaluate((ms) => new Promise((done) => {
+    const db = indexedDB.open('woodshed');
+    db.onsuccess = () => {
+      const s = db.result.transaction('kv', 'readwrite').objectStore('kv'), get = s.get('assistantChat');
+      get.onsuccess = () => { const c = get.result; for (const e of c.entries) e.at -= ms; if (c.conv?.at) c.conv.at -= ms; s.put(c, 'assistantChat').onsuccess = () => { db.result.close(); done(); }; };
+    };
+  }), hours * 3600000);
+
+  await ui.start();
+  await connect(page);
+  await ask('How do I practice the bridge?');
+  await expect(page.locator('.bot-text')).toHaveText('Slowly, in halves.');
+  await expect(page.locator('#chat-send')).toHaveAttribute('aria-label', 'Send');
+  await page.waitForTimeout(200);
+  // Closed and opened again soon: the same conversation, as it was.
+  await open();
+  await expect(page.locator('.msg')).toHaveCount(2);
+  await expect(page.locator('.chat-empty')).toHaveCount(0);
+  answer = 'Yes, the bridge.';
+  await ask('And after that?');
+  await expect(page.locator('.bot-text')).toHaveCount(2);
+  expect(sent[1].slice(0, 1)).toEqual(sent[0]);
+  expect(sent[1]).toHaveLength(3);
+  await page.waitForTimeout(200);
+
+  // The next day: a new conversation, told the last of it.
+  await page.goto('./manifest.webmanifest');
+  await later(26);
+  await page.goto('./');
+  await page.click('#talk');
+  await expect(page.locator('.chat-day')).toHaveText(/Yesterday|\w{3}, \w{3} \d+/);
+  answer = 'Good.';
+  await ask('It went well');
+  await expect(page.locator('.bot-text')).toHaveCount(3);
+  await expect(page.locator('.chat-day')).toHaveCount(2);
+  expect(sent[2]).toHaveLength(1);
+  expect(texts(sent[2])).toMatch(/<earlier_chat>[^]*They: How do I practice the bridge\?[^]*You: Yes, the bridge\.\n<\/earlier_chat>/);
+  await ui.expectNoSideScroll();
+
+  // Closed partway through a reply: what they said is still there, and is handed on.
+  answer = null;
+  await ask('What about the ending?');
+  await expect(page.locator('.typing')).toBeVisible();
+  await page.waitForTimeout(200);
+  await open();
+  await expect(page.locator('.chat-error')).toHaveText('Cut off when the app closed.');
+  answer = 'Here again.';
+  await ask('Are you there?');
+  await expect(page.locator('.bot-text').last()).toHaveText('Here again.');
+  expect(texts(sent.at(-1))).toContain('They: What about the ending?');
+  // A new chat starts afresh, under what's there; and all of it can be cleared.
+  await expect(page.locator('#chat-send')).toHaveAttribute('aria-label', 'Send');
+  await page.click('#chat-new');
+  await expect(page.locator('.chat-empty')).toBeVisible();
+  await expect(page.locator('.msg').first()).toBeAttached();
+  await ask('Something else');
+  await expect(page.locator('.bot-text')).toHaveCount(5);
+  expect(texts(sent.at(-1))).not.toContain('earlier_chat>');
+  await ui.backdrop();
+  page.on('dialog', (d) => d.accept());
+  await ui.tab('settings');
+  await page.click('[data-open="memory"]');
+  await page.click('#chat-clear');
+  await expect(page.locator('#toast')).toContainText('Chat cleared');
+  await page.waitForTimeout(200);
+  await open();
+  await expect(page.locator('.msg')).toHaveCount(0);
+});

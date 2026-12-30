@@ -18,6 +18,7 @@ const { send, newConversation } = await import('../src/assistant/agent.js');
 const { getApiKey, setApiKey, getVoiceKey, setVoiceKey, withoutKeys } = await import('../src/assistant/key.js');
 const { QUERIES, runTool } = await import('../src/assistant/tools.js');
 const { COMMANDS } = await import('../src/commands/index.js');
+const { keepChat, loadChat } = await import('../src/assistant/chatstore.js');
 const { handoff } = await import('../src/assistant/memory.js');
 
 const usage = { input_tokens: 1, output_tokens: 1 };
@@ -68,6 +69,13 @@ describe('the API keys', () => {
     for (const name of ['get_api_key', 'anthropicKey']) expect(runTool(name, {}).error).toBeTruthy();
   });
 
+  it('pasted into the chat, isn’t in what’s kept of it', async () => {
+    const said = [{ role: 'user', text: `my key is ${KEY}`, at: 1 }];
+    await keepChat(said, null);
+    expect(said[0].text).toContain(KEY); // (as they see it)
+    expect((await loadChat()).entries[0].text).toBe('my key is [API key removed]');
+  });
+
   it('can’t be stored: no copy is left in localStorage', async () => {
     const left = {};
     vi.stubGlobal('localStorage', { setItem: (k, v) => { left[k] = v; }, getItem: (k) => left[k] ?? null, removeItem: (k) => { delete left[k]; } });
@@ -88,6 +96,6 @@ describe('the API keys', () => {
     expect(COMMANDS.concat(QUERIES).map((c) => c.name).filter((n) => /key|secret|token|storage/i.test(n))).toEqual([]);
     const users = ['assistant', 'ui', 'commands', '.'].flatMap((d) => readdirSync(new URL(`../src/${d}`, import.meta.url)).filter((f) => f.endsWith('.ts')).map((f) => (d === '.' ? f : `${d}/${f}`)))
       .filter((f) => /from '[^']*\/key\.js'/.test(src(f)) && !/^keys/.test(f));
-    expect(users.sort()).toEqual(['assistant/agent.ts', 'googlevoice.ts', 'ui/assistant.ts', 'ui/settings.ts', 'ui/voices.ts']);
+    expect(users.sort()).toEqual(['assistant/agent.ts', 'assistant/chatstore.ts', 'googlevoice.ts', 'ui/assistant.ts', 'ui/settings.ts', 'ui/voices.ts']);
   });
 });
