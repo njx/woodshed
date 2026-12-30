@@ -2,7 +2,7 @@
 
 A jazz-practice PWA, used mainly on an iPhone from the home screen (iOS Safari). Everything lives on
 the device (IndexedDB); the only network use is the assistant (the user's own Anthropic key; and,
-if they set it up, Google's voices with their own Google key), samples, and the app itself. The README has the user-facing tour and the code layout.
+if they set them up, Google's voices and Gemini for listening, each with their own Google key), samples, and the app itself. The README has the user-facing tour and the code layout.
 
 ## Working on it
 
@@ -39,7 +39,7 @@ if they set it up, Google's voices with their own Google key), samples, and the 
 - The chat goes on from day to day (`src/assistant/history.ts`, kept by `chatstore.ts`, on the device and not in
   backups). A conversation with the API is gone on with while it's still cached; after that a new one starts
   from the last of what was said, and `get_earlier_chat` looks further back.
-- **Secrets** (the Anthropic and Google keys; later the sync sign-in) stay in records of their own, used only through
+- **Secrets** (the Anthropic key and Google's two; later the sync sign-in) stay in records of their own, used only through
   their module (`src/assistant/key.ts`). Never in `store.state`, a backup, a log, or reach of a command or
   an assistant tool (`test/key.test.js` checks). The page connects only where the policy in
   `vite.config.js` allows. Check this in every review.

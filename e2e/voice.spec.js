@@ -402,3 +402,132 @@ test('when the mic stops hearing: the next try starts fresh, it says what’s wr
   expect(log[1]).toContain('mic reset first');
   expect(log.join()).not.toContain('secret');
 });
+
+// A stand-in for Gemini: what it was asked, and what it says it heard (answer can be changed).
+async function fakeGemini(page, gemini) {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  gemini.asked = [];
+  await page.route('https://generativelanguage.googleapis.com/**', async (route) => {
+    const req = route.request();
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+    if (gemini.down) return route.abort();
+    if (req.headers()['x-goog-api-key'] !== 'gemini-key') return route.fulfill({ status: 400, headers: cors, body: '{"error":{"message":"API key not valid.","details":[{"reason":"API_KEY_INVALID"}]}}' });
+    if (req.method() === 'GET') return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: '{"name":"models/gemini-3.5-transcribe"}' });
+    const body = JSON.parse(req.postData());
+    gemini.asked.push({ url: req.url(), ...body });
+    if (gemini.fussy && body.generationConfig.audioTranscriptionConfig.mode) return route.fulfill({ status: 400, headers: cors, body: '{"error":{"message":"Unsupported setting"}}' });
+    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: gemini.says }] } }] }) });
+  });
+}
+async function setUpGemini(page, ui) {
+  await ui.tab('settings');
+  await page.click('[data-open="listen"]');
+  await page.fill('#listen-key', 'gemini-key');
+  await page.click('#listen-save');
+  await expect(page.locator('#listen-with .on')).toHaveText('Gemini');
+}
+
+test('listening with Gemini: set up, tried out, and what’s said to the assistant goes through it @narrow', async ({ page, ui }) => {
+  const gemini = { says: ' What should I play next? ' };
+  await fakeVoice(page);
+  await fakeGemini(page, gemini);
+  const asked = await mockReply(page, 'Try Solar.');
+  await start(page, ui);
+  await ui.tab('settings');
+  await expect(page.locator('[data-open="listen"]')).toContainText('The phone’s');
+  await page.click('[data-open="listen"]');
+  await page.fill('#listen-key', 'wrong');
+  await ui.expectNoSideScroll();
+  await page.click('#listen-save');
+  await expect(page.locator('#listen-problem')).toContainText('doesn’t recognize that key');
+  await page.fill('#listen-key', 'gemini-key');
+  await page.click('#listen-save');
+  await expect(page.locator('#listen-with .on')).toHaveText('Gemini');
+  await page.click('#listen-try');
+  await expect(page.locator('#listen-try')).toHaveText('Done');
+  await page.waitForTimeout(1500); // (the fake mic plays a tone)
+  await page.click('#listen-try');
+  await expect(page.locator('#listen-heard')).toHaveValue('What should I play next?');
+  await expect(page.locator('#listen-used')).toContainText('Less than a minute');
+  await ui.expectNoSideScroll();
+  await ui.backdrop();
+  await expect(page.locator('[data-open="listen"]')).toContainText('Gemini');
+
+  // And after the app's been closed. The phone's speech recognition isn't used at all.
+  await page.reload();
+  await expect(page.locator('[data-open="listen"]')).toContainText('Gemini');
+  gemini.asked.length = 0;
+  await page.click('#talk');
+  await expect(page.locator('#chat-status')).toContainText('Listening');
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.listeners)).toBe(0);
+  await mic(page).click();
+  await expect(page.locator('.msg.user')).toHaveText('What should I play next?');
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0].join('\n')).toContain('<voice>');
+  await expect.poll(async () => (await spoken(page)).join(' ')).toBe('Try Solar.');
+  const [sent] = gemini.asked, plan = (await ui.saved()).state.plan.items;
+  expect(sent.url).toMatch(/gemini-3\.5-transcribe:generateContent$/);
+  expect(sent.generationConfig.audioTranscriptionConfig).toMatchObject({ mode: 'SMART', customVocabulary: expect.arrayContaining([(await ui.saved()).state.items.find((t) => t.id === plan[0].itemId).name]) });
+  const { mimeType, data } = sent.contents[0].parts[0].inlineData, sound = Buffer.from(data, 'base64');
+  expect(mimeType).toBe('audio/wav');
+  expect(sound.toString('latin1', 0, 4)).toBe('RIFF');
+  expect(sound.readUInt32LE(24)).toBe(16000);
+  expect((sound.length - 44) / 32000).toBeGreaterThan(0.8); // (seconds)
+});
+
+test('Gemini out of reach: what was said is kept, to try again; a setting it won’t take is left out', async ({ page, ui }) => {
+  const gemini = { says: 'Add Solar to today', fussy: true };
+  await fakeVoice(page);
+  await fakeGemini(page, gemini);
+  await mockReply(page, 'Done.');
+  await start(page, ui);
+  await setUpGemini(page, ui);
+  await ui.backdrop();
+  gemini.down = true;
+  await page.click('#talk');
+  await page.waitForTimeout(1500);
+  await mic(page).click();
+  await expect(page.locator('#chat-status')).toContainText('couldn’t reach Google');
+  await expect(page.locator('.msg')).toHaveCount(0);
+  gemini.down = false;
+  await page.click('#chat-again');
+  await expect(page.locator('.msg.user')).toHaveText('Add Solar to today');
+  expect(gemini.asked).toHaveLength(2); // (with the settings, then without)
+  expect(gemini.asked[1].contents).toEqual(gemini.asked[0].contents);
+  await expect(page.locator('#chat-again')).toHaveCount(0);
+  // Back to the phone's.
+  await ui.backdrop();
+  await ui.tab('settings');
+  await page.click('[data-open="listen"]');
+  await page.click('#listen-with [data-v="phone"]');
+  await ui.backdrop();
+  await page.click('#talk');
+  await page.waitForTimeout(50);
+  expect(await page.evaluate(() => window.listeners)).toBe(1);
+});
+
+test('silence isn’t sent to Gemini; closing the chat lets the mic go', async ({ page, ui }) => {
+  const gemini = { says: 'Thank you.' };
+  await fakeVoice(page);
+  await fakeGemini(page, gemini);
+  await page.addInitScript(() => {
+    window.mics = [];
+    const get = MediaDevices.prototype.getUserMedia;
+    MediaDevices.prototype.getUserMedia = async function (c) { const s = await get.call(this, c); s.getAudioTracks().forEach((t) => { t.enabled = !window.mute; window.mics.push(t); }); return s; };
+  });
+  await start(page, ui);
+  await setUpGemini(page, ui);
+  await ui.backdrop();
+  await page.evaluate(() => { window.mute = true; });
+  await page.click('#talk');
+  await page.waitForTimeout(1300);
+  await mic(page).click();
+  await expect(page.locator('#toast')).toContainText('Didn’t hear anything');
+  expect(gemini.asked).toEqual([]);
+  await mic(page).click();
+  await expect.poll(() => page.evaluate(() => window.mics.length)).toBeGreaterThan(1);
+  await ui.backdrop();
+  await expect.poll(() => page.evaluate(() => window.mics.every((t) => t.readyState === 'ended'))).toBe(true);
+  expect(gemini.asked).toEqual([]);
+});

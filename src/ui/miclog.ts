@@ -9,6 +9,8 @@ const KEY = 'woodshed.miclog', KEEP = 40;
 export type MicEnd = 'heard' | 'nothing' | 'not started' | 'error';
 export interface MicTry {
   at: number;
+  /** What listened, if not the phone (see listen.ts). */
+  by?: string;
   /** Started with the mic reset, after one that failed. */
   reset: boolean;
   /** The iPhone's audio session, and the app's own audio, as it started. */
@@ -38,5 +40,5 @@ export function micReport(): string {
   if (!tries.length) return '';
   const s = (ms?: number) => (ms == null ? 'never' : `${(ms / 1000).toFixed(1)} s`);
   return ['', '## How the mic has done lately', '', 'Its last tries at hearing them, oldest first: how each ended, not what was said. (See src/ui/miclog.ts.)', '',
-    ...tries.map((t) => `- ${new Date(t.at).toISOString()}: ${t.end}${t.error ? ` (${t.error})` : ''} after ${s(t.ms)}; listening ${s(t.listening)}, sound ${s(t.sound)}, speech ${s(t.speech)}, results ${t.results}; session ${t.session}, audio ${t.audio}${t.reset ? '; mic reset first' : ''}`), ''].join('\n');
+    ...tries.map((t) => `- ${new Date(t.at).toISOString()}: ${t.by ? `${t.by}, ` : ''}${t.end}${t.error ? ` (${t.error})` : ''} after ${s(t.ms)}; listening ${s(t.listening)}, sound ${s(t.sound)}, speech ${s(t.speech)}, results ${t.results}; session ${t.session}, audio ${t.audio}${t.reset ? '; mic reset first' : ''}`), ''].join('\n');
 }

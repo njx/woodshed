@@ -4,10 +4,11 @@ import { send, newConversation, goesOn, describeError } from '../assistant/agent
 import { carried, type Said } from '../assistant/history.js';
 import { keepChat, loadChat } from '../assistant/chatstore.js';
 import { dateStr, niceDate, addDays, today as practiceDay } from '../dates.js';
-import { getApiKey, setApiKey, hasKey, getVoiceKey } from '../assistant/key.js';
+import { getApiKey, setApiKey, hasKey, getVoiceKey, getListenKey } from '../assistant/key.js';
 import { fmtCost, getUsage, summarize } from '../assistant/cost.js';
 import { canUndo, undo as undoChanges, CommandError, type UndoEntry } from '../commands/index.js';
 import { Dictation, canDictate } from './dictation.js';
+import { Listening, canListen } from './listen.js';
 import { Speech, canSpeak, primeSpeech } from '../voice.js';
 import { metronome } from '../metronome.js';
 import { drone } from '../drone.js';
@@ -101,6 +102,9 @@ try { aloud = localStorage.getItem(ALOUD_KEY) !== 'off'; } catch { /* (on) */ }
 
 getApiKey().catch(() => {}); // (so hasKey knows by the first tap)
 getVoiceKey().catch(() => {});
+getListenKey().catch(() => {});
+// Whether they can talk to it at all.
+const canTalk = () => canDictate || canListen();
 
 /** Everything said, taken off this device (Settings → Assistant → Memory and ideas). */
 export async function clearChat(): Promise<void> {
@@ -120,7 +124,7 @@ export async function openAssistant({ talk = false, at = looking() } = {}) {
   const el = document.createElement('ws-assistant') as AssistantSheet;
   el.looking = at.text;
   openSheetView(el, () => { el.closed(); at.back(); });
-  if (talk && canDictate) el.updateComplete.then(() => el.talk());
+  if (talk && canTalk()) el.updateComplete.then(() => el.talk());
 }
 
 // On a wide screen the chat has a column of its own, beside whatever else is open.
@@ -137,7 +141,7 @@ function openBeside(talk: boolean, back: () => void) {
     $('#rail-ask').setAttribute('aria-pressed', 'true');
   }
   const chat = el;
-  chat.updateComplete.then(() => { if (talk && canDictate) chat.talk(); else chat.input.focus(); });
+  chat.updateComplete.then(() => { if (talk && canTalk()) chat.talk(); else chat.input.focus(); });
 }
 /** Closes that column. False if it wasn't open. */
 export function closeBeside(): boolean {
@@ -159,12 +163,18 @@ export class AssistantSheet extends View {
   @state() busy = false;
   @state() listening = false;
   @state() finishing = false; // the last words are coming in
+  @state() unsent = ''; // why what they said couldn't be made out: it's still there to try again
   @state() shown = SHOWN;
   @state() spent = 0; // what the assistant has cost today, in every chat
   looking = ''; // what was on screen when it was opened
   private gone = false;
   private controller: AbortController | null = null;
-  private dictation = new Dictation(() => this.input, (on) => { this.listening = on; }, () => this.fit(), true);
+  // What's listening: the phone's speech recognition, or Gemini, as chosen when each try starts.
+  private dictation: Dictation | Listening = this.ear();
+  private ear(): Dictation | Listening {
+    const field = () => this.input, changed = (on: boolean) => { this.listening = on; }, heard = () => this.fit();
+    return canListen() ? new Listening(field, changed, heard) : new Dictation(field, changed, heard, true);
+  }
   private speech = new Speech(() => this.requestUpdate(), () => toast('Couldn’t read that aloud — tap Listen under the reply'),
     (why) => { if (!this.told) toast(`Using the phone’s voice: ${why}`); this.told = true; });
   private told = false; // (that Google's voice isn't working: said once)
@@ -207,7 +217,7 @@ export class AssistantSheet extends View {
         <div class="chat-head">
           <p class="eyebrow">Assistant <span class="chat-cost" id="chat-cost">${this.spent ? `· ${fmtCost(this.spent)} today` : ''}</span></p>
           <span class="chat-tools">
-            ${canSpeak && canDictate ? html`<button class="icon-btn small" id="chat-aloud" aria-label="Read replies aloud when I talk" aria-pressed=${aloud ? 'true' : 'false'} @click=${() => this.toggleAloud()}>${raw(aloud ? ICON.speaker : ICON.muted)}</button>` : nothing}
+            ${canSpeak && canTalk() ? html`<button class="icon-btn small" id="chat-aloud" aria-label="Read replies aloud when I talk" aria-pressed=${aloud ? 'true' : 'false'} @click=${() => this.toggleAloud()}>${raw(aloud ? ICON.speaker : ICON.muted)}</button>` : nothing}
             <button class="link-btn" id="chat-new" @click=${() => this.newChat()}>New chat</button>
           </span>
         </div>
@@ -222,7 +232,7 @@ export class AssistantSheet extends View {
           ${this.voiceStatus()}
           <textarea id="chat-text" rows="1" placeholder="Ask about your practice…" enterkeyhint="send" @pointerdown=${() => this.dictation.stop()} @input=${() => { this.dictation.stop(); this.fit(); }}
             @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.querySelector<HTMLFormElement>('#chat-form')!.requestSubmit(); } }}></textarea>
-          ${canDictate ? html`<button type="button" class="chat-mic ${this.listening ? 'on' : ''}" id="chat-mic" aria-label=${this.listening ? 'Send what I said' : 'Talk'} ?disabled=${this.busy} @click=${() => this.talk()}>${raw(this.listening ? ICON.send : ICON.mic)}</button>` : nothing}
+          ${canTalk() ? html`<button type="button" class="chat-mic ${this.listening ? 'on' : ''}" id="chat-mic" aria-label=${this.listening ? 'Send what I said' : 'Talk'} ?disabled=${this.busy} @click=${() => this.talk()}>${raw(this.listening ? ICON.send : ICON.mic)}</button>` : nothing}
           <button type="submit" class="chat-send" id="chat-send" aria-label=${this.busy ? 'Stop' : 'Send'}>${raw(this.busy ? ICON.stop : ICON.send)}</button>
         </form>
       </div>`;
@@ -273,6 +283,8 @@ export class AssistantSheet extends View {
   voiceStatus() {
     const [text, stop] = this.finishing ? ['One moment…'] : this.listening ? ['Listening — tap the arrow to send']
       : this.speech.speaking ? ['Speaking', true] : [];
+    if (!text && this.unsent) return html`<p class="chat-status" id="chat-status" role="status">${this.unsent}
+      <button type="button" class="link-btn" id="chat-again" @click=${() => this.sayAgain()}>Try again</button></p>`;
     if (!text) return nothing;
     return html`<p class="chat-status" id="chat-status" role="status">${text}
       ${stop ? html`<button type="button" class="link-btn" id="chat-hush" @click=${() => this.speech.stop()}>Stop</button>` : nothing}</p>`;
@@ -319,6 +331,7 @@ export class AssistantSheet extends View {
   async submit(text: string, spoken = false) {
     text = text.trim();
     if (!text || this.busy) return;
+    this.unsent = '';
     this.dictation.stop();
     this.speech.stop();
     this.input.value = '';
@@ -394,6 +407,9 @@ export class AssistantSheet extends View {
       drone.stop();
       tuner.stop();
       stopPlayback();
+      this.unsent = '';
+      this.dictation.stop();
+      this.dictation = this.ear();
       return this.dictation.start();
     }
     this.finishing = true;
@@ -402,8 +418,23 @@ export class AssistantSheet extends View {
     const listened = await finished;
     this.finishing = false;
     if (this.gone || !listened) return;
-    if (this.input.value.trim()) this.submit(this.input.value, true);
-    else toast(this.dictation.problem);
+    this.said();
+  }
+  // What was said, sent; or why there's nothing (a recording that didn't get through can go again).
+  private said() {
+    const d = this.dictation;
+    if (this.input.value.trim()) return this.submit(this.input.value, true);
+    if (d instanceof Listening && d.canRetry) { this.unsent = d.problem; return; }
+    toast(d.problem);
+  }
+  async sayAgain() {
+    const d = this.dictation;
+    if (!(d instanceof Listening) || this.busy || this.finishing || this.listening) return;
+    this.unsent = '';
+    this.finishing = true;
+    const sent = await d.again();
+    this.finishing = false;
+    if (!this.gone && sent) this.said();
   }
   toggleAloud() {
     aloud = !aloud;

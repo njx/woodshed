@@ -419,6 +419,13 @@ turned into text by the browser's speech recognition and read by the phone's own
 (`src/ui/dictation.ts`, `src/voice.ts`): neither costs anything, and only the text goes to Claude. On
 iPhone, the first use asks for the microphone and speech recognition.
 
+**Better listening:** Settings → Assistant → **Listening** can use Google's Gemini instead of the phone's speech
+recognition for what you say to the assistant (`src/gemini.ts`, `src/ui/listen.ts`), with a Gemini key of your
+own; the steps are there, and a place to try it. It records between the two taps, and your words show once
+they're sent. The recording goes to Google, with the names of tunes you've played lately to listen out for, and
+isn't kept. If Google can't be reached, it's still there to try again. About half a cent a minute. Dictating a
+note uses the phone's either way.
+
 **A better voice:** Settings → Assistant → **Voice** can read replies with one of Google's instead (Cloud
 Text-to-Speech, `src/googlevoice.ts`), with a Google key of your own; the steps are there. There are
 calmer and brighter voices, and a pace. It's kept like
