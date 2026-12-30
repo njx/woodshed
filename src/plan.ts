@@ -256,7 +256,18 @@ export function dropOrphanWarmups(plan: Plan = store.state.plan!): void {
   plan.items = plan.items.filter((it) => !it.warmup || tunes.has(it.warmup) || isPlanItemPlayed(it));
 }
 
-// The order of today's set: exercises (always ones first), then tunes, focus ones first; the rest mixed up (each tune
+/** The exercises with a place at the start of the set, in order. */
+export const placed = (): Exercise[] => (store.state.items.filter((t) => t.type === 'exercise' && !!t.place) as Exercise[]).sort((a, b) => a.place! - b.place!);
+/** Gives one a place (1: first; past the end is last; 0: none), moving the others along. */
+export function setPlace(t: Exercise, place: number): void {
+  const others = placed().filter((x) => x !== t);
+  if (place > 0) others.splice(place - 1, 0, t);
+  else delete t.place;
+  others.forEach((x, i) => { x.place = i + 1; });
+  if (store.state.plan) orderPlan();
+}
+
+// The order of today's set: exercises (ones with a place, in order, then always ones), then tunes, focus ones first; the rest mixed up (each tune
 // has a random `mix` for the day, so the order holds) or by group (working on, coming back, new), as set.
 // Each tune's warm-ups go just before it. Warm-ups for a tune that isn't in the set go with the
 // exercises.
@@ -267,6 +278,8 @@ export function orderPlan(plan: Plan = store.state.plan!): void {
   for (const it of plan.items) if (typeof it.mix !== 'number') it.mix = Math.random();
   const mixed = (tuneOrder || 'mixed') === 'mixed';
   const rank = (it: PlanItem) => {
+    const t = itemById(it.itemId);
+    if (t?.type === 'exercise' && t.place) return t.place - 2000;
     if (!isTune(it)) return it.bucket === 'always' ? -3 : it.bucket === 'focus' ? -2 : -1; // exercises up top (always, then focus ones first)
     if (mixed && isTune(it) && it.bucket !== 'focus') return 2 + it.mix!; // after focus and exercises
     return BUCKET_ORDER[it.bucket] ?? 9;

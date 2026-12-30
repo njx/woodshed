@@ -842,14 +842,14 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .metro-go.on svg { fill: none; stroke: currentColor; }
 .goal-input { width: 84px; height: 40px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 16px; text-align: center; }
 
-.metro-pill {
+.metro-pill, .drone-pill {
   position: fixed; left: 12px; z-index: 25;
   bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
   display: flex; align-items: center; height: 44px; border-radius: 22px;
   background: var(--ink); color: var(--bg); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
 }
-.metro-pill[hidden] { display: none; }
-.metro-pill button { color: inherit; height: 44px; display: flex; align-items: center; }
+.metro-pill[hidden], .drone-pill[hidden] { display: none; }
+.metro-pill button, .drone-pill button { color: inherit; height: 44px; display: flex; align-items: center; }
 .mp-open { gap: 8px; padding: 0 6px 0 14px; max-width: 220px; }
 .mp-open b { font-variant-numeric: tabular-nums; }
 .mp-open span { font-size: 13px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -969,7 +969,7 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .t-steady { min-height: 18px; margin: 2px 0 0; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .t-hist-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 6px; }
 .t-hist-top .chip { padding: 4px 10px; font-size: 13px; }
-.t-hist-top .chips { gap: 4px; }
+.t-hist-top .chips { gap: 4px; flex-wrap: wrap; }
 @media (max-width: 359px) { .t-hist-top .chips { gap: 1px; } .t-hist-top .chip { padding: 4px 6px; } }
 .t-hist-head { margin: 0; font-size: 13px; color: var(--ink-3); }
 .t-hist-head b { color: var(--ink); }
@@ -982,6 +982,9 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .t-try-bar i { display: block; height: 100%; background: var(--good); border-radius: 4px; }
 .t-try b { color: var(--ink); font-weight: 600; }
 .t-try-s { text-align: right; font-weight: 600; color: var(--ink-2); }
+.t-loud-line { width: 56px; height: 16px; flex: none; }
+.t-loud-line polyline { fill: none; stroke: var(--good); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.t-try-loud { display: flex; align-items: center; gap: 6px; }
 .t-try small { grid-column: 2 / 5; font-size: 11px; color: var(--ink-3); }
 .t-bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
 .t-bar { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; }
@@ -1145,6 +1148,19 @@ body:not(:has(#view[data-tab="today"])):has(.metro-pill:not([hidden])) .extimer-
 #x-timer-min + .setting { margin-top: 8px; }
 body.scrolled .today-top { padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 body.scrolled .today-top .tt-sub { display: none; }
+
+/* The drone's pill, over the metronome's or the exercise timer's if they're there (or both). */
+.drone-pill { z-index: 24; }
+body:has(.extimer-pill) .drone-pill, body:not(:has(#view[data-tab="today"])):has(.metro-pill:not([hidden])) .drone-pill { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 64px); }
+body:not(:has(#view[data-tab="today"])):has(.extimer-pill):has(.metro-pill:not([hidden])) .drone-pill { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 116px); }
+.drone-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 12px; }
+.drone-top button { width: auto; margin: 0; padding-inline: 20px; }
+.drone-note { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.drone-note b { font-family: var(--serif); font-size: 32px; line-height: 1.1; }
+.drone-note small { font-size: 13px; color: var(--ink-3); }
+.tuner-drone { display: block; margin: 8px 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.tuner-links { display: flex; gap: 14px; }
+.places { margin: 12px 0; padding-left: 24px; color: var(--ink-2); }
 
 /* Mini tuner: on the right, across from the metronome's pill. */
 .tuner-pill {
@@ -1467,7 +1483,7 @@ ws-voices .chip small { font-size: 11px; font-weight: 500; opacity: .7; }
 
   .az { right: auto; left: calc(var(--rail) + var(--list) - 25px); }
   .az-bubble { right: auto; left: calc(var(--rail) + var(--list) - 112px); }
-  .metro-pill, .extimer-pill { left: calc(var(--rail) + 12px); }
+  .metro-pill, .extimer-pill, .drone-pill { left: calc(var(--rail) + 12px); }
   .tuner-pill { right: auto; left: calc(var(--rail) + var(--list) - 12px); transform: translateX(-100%); }
   body:has(.metro-pill:not([hidden])) .tuner-pill { bottom: calc(env(safe-area-inset-bottom) + 64px); }
 }

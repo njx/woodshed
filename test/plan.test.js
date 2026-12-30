@@ -238,3 +238,36 @@ describe('always exercises', () => {
     expect(store.state.items.map((t) => t.always)).toEqual([undefined, true]);
   });
 });
+
+describe('exercises with a place in the set', () => {
+  const ex = (id, more) => tune({ id, name: id, type: 'exercise', category: 'other', keyMode: 'none', keysPerSession: 1, keys: [], abc: '', vary: null, ...more });
+  const order = () => store.state.plan.items.map((it) => it.itemId);
+  const place = (item, n) => exec(updateItem, { item, place: n });
+  const places = () => Object.fromEntries(store.state.items.filter((t) => t.place).map((t) => [t.id, t.place]));
+
+  it('start it, in order, before the always and focus ones', () => {
+    setState([ex('tones', { always: true }), ex('scales', { focus: true }), ex('breath'), ex('arps'), tune({ id: 't' })], { settings: { exercises: 4, tunes: 1 } });
+    ensurePlan();
+    expect(order()[0]).toBe('tones');
+    place('breath', 1);
+    expect(order().slice(0, 2)).toEqual(['breath', 'tones']);
+    place('arps', 2);
+    expect(order().slice(0, 4)).toEqual(['breath', 'arps', 'tones', 'scales']);
+    expect(order().at(-1)).toBe('t');
+    // The next day's set too.
+    buildPlan();
+    expect(order().slice(0, 2)).toEqual(['breath', 'arps']);
+  });
+
+  it('one put in between moves the others along; one taken out closes the gap', () => {
+    setState([ex('a'), ex('b'), ex('c')]);
+    ensurePlan();
+    place('a', 1); place('b', 2); place('c', 1);
+    expect(places()).toEqual({ c: 1, a: 2, b: 3 });
+    place('c', 9); // (past the end: last)
+    expect(places()).toEqual({ a: 1, b: 2, c: 3 });
+    place('a', 0);
+    expect(places()).toEqual({ b: 1, c: 2 });
+    expect(() => { setState([tune({ id: 't' })]); place('t', 1); }).toThrow(/Only exercises/);
+  });
+});

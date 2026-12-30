@@ -29,6 +29,7 @@ import { LONG_TONE_MS } from '../tuning.js';
 import { tempoRow, tempoSuggestionPart, openMetronome } from './metronome.js';
 import { tempoSuggestion, tempoByKey } from '../tempo.js';
 import { openExTimer } from './extimer.js';
+import { openDrone } from './drone.js';
 import './links.js'; // (<ws-links>)
 import { CYCLE_OF_FOURTHS } from '../constants.js';
 import { SOUNDS } from '../sounds.js';
@@ -117,6 +118,11 @@ export class ExerciseSheet extends View {
   private leaving = false; // to another sheet (note, recorder, editor), coming back after
   private added = false;
 
+  // The drone's note for it: its first key today, or its own first key (none for one with no key).
+  get droneRoot(): number | null {
+    const k = this.t.keyMode === 'none' ? null : this.planItem?.keys?.[0] ?? this.t.keys[0];
+    return k == null ? null : k % 12;
+  }
   setup(t: Exercise, isNew: boolean, opts: ExerciseOpts) {
     Object.assign(this, { t, isNew, opts });
     this.replan();
@@ -333,7 +339,8 @@ export class ExerciseSheet extends View {
         ? html`<div data-item-id=${t.id}>${tempoRow({ id: t.id, tempo: this.tempo() }, () => this.openMetronome(), 'warm-up tempo')}<p class="fine">It started at ${this.forTune.name}’s tempo; changing one doesn’t change the other.</p></div>`
         : tempoByKey(t as Item) ? html`<div data-item-id=${t.id}>${tempoRow({ id: t.id, tempo: this.tempo(), goalTempo: t.goalTempo }, () => this.openMetronome(), `in ${kn(this.previewRoot)}`)}${this.keyTempos()}</div>`
         : html`<div data-item-id=${t.id}>${tempoRow(t, () => this.openMetronome())}${tempoSuggestionPart(t, tempoSuggestion(t), () => this.requestUpdate())}</div>`}
-      ${isNew ? nothing : html`<ws-ex-timer-row .item=${t} .open=${() => this.goTo(() => openExTimer(t, this.back))}></ws-ex-timer-row>`}
+      ${isNew ? nothing : html`<ws-ex-timer-row .item=${t} .open=${() => this.goTo(() => openExTimer(t, this.back))}></ws-ex-timer-row>
+        ${onlyWithTunes(t) ? nothing : html`<ws-drone-row .root=${this.droneRoot} .open=${() => this.goTo(() => openDrone({ root: this.droneRoot, back: this.back }))}></ws-drone-row>`}`}
       ${isNew ? nothing : html`<ws-links .item=${t}></ws-links>`}
       ${isNew || !canRecord() ? nothing : this.takes()}
       <ws-exercise-settings .sheet=${this}></ws-exercise-settings>

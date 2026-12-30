@@ -624,3 +624,25 @@ test('times set for a day by an earlier version, for exercises with none, are ke
   await page.waitForTimeout(500);
   expect(await times()).toEqual([null, 3]);
 });
+
+test('an exercise’s place in the set, and a drone in its key @narrow', async ({ page, ui }) => {
+  await ui.start();
+  const names = () => page.locator('.card.b-exercise h2, .card.b-always h2').allTextContents();
+  const [first, second] = await names();
+  const card = page.locator('.card', { has: page.locator('h2', { hasText: second }) });
+  await ui.details(card);
+  await expect(page.locator('.sheet [data-open="place"]')).toContainText('Any');
+  await ui.setting('place');
+  await expect(page.locator('#x-place .chip')).toHaveText(['Any', '1st']);
+  await page.click('#x-place [data-place="1"]');
+  await expect(page.locator('#x-places li')).toHaveText([second]);
+  await ui.expectNoSideScroll();
+  await ui.panelDone();
+  await expect(page.locator('.sheet [data-open="place"]')).toContainText('1st');
+  await expect(page.locator('#x-drone')).toContainText(/On [A-G]/);
+  await page.click('#x-drone');
+  await expect(page.locator('#d-go')).toHaveText('Start');
+  await ui.backdrop();
+  await ui.backdrop();
+  await expect.poll(names).toEqual([second, first]);
+});

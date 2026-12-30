@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectPitch, noteOf, concertName, writtenName, writtenNote, PitchTrace, NoteTimer, PitchStats } from '../src/pitch.js';
+import { detectPitch, noteOf, concertName, writtenName, writtenNote, PitchTrace, NoteTimer, PitchStats, LevelStats, shapeOf, dbOf } from '../src/pitch.js';
 
 const SR = 48000;
 const N = 2048;
@@ -219,5 +219,38 @@ describe('how steady a note is', () => {
     for (let t = 3030; t <= 3600; t += 30) tm.add(t, null);
     expect(ends[0].steady.score).toBeGreaterThanOrEqual(82);
     expect(ends[0].steady.score).toBeLessThanOrEqual(84);
+  });
+});
+
+describe('how loud a note is', () => {
+  // 4 seconds, a reading every 30 ms; the attack and release much quieter.
+  const note = (db) => { const s = new LevelStats(); for (let ms = 0; ms <= 4000; ms += 30) s.add(ms, ms < 150 || ms > 3850 ? -60 : db(ms / 4000)); return s.loudness; };
+  it('even: its level, without the attack and the release', () => {
+    const l = note(() => -20);
+    expect(l).toMatchObject({ avg: -20, spread: 0 });
+    expect(l.curve).toEqual(Array(8).fill(0));
+    expect(shapeOf(l)).toEqual({ shape: 'even', text: 'even' });
+    expect(note((x) => -20 + Math.sin(x * 60)).spread).toBeCloseTo(0.7, 1);
+  });
+  it('tells a crescendo, a decrescendo, a swell and a dip', () => {
+    expect(shapeOf(note((x) => -30 + 16 * x))).toMatchObject({ shape: 'cresc', text: expect.stringMatching(/^cresc, \+1[2-5] dB$/) });
+    expect(shapeOf(note((x) => -14 - 16 * x))).toMatchObject({ shape: 'decresc', text: expect.stringMatching(/^decresc, −1[2-5] dB$/) });
+    expect(shapeOf(note((x) => -30 + 32 * Math.min(x, 1 - x)))).toMatchObject({ shape: 'swell', text: expect.stringMatching(/^swell, \+1\d dB then −1\d dB$/) });
+    expect(shapeOf(note((x) => -14 - 32 * Math.min(x, 1 - x))).shape).toBe('dip');
+  });
+  it('needs a long enough note, and is measured from the sound', () => {
+    const s = new LevelStats(); for (let ms = 0; ms < 450; ms += 30) s.add(ms, -20);
+    expect(s.loudness).toBe(null);
+    expect(new LevelStats().loudness).toBe(null);
+    // A stall partway through isn't the end of it.
+    const stalled = new LevelStats(); for (let ms = 0; ms <= 3000; ms += 30) if (ms < 900 || ms > 1500) stalled.add(ms, -20);
+    expect(stalled.loudness).toMatchObject({ avg: -20, curve: Array(8).fill(0) });
+    expect(dbOf(0.1)).toBeCloseTo(-20);
+  });
+  it('the timer keeps it with each note', () => {
+    const ended = [], timer = new NoteTimer((n) => ended.push(n));
+    for (let ms = 0; ms <= 3000; ms += 30) timer.add(ms, { midi: 58, cents: 0, db: -18 });
+    timer.end();
+    expect(ended[0].loud).toMatchObject({ avg: -18, spread: 0 });
   });
 });

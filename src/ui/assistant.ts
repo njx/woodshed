@@ -7,6 +7,7 @@ import { canUndo, undo as undoChanges, CommandError, type UndoEntry } from '../c
 import { Dictation, canDictate } from './dictation.js';
 import { Speech, canSpeak, primeSpeech } from '../voice.js';
 import { metronome } from '../metronome.js';
+import { drone } from '../drone.js';
 import { tuner } from '../tuning.js';
 import { stopPlayback } from './notation.js';
 import { $, ICON, render, toast, offerUndo, isWide, closeSheet } from './shell.js';
@@ -337,6 +338,7 @@ export class AssistantSheet extends View {
       // Nothing else to be heard, or using the mic.
       this.speech.stop();
       metronome.stop();
+      drone.stop();
       tuner.stop();
       stopPlayback();
       return this.dictation.start();

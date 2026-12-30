@@ -1,10 +1,12 @@
 import { store } from '../store.js';
 import { TRANSPOSITIONS } from '../constants.js';
-import { concertName, writtenName, writtenNote, type Steadiness } from '../pitch.js';
+import { concertName, shapeOf, writtenName, writtenNote, type Loudness, type Steadiness } from '../pitch.js';
 import { tuner, TRACE_SECONDS, LONG_TONE_MS } from '../tuning.js';
 import { toneDays, tonesOn, type ToneDay } from '../longtones.js';
 import { addDays, dateStr, parseDate } from '../dates.js';
 import { ICON, closeSheet, perform } from './shell.js';
+import { drone } from '../drone.js';
+import './drone.js';
 import * as cmd from '../commands/index.js';
 import { customElement, state } from 'lit/decorators.js';
 import { View, html, svg, raw, nothing, openSheetView, type TemplateResult } from './lit.js';
@@ -39,21 +41,31 @@ export function openLongTones(opts: { back?: () => void } = {}) {
 
 interface Reading { note: TemplateResult; cents: string; hz: string; good: boolean; off: 'sharp' | 'flat' }
 // The note's length so far (sounding), or the last note's, named as written; and how steady it is.
-interface Length { label: string; secs: string; steady: string }
+interface Length { label: string; secs: string; steady: string; loud: string }
 // What the long-tone chart can show for each day. The scores go to 100; the cents to the most there's been
 // (at least `least`, so a cent or two doesn't fill it).
-type HistBy = 'length' | 'steady' | 'drift' | 'wobble';
+type HistBy = 'length' | 'steady' | 'drift' | 'wobble' | 'volume';
 const HIST: Record<HistBy, { label: string; each: string; value: (d: ToneDay) => number | null; fmt: (v: number) => string; bar: (v: number) => string; top?: number; least?: number }> = {
   length: { label: 'Length', each: 'longest', value: (d) => d.ms / 1000, fmt: (v) => `${v.toFixed(1)} s`, bar: (v) => v.toFixed(1) },
   steady: { label: 'Steadiness', each: 'average steadiness', value: (d) => d.steady, fmt: String, bar: String, top: 100 },
   drift: { label: 'Drift', each: 'average drift', value: (d) => d.drift, fmt: (v) => cents(v), bar: (v) => cents(v).replace('¢', ''), least: 20 },
   wobble: { label: 'Wobble', each: 'average wobble', value: (d) => d.wobble, fmt: (v) => `±${v}¢`, bar: String, least: 20 },
+  volume: { label: 'Volume', each: 'how uneven the volume was,', value: (d) => d.spread, fmt: (v) => `±${v.toFixed(1)} dB`, bar: (v) => v.toFixed(1), least: 3 },
 };
 const STEADY_MS = 1000; // a note's steadiness is shown once it's lasted this long
 
 // How steady a note is, in words: in cents, its average (+ sharp), drift, and wobble.
 const cents = (c: number) => { const r = Math.round(c); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}¢`; };
 const steadyParts = (s: Steadiness) => `${cents(s.avg)} avg · drift ${cents(s.drift)} · wobble ±${Math.round(s.wobble)}¢`;
+
+// How loud a note was, in words: its level, how even it was, and what it did.
+const loudParts = (l: Loudness) => `Volume ${String(l.avg).replace('-', '−')} dB ±${l.spread.toFixed(1)} · ${shapeOf(l).text}`;
+// …and drawn: its level from start to end. (At least 12 dB top to bottom, so an even one looks it.)
+function loudLine(l: Loudness) {
+  const W = 56, H = 16, mid = (Math.max(...l.curve) + Math.min(...l.curve)) / 2, range = Math.max(12, Math.max(...l.curve) - Math.min(...l.curve));
+  const points = l.curve.map((v, i) => `${(2 + (i / (l.curve.length - 1)) * (W - 4)).toFixed(1)},${(H / 2 - ((v - mid) / range) * (H - 4)).toFixed(1)}`);
+  return html`<svg class="t-loud-line" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points=${points.join(' ')}/></svg>`;
+}
 
 @customElement('ws-tuner')
 export class TunerSheet extends View {
@@ -63,6 +75,7 @@ export class TunerSheet extends View {
   @state() heard = false; // anything yet
   @state() error = false; // no microphone
   @state() tracking = false; // saving long tones
+  @state() droning = drone.on; // the drone's controls are shown
   @state() histBy: HistBy = 'length'; // what the long-tone chart shows
   mini = false;
   private raf: number | null = null;
@@ -110,7 +123,9 @@ export class TunerSheet extends View {
     const r = this.reading;
     return html`
       <div class="row-label tuner-head"><p class="eyebrow">Tuner${view !== 'c' ? ` · ${TRANSPOSITIONS[view].label}` : ''}</p>
-        <button class="link-btn" id="t-mini" @click=${() => this.toMini()}>${raw(ICON.tuner)}Mini tuner</button></div>
+        <span class="tuner-links"><button class="link-btn" id="t-drone" aria-expanded=${String(this.droning)} @click=${() => { this.droning = !this.droning; }}>${raw(ICON.play)}Drone</button>
+        <button class="link-btn" id="t-mini" @click=${() => this.toMini()}>${raw(ICON.tuner)}Mini tuner</button></span></div>
+      ${this.droning ? html`<ws-drone class="tuner-drone"></ws-drone>` : nothing}
       <div class="tuner-dial ${r ? 'live' : ''} ${!r ? '' : r.good ? 'good' : r.off}" id="t-dial">
         <svg viewBox="-100 -100 200 200" aria-hidden="true">
           <circle class="t-ring" r="88"/>
@@ -128,6 +143,7 @@ export class TunerSheet extends View {
         <button class="chip ${this.tracking ? 'on' : ''}" id="t-track" aria-pressed=${String(this.tracking)} @click=${() => tuner.setTracking(!this.tracking)}>Track long tones</button>
       </div>
       <p class="t-steady" id="t-steady">${this.length?.steady ?? ''}</p>
+      <p class="t-steady" id="t-loud">${this.length?.loud ?? ''}</p>
       ${this.tracking ? this.history() : nothing}
       <div class="tuner-foot">
         <span id="t-hz" class="fine">${r ? r.hz : ''}</span>
@@ -148,6 +164,7 @@ export class TunerSheet extends View {
     this.length = len && {
       label: len.sounding ? 'This note' : `Last note, ${writtenNote(len.midi, view)}`, secs: `${(len.ms / 1000).toFixed(1)} s`,
       steady: len.steady && len.ms >= STEADY_MS ? `Steadiness ${len.steady.score} · ${steadyParts(len.steady)}` : '',
+      loud: len.loud && len.ms >= STEADY_MS ? loudParts(len.loud) : '',
     };
     const last = tuner.last;
     if (last) this.heard = true;
@@ -210,7 +227,8 @@ export class TunerSheet extends View {
       <ol class="t-tries" id="t-tries">${ts.map((t, i) => html`<li class="t-try" data-ms=${t.ms}>
         <span class="t-try-n">${i + 1}</span><span class="t-try-bar"><i style="width: ${((t.ms / top) * 100).toFixed(1)}%"></i></span>
         <b>${(t.ms / 1000).toFixed(1)} s</b><span class="t-try-s">${t.steady ? t.steady.score : '–'}</span>
-        ${t.steady ? html`<small>${steadyParts(t.steady)}</small>` : nothing}</li>`)}</ol>`;
+        ${t.steady ? html`<small>${steadyParts(t.steady)}</small>` : nothing}
+        ${t.loud ? html`<small class="t-try-loud">${loudLine(t.loud)}${loudParts(t.loud)}</small>` : nothing}</li>`)}</ol>`;
   }
 
   drawNeedle() {

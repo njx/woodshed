@@ -2,7 +2,7 @@ import { running, practicedMs, timeByDay, practiceDays, streak, lessonsByDay } f
 import { store } from '../store.js';
 import { LEVELS, PRIORITIES, TRANSPOSITIONS, CATEGORIES, KEY_MODES } from '../constants.js';
 import { dateStr, daysBetween, addDays, parseDate } from '../dates.js';
-import { concertName, writtenNote } from '../pitch.js';
+import { shapeOf, concertName, writtenNote } from '../pitch.js';
 import { toneDays } from '../longtones.js';
 import { keyName } from '../keys.js';
 import { itemStats, itemById, planEntry, playTempo } from '../practice.js';
@@ -61,6 +61,7 @@ function itemSummary(t: Item, stats: ReturnType<typeof itemStats>) {
       key_mode: KEY_MODES[t.keyMode]?.label,
       keys_per_session: t.keyMode === 'none' ? 0 : t.keysPerSession,
       ...(t.timer ? { timer_minutes: t.timer } : {}),
+      ...(t.place ? { place_in_set: t.place } : {}),
       has_notation: !!(t.abc || t.vary),
       ...varySummary(t),
       ...(t.notes ? { notes: t.notes } : {}),
@@ -238,7 +239,7 @@ export const QUERIES: Command[] = [
   }),
   query<{ days?: number }>({
     name: 'get_long_tones',
-    description: 'Long tones the tuner timed (with its long-tone tracking on), over the last so many days (14 by default): for each note (written for the instrument, and concert), each day’s longest, average steadiness, and every one with its id (for remove_long_tone), seconds and steadiness. Steadiness (none on the first ones saved) is in cents from the note: avg (+ sharp), drift (start to end), wobble (spread around that drift); and a score 0–100 from all three (100 dead on, 2 points off for each cent off, root-mean-square).',
+    description: 'Long tones the tuner timed (with its long-tone tracking on), over the last so many days (14 by default): for each note (written for the instrument, and concert), each day’s longest, average steadiness, and every one with its id (for remove_long_tone), seconds and steadiness. Steadiness (none on the first ones saved) is in cents from the note: avg (+ sharp), drift (start to end), wobble (spread around that drift); and a score 0–100 from all three (100 dead on, 2 points off for each cent off, root-mean-square). Volume (loudness, on later ones) is in dB as the mic heard it, so compare days only if it was as far away: level; spread (how uneven, around that level); shape in words; and curve, its parts in order from the level.',
     fields: { days: f.opt(f.int('1–365')) },
     run: ({ days }) => {
       const from = addDays(dateStr(), -Math.max(1, Math.min(365, days ?? 14)) + 1);
@@ -252,8 +253,8 @@ export const QUERIES: Command[] = [
         notes: [...notes].sort(([a], [b]) => a - b).map(([midi, byDay]) => ({
           note: writtenNote(midi, store.state.settings.view), concert: concertName(midi),
           days: toneDays(store.state.longTones, midi, from).map((d) => ({
-            date: d.date, longest_seconds: s1(d.ms), average_steadiness: d.steady,
-            long_tones: byDay.get(d.date)!.map((t) => ({ id: t.id, seconds: s1(t.ms), ...(t.steady ? { steadiness: t.steady } : {}) })),
+            date: d.date, longest_seconds: s1(d.ms), average_steadiness: d.steady, ...(d.spread != null ? { average_volume_spread: d.spread } : {}),
+            long_tones: byDay.get(d.date)!.map((t) => ({ id: t.id, seconds: s1(t.ms), ...(t.steady ? { steadiness: t.steady } : {}), ...(t.loud ? { volume: { level: t.loud.avg, spread: t.loud.spread, shape: shapeOf(t.loud).text, curve: t.loud.curve } } : {}) })),
           })),
         })),
       };

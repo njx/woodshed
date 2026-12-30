@@ -117,6 +117,9 @@ test('long tones: with tracking on, each held note is saved, and its chart shows
   expect(await page.locator('.t-hist-top .chips').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true); // (all four fit)
   await page.click('#t-hist [data-by="wobble"]');
   await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · average wobble each day', bars: [expect.stringMatching(/^[0-4]\*$/)] });
+  await page.click('#t-hist [data-by="volume"]');
+  await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · how uneven the volume was, each day', bars: [expect.stringMatching(/^[01]\.\d\*$/)] });
+  await expect(page.locator('#t-tries .t-try-loud').first()).toHaveText(/^Volume −\d+(\.\d)? dB ±\d\.\d · even$/);
   await page.click('#t-hist [data-by="drift"]');
   await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · average drift each day', bars: [expect.stringMatching(/^[+−]?[0-9]\*$/)] });
   await page.click('#t-hist [data-by="length"]');
@@ -243,4 +246,46 @@ test('the tuner circle shows sharp (an arc on top) and flat (underneath)', async
   expect(await shot('flat', 'flat')).toMatch(/cents flat$/);
   await page.click('#today-tuner'); // the full tuner; closing it stops listening
   await ui.backdrop();
+});
+
+test('a drone: in the tuner, over other screens, and long tones aren’t saved while the mic can hear it @narrow', async ({ page, ui }) => {
+  await page.addInitScript(() => {
+    window.tones = []; // (the notes sounding)
+    const make = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () { const o = make.call(this); window.tones.push(o); return o; };
+  });
+  const hz = (n) => page.evaluate((x) => window.tones.slice(-x).map((o) => Math.round(o.frequency.value * 10) / 10), n);
+  await ui.start({ instruments: ['tenor'] });
+  const saved = async () => (await ui.saved()).state.longTones.length;
+  await page.click('#today-tuner');
+  await page.click('#t-track');
+  await page.click('#t-drone');
+  await expect(page.locator('#d-note')).toHaveText('C5'); // (concert B♭3, as written for tenor)
+  await page.click('#d-go');
+  expect(await hz(2)).toEqual([233.1, 349.6]); // its fifth, pure
+  await ui.expectNoSideScroll();
+  // A whole round of the fake mic's notes: none saved.
+  await page.waitForTimeout(7500);
+  expect(await saved()).toBe(0);
+  await page.check('#d-phones');
+  await expect.poll(saved, { timeout: 12_000 }).toBeGreaterThan(0);
+  await page.locator('#d-roots .chip', { hasText: /^D$/ }).click();
+  await page.uncheck('#d-fifth');
+  await page.click('#d-octave [data-v="2"]');
+  expect(await hz(1)).toEqual([65.4]); // written D, concert C, low
+  // Closed, it goes on, with a pill to open or stop it; and it's remembered.
+  await ui.backdrop();
+  const pill = page.locator('.drone-pill');
+  await expect(pill).toContainText('D3');
+  await ui.tab('diary');
+  await pill.locator('.mp-open').click();
+  await expect(page.locator('#d-go')).toHaveText('Stop');
+  await ui.backdrop();
+  await pill.locator('.mp-stop').click();
+  await expect(pill).toBeHidden();
+  await page.reload();
+  await ui.tab('today');
+  await page.click('#today-tuner');
+  await page.click('#t-drone');
+  await expect(page.locator('#d-note')).toHaveText('D3');
 });

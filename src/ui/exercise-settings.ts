@@ -5,6 +5,7 @@ import { chordsFromText } from '../chords.js';
 import { SHAPES, PATTERN_PAD, typesOf, typeInfo, parsePattern, patternText } from '../theory.js';
 import { rootName } from './exercise.js';
 import { MAX_MINUTES } from '../extimer.js';
+import { placed } from '../plan.js';
 import { customElement, property, state } from 'lit/decorators.js';
 import { View, html, nothing, raw, segButtons, stepperButtons, settingRows, subPanel } from './lit.js';
 import type { ExerciseSheet } from './exercise.js';
@@ -14,9 +15,9 @@ import type { Category, KeyMode, Priority, Shape, Vary } from '../types.js';
 // with its controls over the sheet (a new exercise's too, as it will be once it's added).
 // Changes go through the sheet (its edit, keysChanged and varyChanged), which shows what follows.
 
-type PanelKey = 'harmony' | 'kind' | 'use' | 'vary' | 'keys' | 'timer' | 'level' | 'priority';
+type PanelKey = 'harmony' | 'kind' | 'use' | 'vary' | 'keys' | 'timer' | 'place' | 'level' | 'priority';
 const PANEL_LABELS: Record<PanelKey, string> = {
-  harmony: 'Chords it goes with', kind: 'Kind', use: 'Use', vary: 'Each session', keys: 'Keys', timer: 'Timer', level: 'How well you know it', priority: 'Priority',
+  harmony: 'Chords it goes with', kind: 'Kind', use: 'Use', vary: 'Each session', keys: 'Keys', timer: 'Timer', place: 'Order in the set', level: 'How well you know it', priority: 'Priority',
 };
 // How it's used (see plan.ts onlyWithTunes): its button, its row's value, and what it means.
 type Use = 'either' | 'own' | 'tunes';
@@ -32,6 +33,7 @@ const patternHint = (kind: Vary['kind']) => (kind === 'chord'
   : 'Numbers are notes of the scale: 1 is the root, and on a 7-note scale 8 is the octave. Tap numbers to change the pattern; the presets fit themselves to scales with more or fewer notes.');
 
 const view = () => store.state.settings.view;
+const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 
 @customElement('ws-exercise-settings')
 export class ExerciseSettings extends View {
@@ -52,6 +54,7 @@ export class ExerciseSettings extends View {
     if (k === 'vary') return !t.fromTune;
     if (k === 'use') return !t.fromTune; // (one that takes a tune's chords is only ever with a tune)
     if (k === 'keys') return !t.fromTune && !t.tunesOnly && t.keyMode !== 'none'; // (No key is a choice in Each session; with a tune, its key)
+    if (k === 'place') return !t.fromTune && !t.tunesOnly && !this.sheet.isNew;
     return true;
   }
   panelValue(k: PanelKey) {
@@ -63,6 +66,7 @@ export class ExerciseSettings extends View {
       case 'vary': return t.keyMode === 'none' ? 'No key' : !t.vary ? 'Key only' : `${t.vary.types.map((id) => typeInfo(t.vary!.kind, id)?.short || id).join(' ')} · ${(SHAPES[t.vary.shape]?.label || '').toLowerCase()}`;
       case 'keys': return `${t.keysPerSession} · ${KEY_MODES[t.keyMode].label.toLowerCase()}${t.keyMode === 'fixed' && t.keys.length ? `: ${t.keys.map((k) => rootName(k)).join(' ')}` : ''}`;
       case 'timer': return t.timer ? `${t.timer} min` : 'None';
+      case 'place': return t.place ? nth(placed().indexOf(t) + 1) : 'Any';
       case 'level': return LEVELS[t.level ?? 0].label;
       case 'priority': return PRIORITIES[(t.priority || 3) - 1].label;
     }
@@ -89,9 +93,17 @@ export class ExerciseSettings extends View {
         <div class="setting"><div><b>Minutes</b><span>0 for no timer</span></div>
           <div class="stepper" id="x-timer-step">${stepperButtons(t.timer ?? 0, (v) => this.sheet.edit({ timer: v }), 0, MAX_MINUTES)}</div></div>
         <p class="fine">Its card in today’s set gets a timer set for this long: tap it to start, or to change the time for today. It rings when it’s done.</p>`;
+      case 'place': return this.placeBody();
       case 'level': return html`<div class="seg four" data-field="level">${segButtons(LEVELS.map((l) => [l.v, l.label] as const), t.level, (v) => this.sheet.edit({ level: v }))}</div>`;
       case 'priority': return html`<div class="seg four" data-field="priority">${segButtons(PRIORITIES.map((p) => [p.v, p.label] as const), t.priority, (v) => this.sheet.edit({ priority: v as Priority }))}</div>`;
     }
+  }
+  // Its place at the start of the set, among the others with one.
+  placeBody() {
+    const t = this.t, all = placed(), at = all.indexOf(t) + 1, places = all.length + (at ? 0 : 1);
+    return html`<div class="chips wrap" id="x-place">${Array.from({ length: places + 1 }, (_, n) => html`<button class="chip ${at === n ? 'on' : ''}" data-place=${n} @click=${() => { this.sheet.edit({ place: n }); this.requestUpdate(); }}>${n ? nth(n) : 'Any'}</button>`)}</div>
+      ${all.length ? html`<ol class="places" id="x-places">${all.map((x) => html`<li>${x === t ? html`<b>${x.name}</b>` : x.name}</li>`)}</ol>` : nothing}
+      <p class="fine">These start the day’s set, in this order, on the days they’re in it. To have it there every day, set it to Always.</p>`;
   }
   // The chords a written exercise goes with (so it can be a warm-up over them in tunes): typed
   // here, or else read from the chord symbols in its notation. As written, like the notes.

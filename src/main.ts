@@ -18,6 +18,8 @@ import { mountTunerPill } from './ui/tuner.js';
 import { openAssistant, closeBeside } from './ui/assistant.js';
 import { rendered, changed } from './ui/wide.js';
 import { mountExTimer } from './ui/extimer.js';
+import { mountDronePill } from './ui/drone.js';
+import { drone } from './drone.js';
 import { exTimer } from './extimer.js';
 import { settleLevels } from './practice.js';
 import { heartbeat, HEARTBEAT_MS } from './practicetime.js';
@@ -93,6 +95,7 @@ loadState().then(
     if (settleLevels()) save();
     render();
     mountExTimer();
+    mountDronePill();
     maybeGreet();
     // A take cut off last time (the app closed while recording, or before it was kept): in a note.
     recoverTakes(addEntry).then((ids) => {
@@ -126,7 +129,7 @@ loadState().then(
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   let hadController = !!navigator.serviceWorker.controller;
   let pendingReload = false;
-  const idle = () => !document.querySelector('#sheet-root.open, #chat-dock.open') && !metronome.state.running && !tuner.state.running && !exTimer.busy && !savingMedia();
+  const idle = () => !document.querySelector('#sheet-root.open, #chat-dock.open') && !metronome.state.running && !tuner.state.running && !drone.on && !exTimer.busy && !savingMedia();
   // Whatever hasn't been written yet is saved first (a reload mid-save would lose it); if it
   // can't be, no reload (it would lose what's only in memory).
   const reload = () => flush().then((saved) => { if (saved) location.reload(); });
