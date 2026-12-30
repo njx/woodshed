@@ -291,7 +291,7 @@ export class NoteSheet extends View {
       if (this.shut) { if (url) URL.revokeObjectURL(url); return; } // (closed meanwhile)
       const slot = this.querySelector<HTMLElement>(`[data-clip="${i}"] .clip-player`);
       if (!slot) return;
-      if (!url) { slot.innerHTML = '<span class="fine">Not on this device (recordings aren’t included in backups).</span>'; return; }
+      if (!url) { slot.innerHTML = '<span class="fine">Not on this device (a backup has recordings only if it’s exported with them).</span>'; return; }
       this.urls.push(url);
       slot.innerHTML = c.kind === 'video' ? `<video src="${url}" controls playsinline preload="metadata"></video>` : `<audio src="${url}" controls preload="metadata"></audio>`;
       playOnSpeaker(slot.querySelector<HTMLMediaElement>('audio, video')!);

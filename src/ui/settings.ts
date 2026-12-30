@@ -1,6 +1,7 @@
+import { makeBackup, readBackup, storeRecordings } from '../backup.js';
 import { store, save, flush, seedState, migrate, SCHEMA_VERSION, keepCopy, listCopies, restoreCopy, type CopyInfo } from '../store.js';
 import { TRANSPOSITIONS, LISTEN_SERVICES } from '../constants.js';
-import { dateStr, niceDate } from '../dates.js';
+import { niceDate } from '../dates.js';
 import { clone } from '../util.js';
 import { loadSeedCharts } from '../charts.js';
 import { mediaStats, fmtSize, strayClips, restoreStrayClips } from '../media.js';
@@ -190,16 +191,17 @@ export class SettingsView extends View {
       <section class="panel">
         <h3 class="section-label">Your data</h3>
         <p class="fine">Everything is stored on this device only. Export a backup now and then — and before switching phones.</p>
-        ${m.count ? html`<p class="fine">Recordings: ${m.count} (${fmtSize(m.bytes)}). They aren’t included in backups — save the ones you want to keep from their diary notes.</p>` : nothing}
+        ${m.count ? html`<p class="fine">Recordings: ${m.count} (${fmtSize(m.bytes)}). A backup has them only if you export it with them.</p>` : nothing}
         ${this.stray.length ? html`
           <div id="stray">
             <p class="fine" id="stray-text">${this.stray.length} recording${this.stray.length > 1 ? 's aren’t' : ' isn’t'} in any note (from a deleted note, or one that didn’t get saved). ${this.stray.length > 1 ? 'They’re' : 'It’s'} kept for 30 days.</p>
             <button class="ghost-btn" id="stray-restore" @click=${(e: Event) => this.restoreStray(e.currentTarget as HTMLButtonElement)}>Restore them as notes</button>
           </div>` : nothing}
         <div class="btn-row">
-          <button class="ghost-btn" id="export" @click=${exportData}>Export backup</button>
-          <label class="ghost-btn file-btn">Import backup<input type="file" id="import" accept="application/json,.json" @change=${importData}></label>
+          <button class="ghost-btn" id="export" @click=${() => exportData()}>Export backup</button>
+          <label class="ghost-btn file-btn">Import backup<input type="file" id="import" accept="application/json,.json,application/x-tar,.tar" @change=${importData}></label>
         </div>
+        ${m.count ? html`<button class="ghost-btn" id="export-all" @click=${() => exportData(true)}>Export with recordings</button>` : nothing}
         ${this.copies.length ? html`
           <div class="field-label">Earlier copies</div>
           <p class="fine">Kept on this device before the data was replaced or upgraded, in case something went wrong.</p>
@@ -278,11 +280,15 @@ async function resetAll() {
   toast('Reset to the original list');
 }
 
-async function exportData() {
+async function exportData(withRecordings = false) {
   await flush();
-  const json = JSON.stringify({ app: 'woodshed', exported: new Date().toISOString(), ...store.state }, null, 1);
-  const name = `woodshed-backup-${dateStr()}.json`;
-  await shareFile(new File([json], name, { type: 'application/json' }), 'Woodshed backup');
+  try {
+    const { file, missing } = await makeBackup(withRecordings);
+    if (missing) toast(`${missing} recording${missing > 1 ? 's aren’t' : ' isn’t'} on this device, so not in the backup`);
+    await shareFile(file, 'Woodshed backup');
+  } catch {
+    toast('Couldn’t read the recordings, so nothing was exported');
+  }
 }
 
 async function importData(e: Event) {
@@ -290,14 +296,16 @@ async function importData(e: Event) {
   (e.target as HTMLInputElement).value = '';
   if (!f) return;
   try {
-    const data = JSON.parse(await f.text()); // (any: checked below, and by migrate)
+    const { data, recordings } = await readBackup(f); // (data: any, checked below, and by migrate)
     const items = data.items || data.tunes; // backups from the first version have "tunes"
     if (!Array.isArray(items) || !Array.isArray(data.log)) throw new Error('not a backup');
     if ((data.version || 1) > SCHEMA_VERSION) return toast('That backup is from a newer Woodshed: close and reopen the app to update it, then restore');
-    if (!confirm(`Replace current data with this backup (${items.length} tunes, ${data.log.length} log entries)?`)) return;
+    if (!confirm(`Replace current data with this backup (${items.length} tunes, ${data.log.length} log entries${recordings.length ? `, ${recordings.length} recording${recordings.length > 1 ? 's' : ''}` : ''})?`)) return;
     delete data.app;
     delete data.exported;
-    // Recordings aren't in backups, and clips nothing refers to are deleted at startup: keep the
+    if (recordings.length) toast('Bringing in the recordings…');
+    try { await storeRecordings(recordings); } catch { return toast('Couldn’t store the recordings (is the phone full?). Nothing was changed'); }
+    // The backup may not have the recordings here, and clips nothing refers to are deleted at startup: keep the
     // notes that hold this phone's recordings unless the backup has them too.
     const backupIds = new Set((data.diary || []).map((e: any) => e?.id)); // (the backup's notes, unchecked)
     const keep = store.state.diary.filter((e) => e.media?.length && !backupIds.has(e.id));
@@ -309,7 +317,7 @@ async function importData(e: Event) {
     cmd.invalidateUndo();
     render();
     toast(keep.length ? `Backup restored — kept ${keep.length} note${keep.length > 1 ? 's' : ''} with recordings` : 'Backup restored');
-  } catch {
-    toast('That file doesn’t look like a Woodshed backup');
+  } catch (err) {
+    toast((err as Error).message === 'incomplete' ? 'That backup isn’t all there: try exporting it again' : 'That file doesn’t look like a Woodshed backup');
   }
 }

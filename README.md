@@ -507,8 +507,8 @@ diary note: audio plays right from the list, and the note shows players for each
   play-and-record while the recorder is open). With earbuds in, the click stays in your ears; the
   recorder offers a **Mic** choice when there's more than one, and starts with the phone's own mic
   (better for an instrument than an earbud's), remembering what you pick.
-- Recordings are stored on the device (in IndexedDB) and are **not** part of the JSON backup —
-  they're too big. Save the ones you want to keep. Settings shows how much space they use.
+- Recordings are stored on the device (in IndexedDB), and are in a backup only if it's exported with them.
+  Each can be saved on its own too. Settings shows how much space they use.
 - A take is saved as it's recorded, a second at a time, so a long one isn't held in memory, and
   one cut off (the phone closing the app, or the app closed before you kept it) is put in a
   "Recovered recording" note the next time the app opens.
@@ -541,7 +541,8 @@ of album track lists checked online.
   edits for tunes that are often called in more than one key.
 - All your data (edits, practice log, settings) is stored in IndexedDB on your device. Data saved
   by the first version (in `localStorage`) is picked up automatically. Use **Settings → Export
-  backup** now and then, and before switching phones.
+  backup** now and then, and before switching phones. **Export with recordings** (`src/backup.ts`) makes a
+  bigger one, a tar archive with the recordings as audio files beside the data; Import takes either.
 - Saved and imported data is checked on every load (`src/validate.ts`): fields get the types the
   app expects, and unsafe ids or values are replaced. If saved data can't be read, the app says so
   and offers to retry rather than starting over.
@@ -615,6 +616,7 @@ Layout:
 - `src/abc.ts`: building notation (ABC), note lengths, transposition
 - `src/diary.ts`: practice notes and flagged to-dos
 - `src/media.ts`: recorded clips (formats, storage, cleanup)
+- `src/backup.ts`: backups, with the recordings or without
 - `src/links.ts`: your links on tunes and exercises
 - `src/listen.ts`, `src/data/`: recordings and search links; the seed tunes and exercises
 - `src/ui/wide.ts`, and the end of `styles.css`: the layout on a wide screen (`isWide()` in `shell.ts`)

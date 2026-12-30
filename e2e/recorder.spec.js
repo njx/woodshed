@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from './app.js';
 
 async function record(page, ms) {
@@ -340,4 +341,46 @@ test('the mic test opens the mic each way, and says what it got @narrow', async 
   await page.click('#mt-go');
   await expect(page.locator('#mt-info')).toHaveCount(0);
   await ui.expectNoSideScroll();
+});
+
+test('moving to a new phone: a backup with the recordings brings them all over, and they play @narrow', async ({ page, ui }) => {
+  const asked = [];
+  page.on('dialog', (d) => { asked.push(d.message()); d.accept(); });
+  await ui.start();
+  await ui.tab('settings');
+  await expect(page.locator('#export-all')).toHaveCount(0); // (no recordings yet)
+  await ui.tab('today');
+  await page.click('#today-rec');
+  await record(page, 1200);
+  await page.fill('#rec-text', 'Bridge of Solar, slow');
+  await page.click('#rec-keep');
+  await expect(page.locator('#toast')).toContainText('Recording saved');
+  const [{ media: [clip] }] = (await ui.saved()).state.diary;
+  await ui.tab('settings');
+  await expect(page.locator('#export-all')).toHaveText('Export with recordings');
+  await ui.expectNoSideScroll();
+  const download = page.waitForEvent('download');
+  await page.click('#export-all');
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/-with-recordings\.tar$/);
+  const buffer = readFileSync(await file.path());
+
+  // The new phone: nothing on it.
+  await page.goto('./manifest.webmanifest');
+  await page.evaluate(() => new Promise((done) => { localStorage.clear(); indexedDB.deleteDatabase('woodshed').onsuccess = done; }));
+  await ui.start();
+  expect(await ui.saved().then((s) => s.clipIds)).toEqual([]);
+  await ui.tab('settings');
+  // One that didn't all arrive changes nothing.
+  await page.setInputFiles('#import', { name: 'b.tar', mimeType: 'application/x-tar', buffer: buffer.subarray(0, buffer.length - 3000) });
+  await expect(page.locator('#toast')).toContainText('isn’t all there');
+  expect((await ui.saved()).state.diary).toEqual([]);
+  await page.setInputFiles('#import', { name: 'b.tar', mimeType: 'application/x-tar', buffer });
+  await expect(page.locator('#toast')).toContainText('Backup restored');
+  expect(asked.at(-1)).toContain('1 recording)');
+  await expect.poll(async () => (await ui.saved()).clipIds).toEqual([clip.id]);
+  await ui.tab('diary');
+  const pill = page.locator('.clip-pill.audio').first();
+  await pill.click();
+  await expect(pill).toHaveClass(/playing/);
 });
