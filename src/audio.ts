@@ -22,13 +22,16 @@ export interface Audio {
 
 let ctx: AudioContext | null = null;
 let holders = 0;
+let ran = false; // this one has run: it can again without a tap
 const resets = new Set<(ctx: AudioContext) => void>();
 
 function make(): AudioContext {
   const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!Ctx) throw new Error('no audio');
   const c = new Ctx();
+  ran = false;
   c.onstatechange = () => {
+    if (c === ctx && c.state === 'running') ran = true;
     if (c === ctx && holders && c.state !== 'running' && (c.state as string) !== 'closed') c.resume().catch(() => {});
   };
   return c;
@@ -64,6 +67,17 @@ export function acquireAudio(session?: 'playback' | 'record'): Audio {
       if (--holders === 0) ctx?.suspend().catch(() => {});
     },
   };
+}
+
+/** Whether sound can start later on, without a tap. */
+export const audioRan = (): boolean => !!ctx && ran;
+/** For the mic's log. */
+export const audioState = (): string => (ctx ? `${ctx.state}${holders ? ', in use' : ''}` : 'none');
+/** Lets go of the context, if nothing's using it: the next to need one gets a new one. */
+export function dropAudio(): void {
+  if (!ctx || holders) return;
+  ctx.close().catch(() => {});
+  ctx = null;
 }
 
 /** The shared context's clock, if there is one (for showing what's playing). */

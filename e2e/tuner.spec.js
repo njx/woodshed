@@ -114,6 +114,11 @@ test('long tones: with tracking on, each held note is saved, and its chart shows
   await page.click('#t-hist [data-by="steady"]');
   await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · average steadiness each day', bars: [expect.stringMatching(/^(7[89]|8[0-8])\*$/)] });
   await page.screenshot({ path: test.info().outputPath('long-tones-steadiness.png') });
+  expect(await page.locator('.t-hist-top .chips').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true); // (all four fit)
+  await page.click('#t-hist [data-by="wobble"]');
+  await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · average wobble each day', bars: [expect.stringMatching(/^[0-4]\*$/)] });
+  await page.click('#t-hist [data-by="drift"]');
+  await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · average drift each day', bars: [expect.stringMatching(/^[+−]?[0-9]\*$/)] });
   await page.click('#t-hist [data-by="length"]');
   await ui.expectNoSideScroll();
   await page.screenshot({ path: test.info().outputPath('long-tones.png') });

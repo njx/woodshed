@@ -37,9 +37,18 @@ export function openLongTones(opts: { back?: () => void } = {}) {
   tuner.setTracking(true);
 }
 
-interface Reading { note: TemplateResult; cents: string; hz: string; good: boolean; near: boolean }
+interface Reading { note: TemplateResult; cents: string; hz: string; good: boolean; off: 'sharp' | 'flat' }
 // The note's length so far (sounding), or the last note's, named as written; and how steady it is.
 interface Length { label: string; secs: string; steady: string }
+// What the long-tone chart can show for each day. The scores go to 100; the cents to the most there's been
+// (at least `least`, so a cent or two doesn't fill it).
+type HistBy = 'length' | 'steady' | 'drift' | 'wobble';
+const HIST: Record<HistBy, { label: string; each: string; value: (d: ToneDay) => number | null; fmt: (v: number) => string; bar: (v: number) => string; top?: number; least?: number }> = {
+  length: { label: 'Length', each: 'longest', value: (d) => d.ms / 1000, fmt: (v) => `${v.toFixed(1)} s`, bar: (v) => v.toFixed(1) },
+  steady: { label: 'Steadiness', each: 'average steadiness', value: (d) => d.steady, fmt: String, bar: String, top: 100 },
+  drift: { label: 'Drift', each: 'average drift', value: (d) => d.drift, fmt: (v) => cents(v), bar: (v) => cents(v).replace('¢', ''), least: 20 },
+  wobble: { label: 'Wobble', each: 'average wobble', value: (d) => d.wobble, fmt: (v) => `±${v}¢`, bar: String, least: 20 },
+};
 const STEADY_MS = 1000; // a note's steadiness is shown once it's lasted this long
 
 // How steady a note is, in words: in cents, its average (+ sharp), drift, and wobble.
@@ -54,7 +63,7 @@ export class TunerSheet extends View {
   @state() heard = false; // anything yet
   @state() error = false; // no microphone
   @state() tracking = false; // saving long tones
-  @state() histBy: 'length' | 'steady' = 'length'; // what the long-tone chart shows
+  @state() histBy: HistBy = 'length'; // what the long-tone chart shows
   mini = false;
   private raf: number | null = null;
   private unsub: (() => void) | null = null;
@@ -102,7 +111,7 @@ export class TunerSheet extends View {
     return html`
       <div class="row-label tuner-head"><p class="eyebrow">Tuner${view !== 'c' ? ` · ${TRANSPOSITIONS[view].label}` : ''}</p>
         <button class="link-btn" id="t-mini" @click=${() => this.toMini()}>${raw(ICON.tuner)}Mini tuner</button></div>
-      <div class="tuner-dial ${r ? 'live' : ''} ${r?.good ? 'good' : ''} ${r?.near ? 'near' : ''}" id="t-dial">
+      <div class="tuner-dial ${r ? 'live' : ''} ${!r ? '' : r.good ? 'good' : r.off}" id="t-dial">
         <svg viewBox="-100 -100 200 200" aria-hidden="true">
           <circle class="t-ring" r="88"/>
           ${ticks()}
@@ -151,7 +160,7 @@ export class TunerSheet extends View {
       cents: Math.abs(c) <= IN_TUNE ? 'In tune' : `${c > 0 ? '+' : '−'}${Math.abs(c)} cents ${c > 0 ? 'sharp' : 'flat'}`,
       hz: `${last.hz.toFixed(1)} Hz`,
       good: Math.abs(last.cents) <= IN_TUNE,
-      near: Math.abs(last.cents) > IN_TUNE && Math.abs(last.cents) <= 15,
+      off: last.cents > 0 ? 'sharp' : 'flat',
     };
   }
 
@@ -165,27 +174,27 @@ export class TunerSheet extends View {
     const today = dateStr();
     const all = toneDays(store.state.longTones, midi, addDays(today, -89));
     if (!all.length) return html`<p class="fine t-hist-none" id="t-hist">No long tones on ${name} yet: hold it for ${min} or more.</p>`;
-    const by = this.histBy;
-    const value = (d: ToneDay) => (by === 'length' ? d.ms / 1000 : d.steady);
+    const by = this.histBy, { value, fmt, bar, each, top: most, least = 0 } = HIST[by];
     const days = all.filter((d) => value(d) != null).slice(-HISTORY_DAYS);
-    const fmt = (v: number) => (by === 'length' ? `${v.toFixed(1)} s` : `${v}`);
-    const top = by === 'length' ? Math.max(...days.map((d) => d.ms / 1000)) : 100;
+    const top = most ?? Math.max(least, ...days.map((d) => Math.abs(value(d)!)));
     const now = days.at(-1)?.date === today ? days.at(-1)! : null;
-    const before = Math.max(0, ...days.filter((d) => d !== now).map((d) => value(d)!));
+    const past = days.filter((d) => d !== now).map((d) => value(d)!);
+    // (The best before: for drift and wobble, the least.)
+    const before = !past.length ? null : by === 'length' || by === 'steady' ? Math.max(...past) : past.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
     let month = -1;
-    const chip = (b: 'length' | 'steady', label: string) => html`<button class="chip ${by === b ? 'on' : ''}" data-by=${b} @click=${() => { this.histBy = b; }}>${label}</button>`;
+    const chips = (Object.keys(HIST) as HistBy[]).map((b) => html`<button class="chip ${by === b ? 'on' : ''}" data-by=${b} @click=${() => { this.histBy = b; }}>${HIST[b].label}</button>`);
     return html`<div class="t-hist" id="t-hist">
-      <div class="t-hist-top"><p class="t-hist-head"><b>${name}</b> · ${by === 'length' ? 'longest' : 'average steadiness'} each day</p>
-        <div class="chips">${chip('length', 'Length')}${chip('steady', 'Steadiness')}</div></div>
+      <div class="t-hist-top"><p class="t-hist-head"><b>${name}</b> · ${each} each day</p>
+        <div class="chips">${chips}</div></div>
       ${days.length ? html`
-        ${now && before ? html`<p class="t-hist-vs">Today ${fmt(value(now)!)} · before ${fmt(before)}</p>` : nothing}
-        <div class="t-bars" role="img" aria-label=${`${name} long tones, ${by === 'length' ? 'longest' : 'average steadiness'} each day: ${days.map((d) => `${d === now ? 'today' : d.date} ${fmt(value(d)!)}`).join(', ')}`}>${days.map((d) => {
+        ${now && before != null ? html`<p class="t-hist-vs">Today ${fmt(value(now)!)} · ${by === 'length' || by === 'steady' ? 'before' : 'least before'} ${fmt(before)}</p>` : nothing}
+        <div class="t-bars" role="img" aria-label=${`${name} long tones, ${each} each day: ${days.map((d) => `${d === now ? 'today' : d.date} ${fmt(value(d)!)}`).join(', ')}`}>${days.map((d) => {
           const date = parseDate(d.date);
           const newMonth = date.getMonth() !== month;
           month = date.getMonth();
           const v = value(d)!;
-          return html`<div class="t-bar ${d === now ? 'today' : ''}" data-date=${d.date}>
-            <div class="t-bar-fill"><span class="t-bar-v">${by === 'length' ? v.toFixed(1) : v}</span><i style="height: ${Math.max(3, (v / top) * 82).toFixed(1)}%"></i></div>
+          return html`<div class="t-bar ${d === now ? 'today' : ''} ${by === 'drift' ? (v < 0 ? 'flat' : 'sharp') : ''}" data-date=${d.date}>
+            <div class="t-bar-fill"><span class="t-bar-v">${bar(v)}</span><i style="height: ${Math.max(3, (Math.abs(v) / top) * 82).toFixed(1)}%"></i></div>
             <span class="t-bar-d">${d === now ? 'Today' : date.getDate()}<small>${newMonth && d !== now ? date.toLocaleDateString('en', { month: 'short' }) : ''}</small></span></div>`;
         })}</div>` : html`<p class="fine">No steadiness for ${name} yet: it’s measured on long tones from now on.</p>`}
       ${this.tries(midi, today)}
@@ -250,7 +259,7 @@ export class TunerSheet extends View {
       }
       if (prev) {
         const good = Math.abs(p.cents) <= IN_TUNE;
-        g.strokeStyle = css.getPropertyValue(good ? '--t-good' : '--t-line');
+        g.strokeStyle = css.getPropertyValue(good ? '--t-good' : p.cents > 0 ? '--sharp' : '--flat');
         g.beginPath(); g.moveTo(x(prev.t), y(prev.cents!)); g.lineTo(x(p.t), y(p.cents)); g.stroke();
       }
       prev = p;
@@ -290,7 +299,7 @@ export class TunerPill extends View {
     pill.querySelector<HTMLElement>('.tp-dot')!.style.left = `${50 + this.shown}%`;
     pill.classList.toggle('live', !!live);
     pill.classList.toggle('good', !!live && Math.abs(last.cents) <= IN_TUNE);
-    pill.classList.toggle('near', !!live && Math.abs(last.cents) > IN_TUNE && Math.abs(last.cents) <= 15);
+    pill.classList.toggle('flat', !!live && last.cents < -IN_TUNE);
     this.raf = requestAnimationFrame(() => this.tick());
   }
   render() {

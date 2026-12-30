@@ -61,3 +61,13 @@ test('a page that comes up without its styles gets the app’s files afresh, onc
   await expect.poll(styled).toBe('64px');
   expect(tries).toBe(2);
 });
+
+test('data saved by a newer version isn’t opened by an older one: it says so, and leaves it alone', async ({ page, ui, pageErrors }) => {
+  pageErrors.allow(/Could not load saved data|newer/);
+  await ui.start();
+  await ui.editSavedClosed((s) => { s.version += 1; s.somethingNew = [1]; });
+  await expect(page.locator('.load-error')).toContainText('saved by a newer version of Woodshed');
+  await page.waitForTimeout(600);
+  await page.goto('./manifest.webmanifest');
+  expect((await ui.saved()).state.somethingNew).toEqual([1]);
+});

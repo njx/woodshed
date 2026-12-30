@@ -1,5 +1,6 @@
 import { store } from '../store.js';
 import { handoff } from '../assistant/memory.js';
+import { micReport } from './miclog.js';
 import { dateStr } from '../dates.js';
 import { ICON, perform, render } from './shell.js';
 import * as cmd from '../commands/index.js';
@@ -46,7 +47,7 @@ export class MemorySheet extends View {
       </section>
       ${memory.length || assistantWishes.length ? html`
         <button class="ghost-btn" id="handoff" @click=${() => this.share()}>${raw(ICON.share)}<span>Share with Claude Code</span></button>
-        <p class="fine">Both lists as one file: save it to iCloud Drive or send it to your Mac, and Claude Code can read it there.</p>` : nothing}`;
+        <p class="fine">Both lists as one file, with a log of how the mic has done (not what you said): save it to iCloud Drive or send it to your Mac, and Claude Code can read it there.</p>` : nothing}`;
   }
   edit(memory: string, text: string) {
     if (text.trim()) perform(cmd.updateMemory, { memory, text });
@@ -59,6 +60,6 @@ export class MemorySheet extends View {
     this.requestUpdate();
   }
   share() {
-    return shareFile(new File([handoff()], `woodshed-notes-${dateStr()}.md`, { type: 'text/markdown' }), 'Woodshed notes');
+    return shareFile(new File([handoff() + micReport()], `woodshed-notes-${dateStr()}.md`, { type: 'text/markdown' }), 'Woodshed notes');
   }
 }

@@ -348,7 +348,7 @@ export class AssistantSheet extends View {
     this.finishing = false;
     if (this.gone || !listened) return;
     if (this.input.value.trim()) this.submit(this.input.value, true);
-    else toast('Didn’t catch that — tap the mic to try again');
+    else toast(this.dictation.problem);
   }
   toggleAloud() {
     aloud = !aloud;

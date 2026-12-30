@@ -314,6 +314,7 @@ declare global {
     continuous: boolean;
     interimResults: boolean;
     lang: string;
+    onspeechstart: (() => void) | null;
     onresult: ((ev: SpeechRecognitionEvent) => void) | null;
     onerror: ((ev: SpeechRecognitionErrorEvent) => void) | null;
     onend: ((ev: Event) => void) | null;

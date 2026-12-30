@@ -108,10 +108,11 @@ loadState().then(
   (err) => {
     // Don't start over from the seed list: the saved data is probably still there.
     console.error('Could not load saved data', err);
+    const newer = (err as Error)?.message === 'newer';
     $('#view').innerHTML = `
       <div class="load-error">
         <h2>Couldn’t open your practice data</h2>
-        <p>Your saved data couldn’t be read just now. It’s usually still there — try again.</p>
+        <p>${newer ? 'It was saved by a newer version of Woodshed than this one. It’s all still there: update the app, or close and reopen it.' : 'Your saved data couldn’t be read just now. It’s usually still there — try again.'}</p>
         <button class="primary-btn">Try again</button>
       </div>`;
     $('.load-error button').onclick = () => location.reload();

@@ -352,3 +352,53 @@ test('the mic is in the middle of its corner, whatever its size @narrow', async 
     expect(Math.abs(corner.width - Math.hypot(x, y) - x)).toBeLessThan(1);
   }
 });
+
+test('when the mic stops hearing: the next try starts fresh, it says what’s wrong, and it’s in the file for Claude Code', async ({ page, ui }) => {
+  await page.addInitScript(() => {
+    // (Its audio session, as on an iPhone; and the file, when it's shared.)
+    Object.defineProperty(navigator, 'audioSession', { value: { type: 'playback' } });
+    navigator.canShare = () => true;
+    navigator.share = async ({ files }) => { window.shared = await files[0].text(); };
+  });
+  await fakeVoice(page);
+  await mockReply(page, 'Try Solar.');
+  await start(page, ui);
+  const session = () => page.evaluate(() => navigator.audioSession.type);
+  const deaf = async () => { await mic(page).click(); await page.waitForTimeout(1600); };
+  await page.click('#talk');
+  await page.waitForTimeout(1600);
+  expect(await session()).toBe('playback'); // (left as it is, while it works)
+  await mic(page).click();
+  await expect(page.locator('#toast')).toContainText('Didn’t catch that');
+  await deaf();
+  expect(await session()).toBe('play-and-record');
+  await mic(page).click();
+  await expect(page.locator('#toast')).toContainText('The mic’s been reset');
+  expect(await session()).toBe('auto');
+  // The speech service fails as it's sent.
+  await deaf();
+  await page.evaluate(() => { window.SpeechRecognition.prototype.stop = function () { this.onerror?.({ error: 'network' }); }; });
+  await mic(page).click();
+  await expect(page.locator('#toast')).toContainText('speech service didn’t answer');
+  // One that hears puts it back to normal.
+  await deaf();
+  await page.evaluate(() => { window.SpeechRecognition.prototype.stop = function () { this.end(); }; window.hear('my secret plan'); });
+  await mic(page).click();
+  await expect(page.locator('.msg.user')).toHaveText('my secret plan');
+  await expect(mic(page)).toBeEnabled();
+  await mic(page).click();
+  await page.waitForTimeout(100);
+  expect(await session()).toBe('auto');
+  await ui.backdrop();
+  await ui.tab('settings');
+  await page.click('[data-open="memory"]');
+  await page.locator('#memory-new').fill('A note');
+  await page.locator('#memory-new').blur();
+  await page.click('#handoff');
+  await expect.poll(() => page.evaluate(() => window.shared)).toContain('How the mic has done lately');
+  const log = (await page.evaluate(() => window.shared)).split('\n').filter((l) => /^- .*session/.test(l));
+  expect(log.map((l) => /Z: ([\w ]+?(?: \(\w+\))?) after/.exec(l)[1])).toEqual(['nothing', 'nothing', 'error (network)', 'heard', 'nothing']);
+  expect(log[0]).toContain('session playback');
+  expect(log[1]).toContain('mic reset first');
+  expect(log.join()).not.toContain('secret');
+});

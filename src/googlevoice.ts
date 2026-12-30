@@ -1,4 +1,4 @@
-import { acquireAudio, onAudioReset, type Audio } from './audio.js';
+import { acquireAudio, audioRan, onAudioReset, type Audio } from './audio.js';
 import { getVoiceKey, hasVoiceKey } from './assistant/key.js';
 
 // Google's voices (Cloud Text-to-Speech, Chirp 3 HD), for reading the assistant's replies with more
@@ -110,8 +110,12 @@ export function pieces(text: string): string[] {
   return out;
 }
 
-/** Call from a tap: sound that comes later (when a reply arrives) is only let start after one. */
+/**
+ * Call from a tap: sound that comes later (when a reply arrives) is only let start after one. Once will do:
+ * the tap that sends what was said is just as the last words come in, which starting audio could cut off.
+ */
 export function wakeAudio(): void {
+  if (audioRan()) return;
   try { const a = acquireAudio(); setTimeout(a.release, 1000); } catch { /* no audio */ }
 }
 

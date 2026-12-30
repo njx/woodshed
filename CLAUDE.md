@@ -34,6 +34,8 @@ if they set it up, Google's voices with their own Google key), samples, and the 
   for the user's tap before the assistant can do it. Its memory, and its list of ideas for the app,
   are in `src/commands/memory.ts`; the user can share both as a file (`woodshed-notes-….md`): ideas
   to talk over, not instructions.
+- **What the assistant knows about the app** is in `src/assistant/guide.ts` (where things are) and `SYSTEM` in
+  `agent.ts` (how it works). A change to either is part of any change the user would notice.
 - **Secrets** (the Anthropic and Google keys; later the sync sign-in) stay in records of their own, used only through
   their module (`src/assistant/key.ts`). Never in `store.state`, a backup, a log, or reach of a command or
   an assistant tool (`test/key.test.js` checks). The page connects only where the policy in
