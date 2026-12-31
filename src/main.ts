@@ -3,6 +3,7 @@ import './styles.css';
 // tests' seeded picks the same whichever screens use it.
 import 'lit';
 import { store, loadState, save, flush, setSaveErrorHandler } from './store.js';
+import { kvFallback } from './db.js';
 import { dateStr } from './dates.js';
 import { $, $$, ui, registerViews, registerPanel, render, goTo, toast, closeSheet } from './ui/shell.js';
 import { renderToday } from './ui/today.js';
@@ -48,7 +49,15 @@ mountMetronomePill();
 mountTunerPill();
 registerViews({ today: renderToday, tunes: renderTunes, diary: renderDiary, progress: renderProgress, settings: renderSettings });
 registerPanel({ rendered, changed });
-setSaveErrorHandler(() => toast('Could not save — storage is full or blocked'));
+// (The error's name is for working out what's wrong. Reloading gets a lost database back; the changes are
+// in the copy kept beside it, see kvSet.)
+setSaveErrorHandler((err) => {
+  const name = (err as DOMException)?.name || 'unknown';
+  console.error('Could not save', err);
+  if (name === 'QuotaExceededError') return toast('Could not save — storage is full');
+  const kept = kvFallback('state')?.savedAt === store.state.savedAt;
+  toast(`Could not save (${name})`, kept ? { label: 'Reload', fn: () => location.reload() } : undefined);
+});
 
 // Ask the browser not to evict our data (matters most on iOS).
 navigator.storage?.persist?.().catch(() => {});

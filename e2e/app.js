@@ -131,6 +131,7 @@ function helpers(page) {
     // The same, with the app closed while it's changed (so it can't save over the change as it
     // goes), then opened again.
     async editSavedClosed(fn) {
+      await page.waitForTimeout(400); // the day's set, just picked, saved (it's saved 250 ms later)
       await page.goto('./manifest.webmanifest'); // (the same origin, without the app)
       await page.waitForTimeout(300); // its last save, as it closed
       await ui.editSaved(fn);

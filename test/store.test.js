@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
-import { describe, it, expect, beforeEach } from 'vitest';
-import { store, loadState, migrate, seedState, flush, SCHEMA_VERSION, keepCopy, listCopies, restoreCopy } from '../src/store.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { store, loadState, migrate, seedState, flush, setSaveErrorHandler, SCHEMA_VERSION, keepCopy, listCopies, restoreCopy } from '../src/store.js';
 import { kvGet, _resetDb } from '../src/db.js';
 
 const v1 = () => ({
@@ -132,6 +132,59 @@ describe('loading and saving', () => {
     store.state = null;
     await loadState();
     expect(store.state.items[0].notes).toBe('check the bridge');
+  });
+});
+
+describe('a save that’s cut off', () => {
+  // iOS going to the background: the next n transactions that write are aborted.
+  const { transaction } = IDBDatabase.prototype;
+  const cutOff = (n) => {
+    IDBDatabase.prototype.transaction = function (store, mode) {
+      const t = transaction.call(this, store, mode);
+      if (mode === 'readwrite' && n-- > 0) queueMicrotask(() => t.abort());
+      return t;
+    };
+  };
+  const errors = [];
+  beforeEach(async () => {
+    await loadState();
+    errors.length = 0;
+    setSaveErrorHandler((e) => errors.push(e.name));
+  });
+  afterEach(() => { IDBDatabase.prototype.transaction = transaction; setSaveErrorHandler(() => {}); });
+
+  it('is tried again, without an error', async () => {
+    store.state.items[0].notes = 'cut off twice';
+    cutOff(2);
+    expect(await flush()).toBe(true);
+    expect(errors).toEqual([]);
+    expect((await kvGet('state')).items[0].notes).toBe('cut off twice');
+    expect(localStorage.getItem('woodshed.kv.state')).toBe(null);
+  });
+  it('doesn’t put back older data when something newer was saved meanwhile', async () => {
+    const older = store.state;
+    cutOff(2);
+    const first = flush();
+    store.state = { ...older, items: [{ ...older.items[0], notes: 'newer' }] };
+    await flush();
+    await first;
+    expect((await kvGet('state')).items[0].notes).toBe('newer');
+  });
+  it('says so if it keeps failing, with the data kept in localStorage and picked up next time', async () => {
+    store.state.items[0].notes = 'only just kept';
+    cutOff(Infinity);
+    expect(await flush()).toBe(false);
+    expect(errors).toEqual(['AbortError']);
+    IDBDatabase.prototype.transaction = transaction;
+    store.state = null;
+    await loadState();
+    expect(store.state.items[0].notes).toBe('only just kept');
+  });
+  it('isn’t tried again when storage is full', async () => {
+    let tries = 0;
+    IDBDatabase.prototype.transaction = () => { tries++; throw new DOMException('full', 'QuotaExceededError'); };
+    expect(await flush()).toBe(false);
+    expect([tries, ...errors]).toEqual([1, 'QuotaExceededError']);
   });
 });
 
