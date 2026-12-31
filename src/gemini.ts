@@ -65,10 +65,10 @@ export function likelyNames(most = 80): string[] {
   return [...new Set(ids.map((id) => name.get(id)).filter((n): n is string => !!n))].slice(0, most);
 }
 
-/** The recording as sound to send, one channel at RATE: null if nothing was said. */
-export async function heardIn(recording: Blob): Promise<Float32Array | null> {
+/** The recording as sound to send, one channel at RATE, from so far in (ms): null if nothing was said. */
+export async function heardIn(recording: Blob, from = 0): Promise<Float32Array | null> {
   const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await recording.arrayBuffer());
-  const x = sound.getChannelData(0);
+  const x = sound.getChannelData(0).subarray(Math.max(0, Math.round((from / 1000) * RATE)));
   let peak = 0;
   for (const v of x) peak = Math.max(peak, Math.abs(v));
   if (peak < QUIET) return null;

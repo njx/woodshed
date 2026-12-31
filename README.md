@@ -426,6 +426,12 @@ they're sent. The recording goes to Google, with the names of tunes you've playe
 isn't kept. If Google can't be reached, it's still there to try again. About half a cent a minute. Dictating a
 note uses the phone's either way.
 
+**Hands-free:** with Gemini listening, there's a **Hands-free** switch over the chat's text box. With it on, tap the
+mic once and just talk: it sends what you said when you stop, reads the reply, and listens again
+(`src/ui/handsfree.ts`, and `src/turns.ts` for when a turn's over). Tap the mic to send at once, or to interrupt a
+reply. It ends when you tap **End**, say "that's all", start playing (a held note isn't speech), type, close the
+chat, or say nothing for half a minute. The mic stays open for all of it, but is off while the assistant talks.
+
 **A better voice:** Settings → Assistant → **Voice** can read replies with one of Google's instead (Cloud
 Text-to-Speech, `src/googlevoice.ts`), with a Google key of your own; the steps are there. There are
 calmer and brighter voices, and a pace. It's kept like

@@ -9,6 +9,7 @@ import { fmtCost, getUsage, summarize } from '../assistant/cost.js';
 import { canUndo, undo as undoChanges, CommandError, type UndoEntry } from '../commands/index.js';
 import { Dictation, canDictate } from './dictation.js';
 import { Listening, canListen } from './listen.js';
+import { HandsFree } from './handsfree.js';
 import { Speech, canSpeak, primeSpeech } from '../voice.js';
 import { metronome } from '../metronome.js';
 import { drone } from '../drone.js';
@@ -100,6 +101,13 @@ const ALOUD_KEY = 'woodshed.aloud';
 let aloud = true;
 try { aloud = localStorage.getItem(ALOUD_KEY) !== 'off'; } catch { /* (on) */ }
 
+// Whether tapping the mic starts a hands-free chat (see converse): remembered on this device.
+const HANDS_KEY = 'woodshed.handsfree';
+let handsFree = false;
+try { handsFree = localStorage.getItem(HANDS_KEY) === 'on'; } catch { /* (off) */ }
+// Said on its own, it ends one.
+const FAREWELL = /^(ok(ay)?,? )?(stop|stop listening|that[’']?s (all|it)( for now)?|never ?mind|good ?bye|bye|(no,? )?(thanks|thank you)(,? that[’']?s (all|it))?|i[’']?m done)[.!]?$/i;
+
 getApiKey().catch(() => {}); // (so hasKey knows by the first tap)
 getVoiceKey().catch(() => {});
 getListenKey().catch(() => {});
@@ -156,7 +164,8 @@ export function closeBeside(): boolean {
 }
 
 // Typed, or said: a tap on the mic listens, the next sends what was heard, and the reply is read
-// aloud. It only listens between those two taps.
+// aloud. It only listens between those two taps; or, hands-free, from the first tap until it's ended, one
+// turn after another: it sends what's said once they stop talking, and listens again after the reply.
 
 @customElement('ws-assistant')
 export class AssistantSheet extends View {
@@ -175,10 +184,13 @@ export class AssistantSheet extends View {
     const field = () => this.input, changed = (on: boolean) => { this.listening = on; }, heard = () => this.fit();
     return canListen() ? new Listening(field, changed, heard) : new Dictation(field, changed, heard, true);
   }
-  private speech = new Speech(() => this.requestUpdate(), () => toast('Couldn’t read that aloud — tap Listen under the reply'),
+  @state() private hands: HandsFree | null = null; // a hands-free chat going on
+  private blanks = 0; // turns in a row it made nothing of
+  private nextTimer: ReturnType<typeof setTimeout> | undefined;
+  private speech = new Speech(() => { this.requestUpdate(); this.next(); }, () => toast('Couldn’t read that aloud — tap Listen under the reply'),
     (why) => { if (!this.told) toast(`Using the phone’s voice: ${why}`); this.told = true; });
   private told = false; // (that Google's voice isn't working: said once)
-  private onHide = () => { if (document.visibilityState === 'hidden') { this.dictation.stop(); this.speech.stop(); } };
+  private onHide = () => { if (document.visibilityState === 'hidden') { this.endHands(); this.dictation.stop(); this.speech.stop(); } };
 
   get input() { return this.querySelector<HTMLTextAreaElement>('#chat-text')!; }
   connectedCallback() {
@@ -194,6 +206,7 @@ export class AssistantSheet extends View {
   closed() {
     this.gone = true;
     this.controller?.abort();
+    this.endHands();
     this.dictation.stop();
     this.speech.stop();
     render();
@@ -230,9 +243,9 @@ export class AssistantSheet extends View {
             </div>`}</div>
         <form class="chat-input" id="chat-form" @submit=${(e: Event) => { e.preventDefault(); if (this.busy) this.halt(); else if (this.listening) this.talk(); else this.submit(this.input.value); }}>
           ${this.voiceStatus()}
-          <textarea id="chat-text" rows="1" placeholder="Ask about your practice…" enterkeyhint="send" @pointerdown=${() => this.dictation.stop()} @input=${() => { this.dictation.stop(); this.fit(); }}
+          <textarea id="chat-text" rows="1" placeholder="Ask about your practice…" enterkeyhint="send" @pointerdown=${() => this.typing()} @input=${() => { this.typing(); this.fit(); }}
             @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.querySelector<HTMLFormElement>('#chat-form')!.requestSubmit(); } }}></textarea>
-          ${canTalk() ? html`<button type="button" class="chat-mic ${this.listening ? 'on' : ''}" id="chat-mic" aria-label=${this.listening ? 'Send what I said' : 'Talk'} ?disabled=${this.busy} @click=${() => this.talk()}>${raw(this.listening ? ICON.send : ICON.mic)}</button>` : nothing}
+          ${canTalk() ? html`<button type="button" class="chat-mic ${this.listening ? 'on' : ''}" id="chat-mic" aria-label=${this.listening ? 'Send what I said' : this.hands ? 'Interrupt, and talk' : 'Talk'} ?disabled=${this.busy} @click=${() => this.talk()}>${raw(this.listening ? ICON.send : ICON.mic)}</button>` : nothing}
           <button type="submit" class="chat-send" id="chat-send" aria-label=${this.busy ? 'Stop' : 'Send'}>${raw(this.busy ? ICON.stop : ICON.send)}</button>
         </form>
       </div>`;
@@ -279,15 +292,18 @@ export class AssistantSheet extends View {
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 140)}px`;
   }
-  // What the mic or the voice is doing, over the text box.
+  // What the mic or the voice is doing, over the text box; with nothing going on, the hands-free switch.
   voiceStatus() {
-    const [text, stop] = this.finishing ? ['One moment…'] : this.listening ? ['Listening — tap the arrow to send']
-      : this.speech.speaking ? ['Speaking', true] : [];
-    if (!text && this.unsent) return html`<p class="chat-status" id="chat-status" role="status">${this.unsent}
-      <button type="button" class="link-btn" id="chat-again" @click=${() => this.sayAgain()}>Try again</button></p>`;
-    if (!text) return nothing;
-    return html`<p class="chat-status" id="chat-status" role="status">${text}
-      ${stop ? html`<button type="button" class="link-btn" id="chat-hush" @click=${() => this.speech.stop()}>Stop</button>` : nothing}</p>`;
+    const link = (id: string, label: string, fn: () => void) => html`<button type="button" class="link-btn" id=${id} @click=${fn}>${label}</button>`;
+    const row = (text: unknown, links: unknown = nothing) => html`<p class="chat-status" id="chat-status" role="status">${text}<span class="cs-links">${links}</span></p>`;
+    const end = this.hands ? link('chat-end', 'End', () => this.endHands()) : nothing;
+    if (this.finishing) return row('One moment…', end);
+    if (this.listening) return row(this.hands ? 'Listening — just talk' : 'Listening — tap the arrow to send', end);
+    if (this.speech.speaking) return row('Speaking', html`${link('chat-hush', this.hands ? 'Interrupt' : 'Stop', () => this.speech.stop())}${end}`);
+    if (this.hands) return row(this.busy ? 'Thinking…' : 'One moment…', end);
+    if (this.unsent) return row(this.unsent, link('chat-again', 'Try again', () => this.sayAgain()));
+    if (!canListen()) return nothing;
+    return html`<label class="chat-status chat-hands"><input type="checkbox" id="chat-hands" .checked=${handsFree} @change=${(e: Event) => this.setHands((e.target as HTMLInputElement).checked)}> Hands-free</label>`;
   }
   newChat() {
     if (this.busy) return;
@@ -385,6 +401,8 @@ export class AssistantSheet extends View {
       this.busy = false;
       this.controller = null;
       this.addUp();
+      if (reply.error) this.endHands();
+      this.next();
       this.requestUpdate();
     }
   }
@@ -400,15 +418,10 @@ export class AssistantSheet extends View {
   // can get stuck, and then gives up.)
   async talk() {
     if (this.busy || this.finishing) return;
+    if (this.hands) return this.listening ? this.heardAll() : this.listenOn();
+    if (handsFree && canListen() && !this.listening) return this.converse();
     if (!this.listening) {
-      // Nothing else to be heard, or using the mic.
-      this.speech.stop();
-      metronome.stop();
-      drone.stop();
-      tuner.stop();
-      stopPlayback();
-      this.unsent = '';
-      this.dictation.stop();
+      this.hush();
       this.dictation = this.ear();
       return this.dictation.start();
     }
@@ -420,6 +433,89 @@ export class AssistantSheet extends View {
     if (this.gone || !listened) return;
     this.said();
   }
+  // Nothing else to be heard, or using the mic.
+  private hush() {
+    this.speech.stop();
+    metronome.stop();
+    drone.stop();
+    tuner.stop();
+    stopPlayback();
+    this.unsent = '';
+    this.dictation.stop();
+  }
+
+  // ---------- Hands-free ----------
+  setHands(on: boolean) {
+    handsFree = on;
+    try { localStorage.setItem(HANDS_KEY, on ? 'on' : 'off'); } catch { /* (for now, then) */ }
+    if (on) toast('Tap the mic once, then just talk');
+    this.requestUpdate();
+  }
+  private typing() {
+    this.endHands();
+    this.dictation.stop();
+  }
+  // Starts one (from the tap on the mic).
+  private async converse() {
+    this.hush();
+    if (aloud) primeSpeech();
+    const h = (this.hands = new HandsFree((what) => {
+      if (this.hands !== h) return;
+      if (what === 'done') this.heardAll();
+      else this.endHands(what === 'playing' ? 'Heard you playing, so I’ve stopped listening' : what === 'lost' ? 'The microphone stopped. Tap the mic to go on' : 'Stopped listening. Tap the mic to go on');
+    }));
+    this.blanks = 0;
+    try { await h.open(); } catch (err) {
+      if (this.hands === h) this.endHands((err as Error).name === 'NotAllowedError' ? 'The microphone isn’t allowed. Allow it, or type instead' : 'Couldn’t use the microphone — try again, or type instead');
+      return;
+    }
+    if (this.hands === h) this.listenOn();
+  }
+  private async listenOn() {
+    const h = this.hands;
+    if (!h?.stream) return;
+    clearTimeout(this.nextTimer);
+    this.hush();
+    clearTimeout(this.nextTimer); // (hushing the voice asks for the next turn: this is it)
+    const d = (this.dictation = this.ear()) as Listening;
+    h.mic(true);
+    await d.start(h.stream);
+    if (this.hands === h && this.dictation === d && this.listening) h.listen();
+  }
+  // They've stopped talking (or tapped to send): what they said is sent.
+  private async heardAll() {
+    const h = this.hands!, d = this.dictation as Listening, field = this.input;
+    this.finishing = true;
+    const listened = await d.finish(h.from);
+    this.finishing = false;
+    h.mic(false);
+    if (this.gone || this.hands !== h || !listened) return;
+    const said = field.value.trim();
+    if (FAREWELL.test(said)) { field.value = ''; this.fit(); return this.endHands('Stopped listening'); }
+    if (said) { this.blanks = 0; return this.submit(said, true); }
+    if (d.failed) { this.endHands(); return this.said(); }
+    if (++this.blanks > 2) return this.endHands('Couldn’t make out anything said. Tap the mic to go on');
+    this.next();
+  }
+  // Their turn again, once the reply's done and read.
+  private next() {
+    if (!this.hands) return;
+    clearTimeout(this.nextTimer);
+    this.nextTimer = setTimeout(() => {
+      if (this.hands && !this.gone && !this.busy && !this.finishing && !this.listening && !this.speech.speaking) this.listenOn();
+    }, 300);
+  }
+  private endHands(why?: string) {
+    const h = this.hands;
+    if (!h) return;
+    clearTimeout(this.nextTimer);
+    this.hands = null;
+    h.close();
+    if (this.listening || this.finishing) this.dictation.stop(); // (otherwise it may hold what didn't get through)
+    this.speech.stop();
+    if (why) toast(why);
+  }
+
   // What was said, sent; or why there's nothing (a recording that didn't get through can go again).
   private said() {
     const d = this.dictation;

@@ -74,7 +74,7 @@ export class ListenersSheet extends View {
     return html`
       <p>What turns your words into text when you talk to the assistant.</p>
       <div class="seg" id="listen-with">${segButtons([['gemini', 'Gemini'], ['phone', 'The phone’s']] as const, geminiOn() ? 'gemini' : 'phone', (v) => { choosePhone(v === 'phone'); this.requestUpdate(); })}</div>
-      <p class="fine">With Gemini, your words show once you tap to send. The phone’s shows them as you talk.</p>
+      <p class="fine">With Gemini, your words show once you tap to send. The phone’s shows them as you talk. With Gemini the chat can also go <b>Hands-free</b>: the switch is over its text box.</p>
       <div class="field-label">Try Gemini</div>
       <button class="ghost-btn" id="listen-try" ?disabled=${this.working} @click=${() => this.try()}>${raw(this.listening ? ICON.stop : ICON.mic)}<span>${this.working ? 'One moment…' : this.listening ? 'Done' : 'Say something'}</span></button>
       <label class="field"><textarea id="listen-heard" rows="3" readonly placeholder="What it heard shows here" aria-label="What it heard"></textarea></label>
