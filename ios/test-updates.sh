@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests the app's updates (Woodshed/Updates.swift) in a Simulator of its own, against a pretend site on
-# this Mac: a newer version used, a bad download refused, one that doesn't start given up, and offline.
-# About two minutes. Run it after changing anything about updates.
+# this Mac: a newer version used, a bad download refused, one that doesn't start given up, files gone, and offline.
+# About three minutes. Run it after changing anything about updates.
 set -euo pipefail
 cd "$(dirname "$0")"
 work=$(mktemp -d); site="$work/site"; port=8794; app=io.github.njx.woodshed; server=; sim=
@@ -71,9 +71,24 @@ case "$(value web-version)" in *test100*) echo "✓ and the last good one is run
 publish 400 "echo '<!-- fixed -->' >> index.html"
 open_app
 is update-good $((base + 400)) 25 "the next one, fixed, is used"
+
+# As on a phone restored from a backup: what it had fetched is remembered, but the files are gone.
+xcrun simctl terminate "$sim" $app; rm -rf "$data/Library/Application Support/web"
+open_app
+for _ in $(seq 25); do [ "$(versions 2>/dev/null)" = "$((base + 400))" ] && break; sleep 1; done
+[ "$(versions 2>/dev/null)" = "$((base + 400))" ] || { echo "✗ one whose files are gone wasn’t fetched again"; exit 1; }
+echo "✓ one whose files are gone is fetched again"
+sleep 5
+case "$(value web-version)" in *test400*) echo "✓ and used";; *) echo "✗ running $(value web-version)"; exit 1;; esac
+publish 450 "echo '<!-- waiting -->' >> index.html"
+xcrun simctl terminate "$sim" $app
+xcrun simctl spawn "$sim" defaults write "$data/Library/Preferences/$app" update-new -int $((base + 450))
+is update-new $((base + 450)) 5 "(one is remembered as waiting, with no files)"
+open_app
+is update-good $((base + 450)) 25 "one that was waiting, and whose files are gone, too"
 kill "$server"; server=
 open_app; sleep 5
-case "$(value web-version)" in *test400*) echo "✓ offline, it’s still used";; *) echo "✗ running $(value web-version)"; exit 1;; esac
+case "$(value web-version)" in *test450*) echo "✓ offline, it’s still used";; *) echo "✗ running $(value web-version)"; exit 1;; esac
 
 # A newer app installed over it.
 plutil -replace built -integer $((base + 500)) "$built/web/release.json"

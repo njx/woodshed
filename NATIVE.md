@@ -48,7 +48,7 @@ session differ). Report the answers before building more; going further is the u
   so there's little for Capacitor to add but a dependency. In `ios/`, apart from the web code.
 - **The web files** are bundled (`dist/`), so it works offline, and where the web app is hosted can
   change without touching the data. Newer ones are fetched from the site (`ios/Woodshed/Updates.swift`), so
-  an old app doesn't stop syncing for long. (`SYNC.md` still says “It should load the live site”.)
+  an old app doesn't stop syncing for long.
 - **No service worker**: a web view doesn't offer one at this address, and the app does without.
 - **The page's origin is `woodshed://app`, for good.** IndexedDB and localStorage belong to it, so
   changing the scheme or host later looks like losing everything.

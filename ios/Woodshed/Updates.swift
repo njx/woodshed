@@ -31,6 +31,11 @@ final class Updates {
     init() {
         folder = bundled
         bundledBuilt = Release.of(bundled)?.built ?? 0
+        // One whose files are gone is forgotten, so it can be fetched again. (They aren't in the phone's
+        // backup, but these numbers are: a phone restored from one has only the numbers.) Here, as the
+        // first look at the site comes before the page loads.
+        if new > 0, Release.of(folder(new)) == nil { (new, tries) = (0, 0) }
+        if good > 0, Release.of(folder(good)) == nil { good = 0 }
     }
 
     /// Whether the page is running a version that hasn't started yet.
