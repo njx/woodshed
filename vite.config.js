@@ -1,15 +1,9 @@
 import { defineConfig } from 'vite';
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-
-// Lists every file in a directory, as paths relative to it.
-function filesIn(dir) {
-  return readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name);
-    return statSync(p).isDirectory() ? filesIn(p).map((f) => join(name, f)) : [name];
-  });
-}
+import { execFileSync } from 'node:child_process';
+import { filesIn, releaseOf } from './scripts/release.js';
 
 // Emits sw.js with the full list of built files to precache, and a version that changes
 // whenever any of them change (so phones pick up new releases).
@@ -29,6 +23,19 @@ function serviceWorker() {
         .replace('__VERSION__', version)
         .replace('__ASSETS__', JSON.stringify(assets));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
+
+// Writes release.json: what's in this version, for the iPhone app to fetch it by (see scripts/release.js).
+function release() {
+  return {
+    name: 'woodshed-release',
+    apply: 'build',
+    writeBundle({ dir }) { // (once everything's written)
+      let commit = 'unknown';
+      try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* not a checkout */ }
+      writeFileSync(join(dir, 'release.json'), JSON.stringify(releaseOf(dir, { built: Math.floor(Date.now() / 1000), commit })));
     },
   };
 }
@@ -86,6 +93,6 @@ export default defineConfig({
   base: './',
   // abcjs (notation) is ~500 KB, loaded separately and only when notation is shown.
   build: { target: 'es2020', chunkSizeWarningLimit: 600 },
-  plugins: [seedCharts(), contentPolicy(), serviceWorker()],
+  plugins: [seedCharts(), contentPolicy(), serviceWorker(), release()],
   test: { environment: 'node', include: ['test/**/*.test.js'], setupFiles: ['test/seed.js'] },
 });

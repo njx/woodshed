@@ -6,9 +6,9 @@ rules, the tests), then this.
 ## Where it is
 
 The shell is in `ios/` (its `README.md` has how to install it and move the data over): a plain
-`WKWebView` with its own copy of the web files. It’s been run in the Simulator only (iOS 26.5).
-`NATIVE-REVIEW.md` is a review of it, now dealt with except for the live site or its own copy, which is the
-user’s to decide.
+`WKWebView` with its own copy of the web files. It’s on the user’s phone, and being tried.
+`NATIVE-REVIEW.md` is a review of it, now dealt with. The user decided on its own copy, with a way to update it
+(rather than the live site): it’s in, see “New versions of the web app” in `ios/README.md`.
 
 - Works: the layout, light and dark; importing a backup, with recordings too; that data still there after
   installing a new build; export, to the share sheet; a recording’s link, to the browser; samples; the
@@ -47,9 +47,8 @@ session differ). Report the answers before building more; going further is the u
 - **A plain `WKWebView`**, not Capacitor: the web view does the mic, sharing and picking files by itself,
   so there's little for Capacitor to add but a dependency. In `ios/`, apart from the web code.
 - **The web files** are bundled (`dist/`), so it works offline, and where the web app is hosted can
-  change without touching the data. The cost: updates need a rebuild. `SYNC.md` (“It should load the
-  live site”) prefers the live site, so an old app can't stop syncing: to settle before syncing is
-  built. Bundled files with a way to update them would keep the address, and so the data.
+  change without touching the data. Newer ones are fetched from the site (`ios/Woodshed/Updates.swift`), so
+  an old app doesn't stop syncing for long. (`SYNC.md` still says “It should load the live site”.)
 - **No service worker**: a web view doesn't offer one at this address, and the app does without.
 - **The page's origin is `woodshed://app`, for good.** IndexedDB and localStorage belong to it, so
   changing the scheme or host later looks like losing everything.

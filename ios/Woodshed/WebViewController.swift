@@ -6,12 +6,16 @@ import WebKit
 final class WebViewController: UIViewController {
     private var webView: WKWebView!
     private var endings: [Date] = [] // when iOS ended the page, lately
+    private let updates = Updates()
+    private var waiting: Task<Void, Never>? // for a new version to start
+    private var isStarted = false // the page
     private var saving: [ObjectIdentifier: URL] = [:] // downloads under way, and where each is going
 
     override func viewDidLoad() {
         super.viewDidLoad()
         let config = WKWebViewConfiguration()
-        config.setURLSchemeHandler(BundledFiles(), forURLScheme: BundledFiles.scheme)
+        config.setURLSchemeHandler(BundledFiles(updates), forURLScheme: BundledFiles.scheme)
+        config.userContentController.add(self, name: "woodshed") // (what the page tells the app: see Updates)
         config.allowsInlineMediaPlayback = true // (a take plays where it is, not full screen)
         config.mediaTypesRequiringUserActionForPlayback = [] // (replies read aloud come a while after the tap)
 
@@ -41,6 +45,10 @@ final class WebViewController: UIViewController {
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
         webView.load(URLRequest(url: BundledFiles.home))
+        // (Coming to the front includes the first time.)
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(cameToFront), name: UIApplication.didBecomeActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(leftFront), name: UIApplication.willResignActiveNotification, object: nil)
     }
 
     /// Shows something over whatever's in front. False if it can't be shown.
@@ -52,6 +60,49 @@ final class WebViewController: UIViewController {
         controller.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
         top.present(controller, animated: true)
         return true
+    }
+}
+
+// MARK: - New versions of the web app (see Updates)
+
+extension WebViewController: WKScriptMessageHandler {
+    @objc private func cameToFront() {
+        waitForStart()
+        Task {
+            if await updates.fetch(), isStarted { offer() }
+        }
+    }
+    @objc private func leftFront() { waiting?.cancel() }
+
+    // The page loads it straight away if nothing's going on, and otherwise offers it (see main.ts). If it
+    // does neither, it's used the next time the app's opened.
+    private func offer() { webView.evaluateJavaScript("dispatchEvent(new Event('woodshed-update')), null") }
+
+    // The page has started.
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        let origin = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame, origin.protocol == BundledFiles.scheme, origin.host == BundledFiles.host, message.body as? String == "started" else { return }
+        waiting?.cancel()
+        isStarted = true
+        updates.started()
+        if updates.isWaiting { offer() } // (fetched while the page was loading)
+    }
+
+    // A new version gets 20 seconds in front to start; then it's back to the last one that did.
+    private func waitForStart() {
+        waiting?.cancel()
+        guard updates.onTrial else { return }
+        waiting = Task {
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled else { return }
+            updates.giveUp()
+            webView.load(URLRequest(url: BundledFiles.home))
+        }
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        isStarted = false
+        waitForStart()
     }
 }
 

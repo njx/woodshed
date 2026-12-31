@@ -16,7 +16,8 @@ if they set them up, Google's voices and Gemini for listening, each with their o
   before the first render (even importing a library first) shifts what's picked and the snapshots.
 - Pushing to `main` deploys (GitHub Pages, `.github/workflows/pages.yml`). Changes go on the working
   branch and to `main`.
-- `ios/` is the iPhone app: a web view around a copy of the built web app (`ios/README.md`, `NATIVE.md`).
+- `ios/` is the iPhone app: a web view around a copy of the built web app (`ios/README.md`, `NATIVE.md`). It fetches
+  each deploy by itself, by `release.json` (`scripts/release.js`); after a change to that, run `ios/test-updates.sh`.
 - A new behaviour gets a test that fails without it; check that it does.
 
 ## How it's built

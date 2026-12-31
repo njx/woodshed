@@ -12,7 +12,8 @@ web="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/web"
 mkdir -p "$web"
 # (Not the service worker: with its files in the bundle, the app is offline already.)
 rsync -a --delete --exclude sw.js dist/ "$web/"
-# Which build this is, shown in iOS's Settings → Apps → Woodshed.
+# Which build this is, and which version of the web app it's running (set in Updates.swift), shown in
+# iOS's Settings → Apps → Woodshed.
 commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
 [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] || commit="$commit, with changes"
 settings="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Settings.bundle"
@@ -24,6 +25,12 @@ cat > "$settings/Root.plist" <<END
 <dict>
 	<key>PreferenceSpecifiers</key>
 	<array>
+		<dict>
+			<key>Type</key><string>PSTitleValueSpecifier</string>
+			<key>Title</key><string>Web app</string>
+			<key>Key</key><string>web-version</string>
+			<key>DefaultValue</key><string>As built</string>
+		</dict>
 		<dict>
 			<key>Type</key><string>PSTitleValueSpecifier</string>
 			<key>Title</key><string>Built</string>

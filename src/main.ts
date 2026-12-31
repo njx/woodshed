@@ -106,6 +106,7 @@ loadState().then(
     mountExTimer();
     mountDronePill();
     maybeGreet();
+    tellStarted();
     // A take cut off last time (the app closed while recording, or before it was kept): in a note.
     recoverTakes(addEntry).then((ids) => {
       if (ids.length) {
@@ -135,24 +136,36 @@ loadState().then(
 // new one whenever the app comes back, and when it's installed reload — straight away if nothing
 // is going on (no sheet open, metronome, tuner and exercise timer off), otherwise offer it and do it the next time
 // the app comes back.
+let pendingReload = false;
+const idle = () => !document.querySelector('#sheet-root.open, #chat-dock.open') && !metronome.state.running && !tuner.state.running && !drone.on && !exTimer.busy && !savingMedia();
+// Whatever hasn't been written yet is saved first (a reload mid-save would lose it); if it
+// can't be, no reload (it would lose what's only in memory).
+const reload = () => flush().then((saved) => { if (saved) location.reload(); });
+function updated() {
+  if (idle()) return reload();
+  pendingReload = true;
+  toast('A new version of Woodshed is ready', { label: 'Reload', fn: reload });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && pendingReload && idle()) reload();
+});
+// The iPhone app fetches new versions itself, and says when it has one (ios/Woodshed/WebViewController.swift).
+addEventListener('woodshed-update', updated);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   let hadController = !!navigator.serviceWorker.controller;
-  let pendingReload = false;
-  const idle = () => !document.querySelector('#sheet-root.open, #chat-dock.open') && !metronome.state.running && !tuner.state.running && !drone.on && !exTimer.busy && !savingMedia();
-  // Whatever hasn't been written yet is saved first (a reload mid-save would lose it); if it
-  // can't be, no reload (it would lose what's only in memory).
-  const reload = () => flush().then((saved) => { if (saved) location.reload(); });
   navigator.serviceWorker.register('sw.js').then((reg) => {
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible') return;
-      if (pendingReload && idle()) return reload();
-      reg.update().catch(() => {});
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
     });
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) { hadController = true; return; } // the first install: nothing to replace
-    if (idle()) return reload();
-    pendingReload = true;
-    toast('A new version of Woodshed is ready', { label: 'Reload', fn: reload });
+    updated();
   });
+}
+
+// Tells the iPhone app that this version started: one that doesn't is given up for the last that did.
+function tellStarted() {
+  type Shell = { messageHandlers?: { woodshed?: { postMessage(message: string): void } } };
+  (window as { webkit?: Shell }).webkit?.messageHandlers?.woodshed?.postMessage('started');
 }
