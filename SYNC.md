@@ -1,7 +1,7 @@
 # Syncing between devices: the design
 
 Updated after a review (`SYNC-REVIEW.md`, on the `sync-review` branch), and still being read through;
-nothing is built yet. What it's for: the phone and the Mac (and later the iPhone shell in
+nothing is built yet. What it's for: the phone and the Mac (and the iPhone app in `ios/`, see
 `NATIVE.md`) show the same practice data, and nothing logged is ever lost. One person now, perhaps two
 friends soon. Read `CLAUDE.md` first for how the app is built.
 
@@ -300,7 +300,8 @@ sync copies too: it spares only what the three earlier copies refer to.
   `vite.config.js`), and runs no script but its own files. That stops the usual ways of getting a key out;
   not every way (a page can still be sent to another address). Supabase's address is added there, the
   project's own and no wider.
-- In the iPhone app, nothing native offers the page's scripts a way to read secrets, or the other way round.
+- In the iPhone app, nothing native offers the page's scripts a way to read secrets, or the other way round. All
+  they say to each other is that the page has started, and that there's a new version.
 
 **Check it at every review** that touches the assistant, storing, syncing or hosting: what new place holds a
 secret, who can read it, and could it reach the model, a backup, a log or another server?
@@ -396,11 +397,18 @@ working and says that syncing has stopped; what's waiting goes once it's back. P
 
 ## The iPhone app
 
-- **It should load the live site,** not carry its own copy of the web files. An app that's out of date stops
-  syncing, so with a copy, every change to the schema would stop the phone until it's rebuilt in Xcode;
-  there were two on 23 December. Offline then depends on the service worker, so the trial has to show that
-  the app opens in airplane mode after being closed. If it doesn't: its own copy, with a way to update it.
-- That's settled before real use, as changing it later changes the origin and leaves the stored data behind.
+- **It has its own copy of the web files, and updates it by itself** (the user's decision; built). Each time it
+  comes to the front it looks at `release.json` on the site, and fetches a newer version whole, with every
+  file's checksum right, or not at all (`ios/Woodshed/Updates.swift`, `ios/README.md`). So it opens offline for
+  certain, and the site can move without the stored data being left behind: its address stays `woodshed://app`.
+- What that means for syncing:
+  - A deploy that raises the schema number reaches it the next time it's opened with a connection, as it does
+    the web app. Until then it stops syncing and says it needs updating, and still works on its own.
+  - That message should say what to do there: close and open the app, with a connection. Not a rebuild in Xcode:
+    that's only for changes to the app itself.
+  - A new version that doesn't start is given up for the one before. If it had already raised the schema
+    number, the older one can't open the data (it says so, and leaves it alone) or sync, until the next deploy.
+    So a version that raises it is worth trying in the Simulator first.
 - It joins like any new device, by signing in. Recordings come over only in step 4, and video never, so the
   Home Screen app stays until those are saved. The Anthropic key and the microphone are set again.
 - The sign-in is kept in web storage, as the Anthropic key is. Password autofill may not work there.
