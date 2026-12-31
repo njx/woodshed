@@ -16,6 +16,7 @@ export const canListen = (): boolean => geminiOn() && canRecord();
 export class Listening {
   private recorder: MediaRecorder | null = null;
   private stream: MediaStream | null = null;
+  private lent = false; // the mic's someone else's to close (handsfree.ts)
   private pieces: Blob[] = [];
   private release: (() => void) | null = null;
   private gen = 0; // each start; a mic that answers after a stop is let go
@@ -30,10 +31,13 @@ export class Listening {
   get problem(): string {
     return this.why?.message ? `That didn’t get through: ${this.why.message}` : 'Didn’t hear anything — tap the mic to try again';
   }
+  /** It went wrong, rather than there being nothing said. */
+  get failed(): boolean { return !!this.why; }
   /** There's a recording worth sending again. */
   get canRetry(): boolean { return !!this.sound && !!this.why?.again; }
 
-  async start(): Promise<void> {
+  /** mic: one that's open already, to use and leave open. */
+  async start(mic?: MediaStream | null): Promise<void> {
     if (this.on) return;
     const mine = ++this.gen, t = (this.now = { ...newTry(false), by: 'Gemini' });
     this.on = true;
@@ -42,7 +46,8 @@ export class Listening {
     this.release = holdAudio('record');
     this.changed(true);
     try {
-      const stream = await openMic();
+      const stream = mic ?? await openMic();
+      this.lent = !!mic;
       if (mine !== this.gen) return stream.getTracks().forEach((tr) => tr.stop());
       this.stream = stream;
       const type = pickMime('audio'), recorder = (this.recorder = new MediaRecorder(stream, type ? { mimeType: type } : {}));
@@ -73,7 +78,7 @@ export class Listening {
     this.on = false;
     try { if (this.recorder?.state === 'recording') this.recorder.stop(); } catch { /* over already */ }
     this.recorder = null;
-    this.stream?.getTracks().forEach((tr) => tr.stop());
+    if (!this.lent) this.stream?.getTracks().forEach((tr) => tr.stop());
     this.stream = null;
     this.release?.();
     this.release = null;
@@ -85,8 +90,11 @@ export class Listening {
     if (t) keepTry({ ...t, end, ms: Date.now() - t.at });
   }
 
-  /** Stops, and puts what was said in the field. False if it never got to listening, or was let go of. */
-  async finish(): Promise<boolean> {
+  /**
+   * Stops, and puts what was said in the field. False if it never got to listening, or was let go of.
+   * from: when they started talking (ms in), if that's known: what's before it isn't sent.
+   */
+  async finish(from = 0): Promise<boolean> {
     const r = this.recorder, mine = this.gen, t = this.now;
     if (!r || !t) { this.stop(); return false; }
     if (r.state === 'recording') {
@@ -98,7 +106,7 @@ export class Listening {
     this.end();
     if (mine !== this.gen) return false;
     try {
-      this.sound = brief ? null : await heardIn(recording);
+      this.sound = brief ? null : await heardIn(recording, from - 400);
     } catch {
       this.why = new ListenError('the recording couldn’t be read');
       t.error = 'decode';

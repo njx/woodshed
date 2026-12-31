@@ -14,7 +14,7 @@
   --good-soft: #dcefe2;
   --danger: #b4372d;
   --sharp: var(--danger); /* off pitch, in the tuner */
-  --flat: var(--learn);
+  --flat: #e0a800; /* (yellow: easier to tell from the green than blue) */
   --hone: #a8641c;
   --learn: #2d6f8e;
   --fresh: #7a4fa0;
@@ -871,6 +871,8 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .chat-head .eyebrow { margin: 0; }
 .chat-log { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 0 16px; }
 #chat-again { white-space: nowrap; }
+.cs-links { display: flex; gap: 16px; flex: none; }
+.chat-status.chat-hands { justify-content: flex-start; gap: 8px; font-weight: 600; }
 .chat-day { align-self: stretch; display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
 .chat-day::before, .chat-day::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .chat-more { align-self: center; }
@@ -960,7 +962,7 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .t-readout span { font-size: 14px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .tuner-dial.good .t-readout span { color: var(--good); }
 .tuner-dial.sharp #t-cents { color: var(--sharp); }
-.tuner-dial.flat #t-cents { color: var(--flat); }
+.tuner-dial.flat #t-cents { color: color-mix(in srgb, var(--flat) 65%, var(--ink)); }
 .tuner-trace {
   display: block; width: 100%; height: 150px; margin-top: 8px; border-radius: 14px; background: var(--surface-2);
   --t-band: var(--good-soft); --t-grid: var(--line); --t-label: var(--ink-3); --t-good: var(--good);
@@ -995,8 +997,9 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .t-bar-fill { flex: 1; width: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
 .t-bar i { display: block; width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--ink-3); opacity: .45; }
 .t-bar.today i { background: var(--good); opacity: 1; }
-.t-bar.sharp i { background: var(--sharp); }
-.t-bar.flat i { background: var(--flat); }
+.t-bar.sharp i { background: var(--sharp); opacity: .6; }
+.t-bar.flat i { background: var(--flat); opacity: .75; }
+.t-bar.today:is(.sharp, .flat) i { opacity: 1; }
 .t-bar-v { font-size: 11px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
 .t-bar-d { font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.1; display: flex; flex-direction: column; align-items: center; min-height: 26px; }
 .t-bar-d small { font-size: 10px; }

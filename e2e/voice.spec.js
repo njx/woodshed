@@ -531,3 +531,131 @@ test('silence isn’t sent to Gemini; closing the chat lets the mic go', async (
   await expect.poll(() => page.evaluate(() => window.mics.every((t) => t.readyState === 'ended'))).toBe(true);
   expect(gemini.asked).toEqual([]);
 });
+
+// A mic to talk into: window.talk(secs) makes a noise like speech (no steady note), window.blow(secs) holds one.
+async function fakeMic(page) {
+  await page.addInitScript(() => {
+    window.micsOpened = 0;
+    let ctx, out;
+    const make = () => {
+      ctx ||= new AudioContext();
+      ctx.resume();
+      out = ctx.createMediaStreamDestination();
+      const room = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), g = ctx.createGain();
+      b.getChannelData(0).forEach((_, i, a) => { a[i] = Math.sin(i * i) ; });
+      window.noise = b;
+      room.buffer = b; room.loop = true; g.gain.value = 0.0008;
+      room.connect(g).connect(out); room.start();
+      return out.stream;
+    };
+    window.talk = (secs) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = window.noise; s.loop = true; g.gain.value = 0.2; s.connect(g).connect(out); s.start(); s.stop(ctx.currentTime + secs); };
+    window.blow = (secs) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 233; g.gain.value = 0.3; o.connect(g).connect(out); o.start(); o.stop(ctx.currentTime + secs); };
+    MediaDevices.prototype.getUserMedia = async () => { window.micsOpened++; const s = make(); window.track = s.getAudioTracks()[0]; return s; };
+  });
+}
+
+test('hands-free: one tap, then turn after turn; playing ends it, and so does saying so @narrow', async ({ page, ui }) => {
+  const gemini = { says: 'What should I play next?' };
+  await fakeVoice(page);
+  await fakeMic(page);
+  await fakeGemini(page, gemini);
+  const asked = await mockReply(page, 'Try Solar.');
+  await start(page, ui);
+  await setUpGemini(page, ui);
+  await ui.backdrop();
+  await page.click('#talk'); // (not yet: it's off to start with)
+  await expect(page.locator('#chat-status')).toContainText('tap the arrow');
+  await page.click('#chat-text');
+  await page.check('#chat-hands');
+  await ui.expectNoSideScroll();
+  await ui.backdrop();
+  const opened = await page.evaluate(() => window.micsOpened);
+  const status = page.locator('#chat-status');
+
+  await page.click('#talk');
+  await expect(status).toContainText('Listening — just talk');
+  await page.waitForTimeout(700);
+  await page.evaluate(() => window.talk(1));
+  await expect(page.locator('.msg.user')).toHaveText('What should I play next?', { timeout: 6000 });
+  await expect(status).toContainText('Speaking');
+  await expect.poll(() => spoken(page)).toEqual(['Try Solar.']);
+  expect(await page.evaluate(() => window.track.enabled)).toBe(false); // (it can't hear itself)
+  // What's sent is from just before they started.
+  const secs = (i) => (Buffer.from(gemini.asked[i].contents[0].parts[0].inlineData.data, 'base64').length - 44) / 32000;
+  expect(secs(0)).toBeGreaterThan(2); expect(secs(0)).toBeLessThan(3.4);
+
+  // The reply read, it's their turn again, without a tap, on the same mic.
+  gemini.says = 'And after that?';
+  await page.evaluate(() => window.finishSpeaking());
+  await expect(status).toContainText('Listening');
+  expect(await page.evaluate(() => window.track.enabled)).toBe(true);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.talk(0.8));
+  await expect(page.locator('.msg.user')).toHaveCount(2, { timeout: 6000 });
+  expect(await page.evaluate(() => window.micsOpened)).toBe(opened + 1);
+  // Interrupted, it listens at once. Something it makes nothing of isn't sent, and it goes on listening.
+  await expect(status).toContainText('Speaking');
+  gemini.says = '';
+  await page.click('#chat-hush');
+  await expect(status).toContainText('Listening');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.talk(0.8));
+  await expect.poll(() => gemini.asked.length, { timeout: 6000 }).toBe(3);
+  await expect(status).toContainText('Listening');
+  await expect(page.locator('.msg.user')).toHaveCount(2);
+  // They start playing.
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.blow(2));
+  await expect(page.locator('#toast')).toContainText('Heard you playing', { timeout: 5000 });
+  await expect(page.locator('#chat-hands')).toBeChecked();
+  expect(await page.evaluate(() => window.track.readyState)).toBe('ended');
+  expect(gemini.asked).toHaveLength(3);
+  // Another, ended by saying so.
+  gemini.says = 'Thanks, that’s all.';
+  await mic(page).click();
+  await expect(status).toContainText('Listening');
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.talk(0.8));
+  await expect(page.locator('#toast')).toContainText('Stopped listening', { timeout: 6000 });
+  await expect(page.locator('#chat-text')).toHaveValue('');
+  expect(asked).toHaveLength(2);
+});
+
+test('hands-free ends when they type, tap End, close the chat, or Google can’t be reached (and what was said is kept)', async ({ page, ui }) => {
+  const gemini = { says: 'Add Solar' };
+  await fakeVoice(page);
+  await fakeMic(page);
+  await fakeGemini(page, gemini);
+  await mockReply(page, 'Done.');
+  await start(page, ui);
+  await setUpGemini(page, ui);
+  await page.evaluate(() => localStorage.setItem('woodshed.handsfree', 'on'));
+  await page.reload();
+  await ui.tab('today');
+  const status = page.locator('#chat-status'), live = () => page.evaluate(() => window.track.readyState);
+  const go = async () => { await expect(status).toContainText('Listening'); await page.waitForTimeout(100); expect(await live()).toBe('live'); };
+  await page.click('#talk');
+  await go();
+  await page.click('#chat-end');
+  expect(await live()).toBe('ended');
+  await mic(page).click();
+  await go();
+  await page.click('#chat-text');
+  expect(await live()).toBe('ended');
+  await mic(page).click();
+  await go();
+  gemini.down = true;
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.talk(1));
+  await expect(status).toContainText('couldn’t reach Google', { timeout: 6000 });
+  expect(await live()).toBe('ended');
+  gemini.down = false;
+  await page.click('#chat-again');
+  await expect(page.locator('.msg.user')).toHaveText('Add Solar');
+  await page.evaluate(() => window.finishSpeaking());
+  await expect(page.locator('#chat-send')).toHaveAttribute('aria-label', 'Send');
+  await mic(page).click();
+  await go();
+  await ui.backdrop();
+  expect(await live()).toBe('ended');
+});
