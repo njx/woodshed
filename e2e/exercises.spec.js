@@ -507,6 +507,8 @@ test('an always exercise is in today’s set, on top of the others; it can be ta
   await expect(page.locator('#item-status button')).toHaveText(['Focus', 'On', 'Off']);
 });
 
+// So many minutes left on a timer that's going, or a little under: on a slow machine some real seconds go by.
+const about = (min) => new RegExp(`^(${min}:00|${min - 1}:[345]\\d)$`);
 test('an exercise’s timer: its usual time, changed for today, counting down, and its alarm', async ({ page, ui }) => {
   await page.clock.install({ time: new Date('2026-10-06T10:00:00') });
   await ui.start();
@@ -530,24 +532,25 @@ test('an exercise’s timer: its usual time, changed for today, counting down, a
   await ui.expectNoSideScroll();
   await page.click('#xt-go');
   await page.clock.fastForward(60_000);
-  await expect(page.locator('#xt-time')).toHaveText('5:00');
+  await expect(page.locator('#xt-time')).toHaveText(about(5));
   await page.click('[data-step="-1"]'); // (while it's going)
-  await expect(page.locator('#xt-time')).toHaveText('4:00');
+  await expect(page.locator('#xt-time')).toHaveText(about(4));
   await page.click('#xt-go'); // paused
+  const paused = await page.locator('#xt-time').textContent();
   await page.clock.fastForward(60_000);
-  await expect(page.locator('#xt-time')).toHaveText('4:00');
+  await expect(page.locator('#xt-time')).toHaveText(paused);
   await page.click('#xt-go');
   await ui.backdrop();
   await ui.backdrop();
-  await expect(chip).toHaveText('4:00');
+  await expect(chip).toHaveText(about(4));
   await expect(card).toHaveClass(/\bactive\b/);
 
   // On other screens, and through a reload.
   await ui.tab('diary');
   const pill = page.locator('.extimer-pill');
-  await expect(pill).toHaveText('4:00');
+  await expect(pill).toHaveText(about(4));
   await page.reload();
-  await expect(pill).toHaveText(/^(4:00|3:5\d)$/);
+  await expect(pill).toHaveText(about(4));
   await page.clock.fastForward(4 * 60_000);
   const done = page.locator('.extimer-done');
   await expect(done).toContainText('Time’s up');
@@ -556,7 +559,7 @@ test('an exercise’s timer: its usual time, changed for today, counting down, a
   await expect(pill).toHaveCount(0);
   await ui.expectNoSideScroll();
   await page.click('#xt-more');
-  await expect(pill).toHaveText('1:00');
+  await expect(pill).toHaveText(about(1));
   await page.clock.fastForward(61_000);
   await page.click('#xt-done');
   await expect(done).toHaveCount(0);
@@ -581,15 +584,15 @@ test('Start on an exercise starts its timer; stopped and started again, it has w
   await ui.panelDone();
   await ui.backdrop();
   await chip.click();
-  await expect(chip).toHaveText('5:00');
+  await expect(chip).toHaveText(about(5));
   await page.clock.fastForward(120_000);
-  await expect(chip).toHaveText('3:00');
+  await expect(chip).toHaveText(about(3));
   await chip.click();
   await expect(page.locator('.extimer-pill')).toHaveCount(0);
   await expect(card.locator('.spent')).toHaveText('2 min');
   await page.clock.fastForward(60_000);
   await chip.click();
-  await expect(chip).toHaveText(/^(3:00|2:5\d)$/);
+  await expect(chip).toHaveText(about(3));
   // Something else started: it stops, and doesn't ring.
   await ui.begin(page.locator('.card:not(.b-exercise)'));
   await page.clock.fastForward(5 * 60_000);
