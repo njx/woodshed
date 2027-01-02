@@ -22,8 +22,9 @@ const listening = () => {
       const ctx = this.context;
       if (!ctx.__ear) {
         ctx.__ear = ctx.createScriptProcessor(2048, 1, 1);
-        window.__heard = [];
+        window.__heard ??= [];
         ctx.__ear.onaudioprocess = (e) => {
+          if (ctx.dead) return window.__heard.push(null);
           const x = e.inputBuffer.getChannelData(0);
           let first = -1, last = -1, n = 0, loud = 0;
           for (let i = 1; i < x.length; i++) {
@@ -131,6 +132,64 @@ test('a loop goes round, slower at the same pitch; the next, and a part of it, c
   await page.click('#s-play');
   await page.waitForTimeout(300);
   expect(await barsIn(page, 1200)).toEqual([16]);
+});
+
+test('back to the start of the loop: playing, it plays on from there; stopped, it waits there', async ({ page, ui }) => {
+  await marked(page, ui, '{ loop: { from: 4, bars: 8 } }');
+  const at = () => page.evaluate(() => document.querySelector('ws-slow').player.at);
+  const top = page.locator('#s-top');
+  await expect(top).toHaveAttribute('aria-label', 'Back to the start of the loop');
+  await page.click('#s-play');
+  await expect.poll(at).toBeGreaterThan(10.5); // (it's from 8 to 16)
+  await top.click();
+  expect(await at()).toBeLessThan(8.8);
+  await page.waitForTimeout(200);
+  expect((await barsIn(page, 700))[0]).toBe(8);
+  await expect.poll(at).toBeGreaterThan(9.5);
+  await page.click('#s-play'); // stopped
+  await top.click();
+  expect(await at()).toBe(8);
+  await expect(page.locator('#s-play')).toHaveText('Play');
+  // With a lead-in, that's where it starts; with no loop, the recording's own beginning.
+  await page.click('#s-lead');
+  await top.click();
+  expect(await at()).toBe(7);
+  await page.click('#s-whole');
+  await expect(top).toHaveAttribute('aria-label', 'Back to the beginning');
+  await top.click();
+  expect(await at()).toBe(0);
+  await ui.expectNoSideScroll();
+});
+
+test('after another app’s had the sound, it plays again', async ({ page, ui }) => {
+  // (As on an iPhone: the old audio goes on as if it were playing, and nothing's heard.)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } });
+    const Real = window.AudioContext;
+    window.contexts = [];
+    window.AudioContext = class extends Real { constructor(...a) { super(...a); window.contexts.push(this); } };
+    window.away = (hidden) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); };
+  });
+  await marked(page, ui, '{ loop: { from: 4, bars: 2 } }');
+  await page.click('#s-play');
+  await page.waitForTimeout(300);
+  expect(await barsIn(page, 2500)).toEqual([8, 9]);
+  const n = await page.evaluate(() => { window.away(true); window.contexts.at(-1).suspend(); return window.contexts.length; });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.contexts.at(-1).state)).toBe('suspended'); // (not taken back)
+  await page.evaluate(() => { window.away(false); for (const c of window.contexts) c.dead = true; });
+  await expect(page.locator('#s-play')).toHaveText('Play');
+  await page.click('#s-play');
+  await expect(page.locator('#s-play')).toHaveText('Stop');
+  expect(await page.evaluate(() => window.contexts.length)).toBe(n + 1);
+  await page.waitForTimeout(300);
+  expect(await barsIn(page, 2500)).toEqual([8, 9]);
+  // And setting a bound.
+  await page.click('#s-play');
+  await page.evaluate(() => { window.away(true); window.away(false); for (const c of window.contexts) c.dead = true; });
+  await page.click('#s-start');
+  await page.waitForTimeout(1500);
+  expect((await barsIn(page, 3000))[0]).toBe(8);
 });
 
 test('without the engine for it, it says so', async ({ page, ui, pageErrors }) => {

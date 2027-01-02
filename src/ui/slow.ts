@@ -158,12 +158,17 @@ export class SlowSheet extends View {
 
   // ---------- Playing ----------
   toggle() {
-    if (this.player.playing && !this.edge) return this.player.stop(), this.requestUpdate();
+    if ((this.player.playing || this.player.waiting) && !this.edge) return this.player.stop(), this.requestUpdate();
     metronome.stop();
     stopPlayback();
     this.edge = null;
     this.follow();
     this.player.play();
+  }
+  /** Back to the start of the loop (or its lead-in), or of the recording: playing on, if it was. */
+  again() {
+    if (this.edge) return this.toggle(); // (done setting it: round the whole loop, from its start)
+    this.player.seek((this.looping && this.round?.[0]) || 0);
   }
   speed(rate: number) { this.change({ rate }); this.player.set(this.track.rate, this.track.pitch); if (this.edge) this.hear(); }
   pitch(pitch: number) { this.change({ pitch }); this.player.set(this.track.rate, this.track.pitch); if (this.edge) this.hear(); }
@@ -403,7 +408,7 @@ export class SlowSheet extends View {
     ]);
   }
   render() {
-    const t = this.track, item = itemOf(t), playing = this.player.playing && !this.edge;
+    const t = this.track, item = itemOf(t), waiting = this.player.waiting, playing = (this.player.playing || waiting) && !this.edge;
     return html`<div class="slow">
       <div class="row-label"><p class="eyebrow">Slow down${item ? ` · ${item.name}` : ''}</p><button class="icon-btn small" id="s-menu" aria-label="More" @click=${(e: Event) => this.menu(e.currentTarget as HTMLElement)}>⋯</button></div>
       <input class="title-input" id="s-name" aria-label="Name" enterkeyhint="done" .value=${live(t.name)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') (e.target as HTMLElement).blur(); }}
@@ -415,7 +420,8 @@ export class SlowSheet extends View {
       <p class="s-where"><b id="s-place">${this.loading ? 'Opening…' : this.bounds && this.looping ? whereIs(t) : this.bounds ? 'All of it' : ''}</b><span id="s-at"></span></p>
       <div class="s-transport">
         <button class="icon-btn" id="s-back" aria-label="The loop before" ?disabled=${!this.bounds || !this.looping} @click=${() => this.step(-1)}>⟨</button>
-        <button class="primary-btn" id="s-play" ?disabled=${this.loading} @click=${() => this.toggle()}>${raw(playing ? ICON.stop : ICON.play)}<span>${playing ? 'Stop' : 'Play'}</span></button>
+        <button class="icon-btn" id="s-top" aria-label=${this.bounds && this.looping ? 'Back to the start of the loop' : 'Back to the beginning'} ?disabled=${this.loading} @click=${() => this.again()}>${raw(ICON.top)}</button>
+        <button class="primary-btn" id="s-play" ?disabled=${this.loading} @click=${() => this.toggle()}>${raw(playing ? ICON.stop : ICON.play)}<span>${waiting ? 'One moment…' : playing ? 'Stop' : 'Play'}</span></button>
         <button class="icon-btn" id="s-next" aria-label="The next loop" ?disabled=${!this.bounds || !this.looping} @click=${() => this.step(1)}>⟩</button>
       </div>
       </div>

@@ -10,6 +10,10 @@ import { holdAudio } from './audiosession.js';
 // interrupts it (a call, Siri, the mic starting) and when the app comes back to the front. With
 // nothing holding it, it's suspended (to save the battery), not closed.
 //
+// Except in the background: another app that takes the sound then (a voice chat, say) is left to have it. And a context
+// that's been through that can go on as if it were playing, with nothing heard, so the next thing started from a tap
+// gets a new one (on an iPhone, after any time in the background: it can happen without a word).
+//
 // A user's sound goes through its own output (a GainNode to the speakers), so stopping it can
 // silence what it had already scheduled, without touching anyone else's.
 
@@ -23,22 +27,31 @@ export interface Audio {
 let ctx: AudioContext | null = null;
 let holders = 0;
 let ran = false; // this one has run: it can again without a tap
+let worn = false; // it may play nothing from here on
+let lost = false; // it was stopped while the app was in the background, this last time
+const hidden = () => globalThis.document?.visibilityState === 'hidden';
+// (A new one can only start from a tap.)
+const inTap = () => globalThis.navigator?.userActivation?.isActive !== false;
 const resets = new Set<(ctx: AudioContext) => void>();
 
 function make(): AudioContext {
   const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!Ctx) throw new Error('no audio');
   const c = new Ctx();
-  ran = false;
+  ran = worn = false;
   c.onstatechange = () => {
     if (c === ctx && c.state === 'running') ran = true;
-    if (c === ctx && holders && c.state !== 'running' && (c.state as string) !== 'closed') c.resume().catch(() => {});
+    if (c !== ctx || !holders || c.state === 'running' || (c.state as string) === 'closed') return;
+    worn = true;
+    if (hidden()) lost = true;
+    else c.resume().catch(() => {});
   };
   return c;
 }
 
 // Back in front: whatever was playing or listening goes on.
 globalThis.document?.addEventListener('visibilitychange', () => {
+  if (hidden()) { lost = false; if (ctx && globalThis.navigator?.audioSession) worn = true; }
   if (document.visibilityState === 'visible' && holders && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
 });
 
@@ -48,6 +61,7 @@ globalThis.document?.addEventListener('visibilitychange', () => {
  * 'record' to use the mic alongside playback.
  */
 export function acquireAudio(session?: 'playback' | 'record'): Audio {
+  renewAudio();
   ctx ||= make();
   holders++;
   const releaseSession = session ? holdAudio(session) : null;
@@ -69,8 +83,20 @@ export function acquireAudio(session?: 'playback' | 'record'): Audio {
   };
 }
 
+/**
+ * A new context, if the one there is may be silent for good, in a tap that starts something. For a user that has held
+ * it since before (acquireAudio does this itself): true if it did, and everything on the old one was told (onAudioReset).
+ */
+export function renewAudio(): boolean {
+  if (!ctx || !worn || !inTap()) return false;
+  if (holders) replace();
+  else { ctx.close().catch(() => {}); ctx = null; }
+  return true;
+}
+/** Another app took the sound while this one was in the background. */
+export const audioLost = (): boolean => lost;
 /** Whether sound can start later on, without a tap. */
-export const audioRan = (): boolean => !!ctx && ran;
+export const audioRan = (): boolean => !!ctx && ran && !worn;
 /** For the mic's log. */
 export const audioState = (): string => (ctx ? `${ctx.state}${holders ? ', in use' : ''}` : 'none');
 /** Lets go of the context, if nothing's using it: the next to need one gets a new one. */
@@ -99,8 +125,10 @@ export function onAudioReset(fn: (ctx: AudioContext) => void): () => void {
  * users build their part again (onAudioReset).
  */
 export function matchSampleRate(rate: number | undefined): void {
-  if (!ctx || !rate || ctx.sampleRate === rate) return;
-  const old = ctx;
+  if (ctx && rate && ctx.sampleRate !== rate) replace();
+}
+function replace(): void {
+  const old = ctx!;
   ctx = make();
   ctx.resume().catch(() => {});
   old.close().catch(() => {});

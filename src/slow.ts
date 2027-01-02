@@ -1,4 +1,4 @@
-import { acquireAudio, onAudioReset, type Audio } from './audio.js';
+import { acquireAudio, audioLost, onAudioReset, renewAudio, type Audio } from './audio.js';
 import { holdAudio } from './audiosession.js';
 import { keepAwake } from './keepawake.js';
 // (By its path: the package only offers its .mjs, which not every server gives a script's type.)
@@ -58,9 +58,34 @@ export class SlowPlayer {
   private off: () => void;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private blob: Blob | null = null;
+  private again: Promise<void> | null = null; // it's being loaded again, for a new audio context
+  private next: (() => void) | null = null; // and then this
   // changed: told when it starts, stops, or comes to the end.
   constructor(private changed: () => void) {
-    this.off = onAudioReset(() => { this.engine = null; this.stop(); if (this.blob) this.load(this.blob).catch(() => {}); });
+    const off = onAudioReset(() => {
+      this.engine = null;
+      this.stop();
+      if (!this.blob || this.closed) return;
+      this.again = this.load(this.blob).then(() => this.next, () => { this.broken = true; }).then((next) => {
+        this.again = this.next = null;
+        next?.();
+        this.changed();
+      });
+    });
+    // (Another app took the sound while this was in the background: it's stopped, to be played again.)
+    const back = () => { if (document.visibilityState === 'visible' && this.playing && audioLost()) { this.stop(); this.changed(); } };
+    document.addEventListener('visibilitychange', back);
+    this.off = () => { off(); document.removeEventListener('visibilitychange', back); };
+  }
+  /** Getting the sound going again, to play. */
+  get waiting(): boolean { return !!this.next; }
+  // Whether it can play now. If the sound has to be set going again first, then is done once it has.
+  private ready(then: () => void): boolean {
+    if (!this.playing) renewAudio();
+    if (this.engine) return true;
+    this.next = this.again ? then : null;
+    this.changed();
+    return false;
   }
 
   /** Throws if it can't be read, or is too long. */
@@ -137,7 +162,7 @@ export class SlowPlayer {
   }
   /** Call from a tap. Plays from a time (or where it was), round the loop if there is one. */
   play(from = this.at): void {
-    if (!this.engine) return;
+    if (!this.ready(() => this.play(from))) return;
     const b = this.bounds, at = b && (from < b[0] || from >= b[1] - 0.02) ? b[0] : from >= this.seconds - 0.05 ? 0 : Math.max(0, from);
     const when = this.begin();
     this.hearing = null;
@@ -153,7 +178,7 @@ export class SlowPlayer {
   }
   /** A bound being set: its first moments over and over, or its last. Call it again as it moves. */
   hear(edge: 'start' | 'end', [start, end]: [number, number]): void {
-    if (!this.engine) return;
+    if (!this.ready(() => this.hear(edge, [start, end]))) return;
     const first = this.begin(), g = this.gate!.gain;
     this.hearing = edge;
     const clip = Math.min(CLIP_S, (end - start) / this.rate), from = edge === 'start' ? start : end - clip * this.rate;
@@ -178,6 +203,7 @@ export class SlowPlayer {
     return t < 0 || into > this.clip ? null : this.from.at + into * this.rate;
   }
   stop(): void {
+    this.next = null;
     clearTimeout(this.timer);
     if (!this.playing) return;
     const at = this.hearing ? this.bounds?.[0] ?? this.from.at : this.at;

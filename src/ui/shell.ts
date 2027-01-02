@@ -139,7 +139,7 @@ export function haptic(): void {
 
 // ---------- Small view helpers ----------
 
-type IconName = 'settings' | 'tuner' | 'check' | 'swap' | 'shuffle' | 'plus' | 'key' | 'skip' | 'focus' | 'search' | 'play' | 'out'
+type IconName = 'top' | 'settings' | 'tuner' | 'check' | 'swap' | 'shuffle' | 'plus' | 'key' | 'skip' | 'focus' | 'search' | 'play' | 'out'
   | 'pin' | 'teacher' | 'lesson' | 'mic' | 'share' | 'rec' | 'video' | 'quarter' | 'ask' | 'send' | 'stop' | 'metro' | 'note' | 'timer' | 'speaker' | 'muted';
 // (The second lot are added below, as the module loads.)
 export const ICON = {
@@ -153,6 +153,7 @@ export const ICON = {
   skip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   focus: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>',
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
+  top: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13L8.5 12z"/><path d="M6 5.5v13"/></svg>',
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
   out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4"/></svg>',
 } as Record<IconName, string>;

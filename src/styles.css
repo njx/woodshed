@@ -1422,11 +1422,13 @@ ws-voices .chip small { font-size: 11px; font-weight: 500; opacity: .7; }
 #s-near { height: 92px; }
 .s-where { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 0; font-size: 14px; }
 .s-where span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.s-transport { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.s-transport { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .s-transport .primary-btn { flex: 1; margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .s-transport .primary-btn svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
 .s-transport .icon-btn { font-size: 22px; flex: none; }
 .s-transport .icon-btn:disabled { opacity: .35; }
+#s-top svg { width: 22px; height: 22px; stroke-width: 2.5; }
+#s-top svg path:first-child { fill: currentColor; stroke: none; }
 .s-first p { margin: 8px 0; font-size: 15px; color: var(--ink-2); }
 .s-first .btn-row button { margin: 0; }
 #s-sizes { margin: 10px 0; padding: 0; gap: 6px; }
