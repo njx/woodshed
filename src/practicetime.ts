@@ -2,6 +2,7 @@ import type { DateStr, PracticeSession as Session } from './types.js';
 import { store, save, flush } from './store.js';
 import { today, addDays } from './dates.js';
 import { uid } from './util.js';
+import { moveOn, stopItem } from './active.js';
 
 // Practice time: sessions of { id, date (the practice day it started on), start, end (ms) }, in
 // state.sessions; state.timing is the id of the one running, or null.
@@ -45,6 +46,7 @@ export function endPractice(now = Date.now()) {
   if (!s) return null;
   s.end = Math.max(s.end, now);
   store.state.timing = null;
+  stopItem(now);
   save();
   return s;
 }
@@ -58,10 +60,12 @@ export function heartbeat(now = Date.now()) {
   if (now - s.end > AWAY_MS || today(new Date(now)) !== s.date) {
     s.away = true;
     store.state.timing = null;
+    stopItem(null); // (when last seen)
     save();
     return 'stopped';
   }
   s.end = Math.max(s.end, now);
+  moveOn(now);
   flush();
   return null;
 }

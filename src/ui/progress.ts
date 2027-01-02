@@ -3,11 +3,12 @@ import { dateStr, daysBetween, addDays, parseDate, niceDate } from '../dates.js'
 import { itemById } from '../practice.js';
 import { levelLabel } from './shell.js';
 import { customElement, state } from 'lit/decorators.js';
-import { View, mount, html, nothing, pips } from './lit.js';
+import { View, mount, html, nothing, pips, segButtons } from './lit.js';
 import { keyFamiliarity, keySessions } from '../keystats.js';
 import { writtenToConcert } from '../keys.js';
 import { rootName } from './exercise.js';
 import { openPracticeTime } from './timesheet.js';
+import { timeOnEach } from '../active.js';
 import { timeByDay, lessonsByDay, practiceDays, streak as streakDays, fmtDuration } from '../practicetime.js';
 import type { DateStr, Id, Key } from '../types.js';
 
@@ -16,6 +17,7 @@ export function renderProgress(root: HTMLElement): void {
 }
 
 const WEEKS = 17; // the heatmap's
+const MOST = 10; // things listed with their time
 const dayLong = (day: DateStr) => niceDate(day, { weekday: 'short', month: 'short', day: 'numeric' });
 // Big numbers for tiles: "45 min", "2.5 h".
 const tileTime = (ms: number) => (ms < 3600000 ? `${Math.round(ms / 60000)} min` : `${(ms / 3600000).toFixed(1).replace(/\.0$/, '')} h`);
@@ -25,6 +27,7 @@ const tileTime = (ms: number) => (ms < 3600000 ? `${Math.round(ms / 60000)} min`
 export class ProgressView extends View {
   @state() selKey: Key | null = null; // the key bar tapped
   @state() selDay: DateStr | null = null; // the heatmap day tapped
+  @state() span = 7; // days, for the time on each thing
 
   render() {
     const state = store.state;
@@ -115,6 +118,8 @@ export class ProgressView extends View {
           : html`<p class="fine">As you practice tunes and exercises, this shows which keys you’re spending time in.</p>`}
       </section>
 
+      ${timeOnEach({ days: 30 }).length ? this.each() : nothing}
+
       <section class="panel">
         <h3 class="section-label">Repertoire</h3>
         <ul class="levels">${levelCounts.map((c) => html`
@@ -130,5 +135,16 @@ export class ProgressView extends View {
           : html`<p class="empty">Nothing logged yet — play something from Today’s set.</p>`}
       </section>
     `;
+  }
+  // Where the time went: what's been on longest (from Start to Stop on their cards).
+  private each() {
+    const all = timeOnEach({ days: this.span }).filter((x) => x.ms >= 30000), most = all[0]?.ms ?? 1;
+    return html`<section class="panel" id="time-each">
+      <div class="row-label"><h3 class="section-label">Time on each thing</h3><div class="seg" id="time-span">${segButtons([[7, '7 days'], [30, '30 days']] as const, this.span, (v) => (this.span = v))}</div></div>
+      <ul class="levels time-each">${all.slice(0, MOST).map(({ t, ms }) => html`
+        <li><span class="te-name">${t.name}</span><span class="lv-bar"><span style="width:${(ms / most) * 100}%"></span></span><b>${fmtDuration(ms)}</b></li>`)}</ul>
+      ${all.length ? nothing : html`<p class="fine">Nothing started in the last ${this.span} days.</p>`}
+      ${all.length > MOST ? html`<p class="fine">And ${all.length - MOST} more, ${fmtDuration(all.slice(MOST).reduce((n, x) => n + x.ms, 0))} in all.</p>` : nothing}
+    </section>`;
   }
 }

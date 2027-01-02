@@ -153,6 +153,7 @@ And by kind:
 | Data | Rule |
 |---|---|
 | The chat with the assistant | On the device, and in backups (`joined()` in `history.ts` merges two). Not synced in the first version |
+| Time on each thing (`times`), what's going now (`active`) | Mostly added. `active` goes with the running session: one for the account, or each device's own? To settle |
 | Practice log, long tones | Mostly added; ratings edited. Merge by field |
 | Recordings to slow down (`tracks`) | Edited on one device at a time, as a rule. Merge by field; `grid`, `loop` and `spots` each whole. The sound is media, like a take's |
 | Diary | Merge by field; if both changed the **text**, keep both, one under the other |

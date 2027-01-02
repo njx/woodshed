@@ -159,15 +159,18 @@ test('tune order: mixed by default, or by group from Settings (applies to today)
   expect(buckets.map((b) => rank[b])).toEqual([...buckets.map((b) => rank[b])].sort());
 });
 
-test('a note on a card: written from its note button, and counted there', async ({ page, ui }) => {
+test('a note written while practicing something is about it, and is on its card', async ({ page, ui }) => {
   await ui.start();
   const card = page.locator('.card').first();
   const name = await card.locator('h2').textContent();
-  await card.locator('.note-chip').click();
+  await ui.begin(card);
+  await expect(page.locator('#today-note')).toHaveAttribute('aria-label', `Note on ${name}`);
+  await page.click('#today-note');
   await expect(page.locator('.sheet .eyebrow')).toHaveText('New note');
   await page.fill('#n-text', 'Watch the 3rd bar');
   await page.click('#n-save');
-  await expect(page.locator('.card').first().locator('.note-chip')).toHaveText('1');
+  await page.locator('.card').first().locator('h2').click();
+  await expect(page.locator('.card-more li')).toContainText('Watch the 3rd bar');
   await expect.poll(async () => {
     const { state } = await ui.saved();
     const e = state.diary.find((x) => x.text === 'Watch the 3rd bar');

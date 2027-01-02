@@ -29,7 +29,8 @@ import { writtenName } from '../pitch.js';
 import { tempoSuggestion, tempoByKey, keyTempo } from '../tempo.js';
 import { standings } from '../nextup.js';
 import { openWrapUp, canWrapUp } from './wrapup.js';
-import './extimer.js';
+import './active.js'; // (<ws-start>)
+import { active, activeNow } from '../active.js';
 import { canRecord } from '../media.js';
 import { chartFor } from '../charts.js';
 import { greeted } from './greet.js';
@@ -88,6 +89,7 @@ export class TodayView extends View {
           const row = (e.target as HTMLElement).closest<HTMLElement>('.row');
           if (row) openItem(row.dataset.id!); // (every row has its item's id)
         }}>${extras.map((t) => (t.type === 'exercise' ? exerciseRow(t, stats) : tuneRow(t, stats)))}</ul>` : nothing}
+      <ws-hint hint="start" text="Tap <b>Start</b> on a card as you begin it: its time is kept, and the buttons at the top are for it."></ws-hint>
       <ws-hint hint="swipe" text="Swipe a card right when you’ve played it, left to swap or remove it. Tap it for your notes."></ws-hint>
     `;
   }
@@ -99,18 +101,20 @@ export class TodayView extends View {
   }
 }
 
-// The tools, as circles at the top right. The metronome's and tuner's show them running (see
+// The tools, as circles at the top right: for what's being practiced, once something's been started (see active.ts),
+// with a ring to say so. The metronome's and tuner's show them running (see
 // liveTools): the tempo, flashing on the beat; the note, green when in tune.
 function toolsHtml() {
-  const tool = (id: string, icon: string, label: string, fn: () => void) => html`<button class="hd-tool" id=${id} aria-label=${label} @click=${fn}><span class="hd-icon">${raw(icon)}</span></button>`;
-  const live = (id: string, icon: string, label: string, fn: () => void) => html`<button class="hd-tool ${id}" id=${id} aria-label=${label} @click=${fn}>
+  const now = activeNow(), tones = now?.t.id === LONG_TONES;
+  const tool = (id: string, icon: string, label: string, fn: () => void, own = false) => html`<button class="hd-tool ${own ? 'own' : ''}" id=${id} aria-label=${label} @click=${fn}><span class="hd-icon">${raw(icon)}</span></button>`;
+  const live = (id: string, icon: string, label: string, fn: () => void, own: boolean) => html`<button class="hd-tool ${id} ${own ? 'own' : ''}" id=${id} data-label=${label} aria-label=${label} @click=${fn}>
     <span class="hd-icon">${raw(icon)}</span><b class="hd-live" aria-hidden="true"></b></button>`;
   return html`<div class="hd-tools" role="toolbar" aria-label="Tools">
     ${tool('today-settings', ICON.settings, 'Settings', () => goTo('settings'))}
-    ${tool('today-note', ICON.note, 'New note', () => openNote(null))}
-    ${canRecord() ? tool('today-rec', ICON.rec, 'Record', () => openRecorder()) : nothing}
-    ${live('today-metro', ICON.metro, 'Metronome', () => openMetronome())}
-    ${live('today-tuner', ICON.tuner, 'Tuner', () => openTuner())}
+    ${tool('today-note', ICON.note, now ? `Note on ${now.t.name}` : 'New note', () => openNote(null, now ? { itemId: now.t.id } : undefined), !!now)}
+    ${canRecord() ? tool('today-rec', ICON.rec, now ? `Record ${now.t.name}` : 'Record', () => (now ? recordItem(now.t, now.it) : openRecorder()), !!now) : nothing}
+    ${live('today-metro', ICON.metro, now ? `Metronome for ${now.t.name}` : 'Metronome', () => (now ? metronomeFor(now.t, now.it) : openMetronome()), !!now)}
+    ${live('today-tuner', ICON.tuner, tones ? 'Tuner, for long tones' : 'Tuner', () => (tones ? openLongTones({ back: render }) : openTuner()), tones)}
   </div>`;
 }
 
@@ -128,7 +132,7 @@ function liveTools() {
       m.classList.toggle('beat', !!c && c.since < 0.1);
       m.classList.toggle('accent', !!c && c.since < 0.1 && c.beat === 0 && ms.beats > 1);
       $('.hd-live', m).textContent = ms.running ? String(ms.bpm) : '';
-      m.setAttribute('aria-label', ms.running ? `Metronome, ${ms.bpm} bpm` : 'Metronome');
+      m.setAttribute('aria-label', ms.running ? `Metronome, ${ms.bpm} bpm` : m.dataset.label!);
     }
     const tn = document.getElementById('today-tuner');
     if (tn) {
@@ -142,7 +146,7 @@ function liveTools() {
       tn.classList.toggle('sharp', !!note && off > 5 && note.cents > 0);
       tn.classList.toggle('flat', !!note && off > 5 && note.cents < 0);
       $('.hd-live', tn).textContent = ts.running ? name || '–' : '';
-      tn.setAttribute('aria-label', !ts.running ? 'Tuner' : !note ? 'Tuner, listening'
+      tn.setAttribute('aria-label', !ts.running ? tn.dataset.label! : !note ? 'Tuner, listening'
         : off <= 5 ? `Tuner: ${name}, in tune` : `Tuner: ${name}, ${Math.round(off)} cents ${note.cents > 0 ? 'sharp' : 'flat'}`);
     }
     if ((ms.running || ts.running) && (m || tn)) liveRaf = requestAnimationFrame(tick);
@@ -193,12 +197,13 @@ export class Card extends View {
       </div>
       ${played ? nothing : html`<div class="swipe-actions">${this.actions().map(([a, fn], n) => html`
         <button class="sa-${a}" data-act=${n} tabindex="-1" @click=${(e: Event) => { e.stopPropagation(); closeSwipes(); fn(); }}>${raw(a === 'swap' ? ICON.swap : ICON.skip)}<span>${a === 'swap' ? 'Swap' : 'Remove'}</span></button>`)}</div>`}
-      <article class="card b-${it.bucket} ${played ? 'done' : ''}" data-item-id=${t.id} tabindex="0" aria-expanded=${String(this.opened)} @click=${(e: Event) => this.tap(e)}>
+      <article class="card b-${it.bucket} ${played ? 'done' : ''} ${active()?.pid === it.pid ? 'active' : ''}" data-item-id=${t.id} tabindex="0" aria-expanded=${String(this.opened)} @click=${(e: Event) => this.tap(e)}>
         <div class="card-top">
           <span class="bucket"><i></i>${it.warmup ? 'Warm-up' : own ? why : BUCKETS[it.bucket].label}</span>
           <span class="style">${[about, !own && why].filter(Boolean).join(' · ')}</span>
           ${priBadge(t.priority)}
-          <span class="card-tools">${t.type === 'exercise' && !it.warmup ? html`<ws-ex-timer-chip .item=${t}></ws-ex-timer-chip>` : nothing}${t.id === LONG_TONES ? this.toneChip() : nothing}${this.noteChip(t)}${this.recChip(t)}${this.tempoChip(t, it)}</span>
+          ${tempoText(t, it)}
+          <ws-start class="card-tools" .item=${t} .it=${it} .going=${active()?.id ?? null}></ws-start>
         </div>
         ${chip !== nothing ? name : nothing}
         <div class="card-actions">
@@ -252,7 +257,7 @@ export class Card extends View {
   // A tap opens the card, or closes it; on its key, straight to its details (the notation, the chart).
   tap(e: Event) {
     const card = e.currentTarget as SwipeCard, on = e.target as Element;
-    if (card._swiped || on.closest('.rating, .suggest, .tempo-chip, .add-warm')) return;
+    if (card._swiped || on.closest('.rating, .suggest, ws-start, .add-warm')) return;
     if (isWide()) { if (!card.hasAttribute('data-shown')) this.details(); } // (there's room for them beside it)
     else if (on.closest('.keychip')) this.details();
     else this.opened = !this.opened;
@@ -276,39 +281,25 @@ export class Card extends View {
       <button class="link-btn" data-details @click=${(e: Event) => { e.stopPropagation(); this.details(); }}>${has ? `${has} and settings` : 'Settings'} ›</button>
     </div>`;
   }
-  // Long tones: the tuner, tracking them (each saved one counts as playing it).
-  toneChip() {
-    return html`<button class="tone-chip" id="card-long-tones" aria-label="Long tones with the tuner" @click=${(e: Event) => { e.stopPropagation(); openLongTones({ back: render }); }}>${raw(ICON.tuner)}</button>`;
-  }
-  // A note on it: today's count, and a tap to write one.
-  noteChip(t: Item) {
-    const n = entriesFor(t.id).filter((e) => e.date === dateStr() && !e.media?.length).length;
-    return html`<button class="note-chip ${n ? '' : 'empty'}" aria-label="Note on ${t.name}${n ? ` (${n} today)` : ''}" @click=${(e: Event) => { e.stopPropagation(); openNote(null, { itemId: t.id }); }}>${raw(ICON.note)}${n ? html`<span>${n}</span>` : nothing}</button>`;
-  }
-  // Record a take of it; shows how many were recorded today.
-  recChip(t: Item) {
-    if (!canRecord()) return nothing;
-    const n = entriesFor(t.id).filter((e) => e.date === dateStr() && e.media?.length).length;
-    return html`<button class="rec-chip ${n ? '' : 'empty'}" aria-label="Record ${t.name}${n ? ` (${n} today)` : ''}" @click=${(e: Event) => { e.stopPropagation(); this.record(t); }}>${raw(ICON.rec)}${n ? html`<span>${n}</span>` : nothing}</button>`;
-  }
-  record(t: Item) {
-    const item = this.item;
-    const text = t.type === 'exercise'
-      ? takeLabel(t, item.keys || [], item.types || null, item.prog || null, playTempo(t, item))
-      : [item.key != null && `In ${kn(item.key)}`, t.tempo && `${t.tempo} bpm`].filter(Boolean).join(' · ');
-    openRecorder({ itemId: t.id, text, back: render });
-  }
-  // Its tempo (a warm-up's own), opening the metronome.
-  tempoChip(t: Item, it: PlanItem) {
-    const byKey = tempoByKey(t) && !it.warmup && !!it.keys?.length;
-    const open = (e: Event) => { e.stopPropagation(); openMetronome({ itemId: t.id, pid: it.warmup ? it.pid : undefined, ...(byKey ? { keys: it.keys! } : {}) }); };
-    // A scale or arpeggio: its tempos in today's keys (the range, when they differ).
-    const tempos = byKey ? [...new Set(it.keys!.map((k) => keyTempo(t, k)).filter((b): b is number => b != null))].sort((a, b) => a - b) : [];
-    const bpm = byKey ? (tempos.length ? (tempos.length > 1 ? `${tempos[0]}–${tempos.at(-1)}` : `${tempos[0]}`) : null) : playTempo(t, it);
-    return bpm
-      ? html`<button class="tempo-chip" aria-label="Tempo ${bpm} bpm${byKey ? ' (each key its own)' : ''}, open metronome" @click=${open}>${raw(ICON.quarter)}<span>${bpm}</span></button>`
-      : html`<button class="tempo-chip empty" aria-label="Set a tempo" @click=${open}>${raw(ICON.metro)}</button>`;
-  }
+}
+
+// Record a take of something in the set, labelled with what it's played in today.
+function recordItem(t: Item, it: PlanItem) {
+  const text = t.type === 'exercise'
+    ? takeLabel(t, it.keys || [], it.types || null, it.prog || null, playTempo(t, it))
+    : [it.key != null && `In ${kn(it.key)}`, t.tempo && `${t.tempo} bpm`].filter(Boolean).join(' · ');
+  openRecorder({ itemId: t.id, text, back: render });
+}
+// Its tempo: a warm-up's own; a scale or arpeggio's, in each of today's keys.
+const byKey = (t: Item, it: PlanItem) => tempoByKey(t) && !it.warmup && !!it.keys?.length;
+function metronomeFor(t: Item, it: PlanItem) {
+  if (metronome.state.running && !metronome.state.itemId) return openMetronome(); // (the one that's on, for nothing in particular)
+  openMetronome({ itemId: t.id, pid: it.warmup ? it.pid : undefined, ...(byKey(t, it) ? { keys: it.keys! } : {}) });
+}
+function tempoText(t: Item, it: PlanItem) {
+  const tempos = byKey(t, it) ? [...new Set(it.keys!.map((k) => keyTempo(t, k)).filter((b): b is number => b != null))].sort((a, b) => a - b) : [];
+  const bpm = byKey(t, it) ? (tempos.length ? (tempos.length > 1 ? `${tempos[0]}–${tempos.at(-1)}` : `${tempos[0]}`) : null) : playTempo(t, it);
+  return bpm ? html`<span class="card-tempo" aria-label="${bpm} bpm">${raw(ICON.quarter)}${bpm}</span>` : nothing;
 }
 
 function keyChip(it: PlanItem, t: Item): TemplateResult | typeof nothing {

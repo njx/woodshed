@@ -49,7 +49,7 @@ in today's set), or tap **Add to today's set** in its details. To get to one qui
 **A–Z index** down the right edge jumps to a letter (tap it, or slide along it); it sorts the list
 A–Z if it's sorted another way. (A leading "The", "A" or "An" doesn't count: *The Girl From
 Ipanema* is under G.) Once it's played, rate how it went (Rough / OK / Solid) on the card, beside the ✓.
-A card shows just the name, its note / record / tempo buttons (small, on its top line), and its
+A card shows just the name, its tempo and **Start** (on its top line; see Practicing one thing), and its
 key beside the ✓ (with no key, the name is); how well you
 know it, when you last played it and how often are in its details. A priority badge shows only
 for critical and high priority.
@@ -234,10 +234,26 @@ heatmap, with lessons' time (see Diary). A day counts toward the streak and *day
 marked something played, ran the timer five minutes or more, or had a lesson. The assistant sees it
 too.
 
+### Practicing one thing
+
+Tap **Start** on a card (or in a tune's or exercise's details) as you begin it. Its card is lit up, its time
+runs, and the buttons at the top of Today are for it: a note goes on it, a recording is a take of it (labelled
+with the keys it's in), and the metronome opens at its tempo and keeps it. For Long tones, the tuner opens tracking them. Those
+buttons have a ring while they're for something in particular. With nothing started, they're for nothing in
+particular, like tuning up before you begin.
+
+One thing goes at a time: starting another stops it, and so do **Stop** (its time, on the card), its ✓, and ending
+practice. Starting something starts the practice timer too. A metronome or bass left on for it stops with it. On
+other screens a pill shows its time, and opens its details.
+
+The day's time on it is on its card, in its history, and in Progress under **Time on each thing** (the last 7 or 30
+days). If you forgot to stop, put it right under the day's practice time. It's in `src/active.ts`.
+
 ## Exercise timer
 
 An exercise can have a **timer**: tap **Timer** in its details to set and start it. The first time you set
-is kept, for every day, and its card in today's set shows it. Tap that to start it, or to change the time:
+is kept, for every day, and **Start** on its card shows it and starts it, counting down what's left of it (stop and
+start again, and it goes on from there). To change the time, tap **Timer** in its details:
 before it starts, for today only (or tap **Use it every day**); while it's running, adding or taking off
 minutes. The usual time is also in its settings (**Timer**; 0 for none). One runs at a time, counting down in a pill on every
 screen, and it rings when it's done until you tap **Stop** (or **+1 min**), for up to 30 seconds.
@@ -247,8 +263,8 @@ locked, or in another app, you won't hear it. It still goes by the clock, and sa
 
 ## Metronome and tempo
 
-Open the **metronome** from Today, or from the tempo button on any tune or exercise card (or its
-details). It has ±1/±5 buttons, a slider, tap tempo, beats per bar with an accented downbeat, and
+Open the **metronome** from Today (it's for what you've started, if anything), or from a tune's or exercise's
+details. It has ±1/±5 buttons, a slider, tap tempo, beats per bar with an accented downbeat, and
 pulsing beat dots. Clicks are scheduled on the Web Audio clock so the beat stays steady. It keeps
 running while you move around the app (a small pill shows the tempo; tap it to reopen, × to stop),
 keeps the screen awake, and plays through the iPhone's silent switch where Safari allows it.
@@ -307,7 +323,7 @@ how much priority matters, other keys for tunes) are rows too, each opening its 
 
 The metronome stops when the app goes into the background (the phone slows it down there, so it
 would drift); coming back, a message offers **Start again**. A warm-up is played at its tune's
-tempo: its card's tempo button and metronome are the tune's, and that's the tempo saved with it.
+tempo: its card's tempo and metronome are the tune's, and that's the tempo saved with it.
 
 ## Chord charts
 
@@ -543,8 +559,7 @@ slowing down is [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stret
 ### Recordings
 
 Record audio or video of your practice from Today, the Diary, a tune's or exercise's details, or a
-note. Each card in Today's set has a record button too (next to the tempo), which shows how many
-takes of it you've recorded today; a take from there goes with that tune or exercise, labelled with
+note. Once you've started something in Today's set, a take goes with it, labelled with
 the key(s) it's in today. An exercise keeps its takes under **Recordings**, right below its notation, each labelled with
 what you were playing (keys, scale or chord types, or the progression, and tempo). The
 recorder shows a live level meter (or camera preview) and a timer; when you stop, play it back

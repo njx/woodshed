@@ -799,13 +799,6 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 /* ---------- Metronome & tempo ---------- */
 
 
-.card-sub .note-chip, .card-sub .rec-chip, .card-sub .tempo-chip { margin-left: auto; }
-.card-sub .note-chip ~ .rec-chip, .card-sub .note-chip ~ .tempo-chip { margin-left: 0; }
-.tempo-chip, .rec-chip, .note-chip {
-  flex: none; height: 28px; min-width: 32px; padding: 0 10px; border-radius: 14px;
-  background: var(--surface-2); font-size: 13px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums;
-}
-.tempo-chip.empty, .rec-chip.empty, .note-chip.empty { color: var(--ink-3); font-weight: 600; }
 .suggest.tempo.up { background: color-mix(in srgb, var(--exercise) 16%, var(--surface)); }
 .suggest.tempo.up .pill-btn { background: var(--exercise); color: #fff; }
 
@@ -858,11 +851,6 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .mp-dot.on.accent { background: var(--danger); }
 .mp-stop { padding: 0 14px 0 8px; }
 .mp-stop svg { width: 16px; height: 16px; }
-.tempo-chip, .rec-chip, .note-chip { display: inline-flex; align-items: center; gap: 2px; }
-.tempo-chip svg, .rec-chip svg, .note-chip svg { width: 15px; height: 15px; }
-.note-chip svg { color: var(--learn); }
-.note-chip.empty svg { color: var(--ink-3); }
-.tempo-chip.empty svg { width: 16px; height: 16px; }
 .suggest .pill-btn svg { width: 15px; height: 15px; }
 
 /* ---------- Assistant ---------- */
@@ -1109,9 +1097,6 @@ textarea.mono { font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .greet .link-btn { display: block; margin: 14px auto 0; padding: 10px 16px; font-size: 15px; }
 @keyframes greet-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .greet { animation: none; } }
-.rec-chip svg { color: var(--danger); }
-.rec-chip.empty svg { color: var(--ink-3); }
-.card-sub .rec-chip + .tempo-chip { margin-left: 0; }
 .rec-mic { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; color: var(--ink-3); }
 .rec-mic select { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); color: var(--ink); font-size: 16px; border: 0; }
 .note-rm { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: -4px -6px -4px 0; border-radius: 50%; color: var(--ink-3); }
@@ -1128,9 +1113,6 @@ textarea.mono { font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
   transition: padding .2s;
 }
 /* An exercise's timer: its pill (above the metronome's, where that shows), and its alarm, over everything. */
-.timer-chip { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border-radius: 14px; background: var(--surface-2); font-size: 13px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.timer-chip svg { width: 15px; height: 15px; }
-.timer-chip.on { background: var(--ink); color: var(--bg); }
 .extimer-pill {
   position: fixed; left: 12px; z-index: 25;
   bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
@@ -1360,7 +1342,6 @@ ws-chart .row-label > span:first-child { min-width: 0; overflow: hidden; text-ov
 /* Cards: just the chips under the name (how well you know it, and when you last played it, are
    in its details). */
 .card-sub { justify-content: flex-start; gap: 6px; }
-.card-sub .note-chip, .card-sub .rec-chip, .card-sub .tempo-chip { margin-left: 0 !important; }
 /* ⓘ: a small round "i" by a heading; its text below, shown on tap. */
 .info-btn { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; vertical-align: 1px; border-radius: 50%; border: 1.5px solid var(--ink-3); color: var(--ink-3); background: transparent; font: italic 700 12px/1 var(--serif); text-transform: none; letter-spacing: 0; padding: 0; flex: none; }
 .info-btn[aria-expanded="true"] { background: var(--ink-3); color: var(--bg); }
@@ -1393,14 +1374,28 @@ ws-chart .row-label > span:first-child { min-width: 0; overflow: hidden; text-ov
 .choice-list .set-label { flex: 1; display: grid; gap: 2px; }
 .choice-list .set-label small { font-weight: 400; font-size: 13.5px; color: var(--ink-3); }
 .choice-list .set-check { color: var(--accent); font-weight: 700; font-size: 18px; }
-/* Cards: the note / record / tempo buttons small, at the right of the top line; the key (or the
-   rating) and ✓ share the row under the name. */
+/* Start and Stop, on a card (small, at the right of its top line) and in details; what's going is lit up, and so are the tools for it. */
+.start-btn { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px 0 9px; border-radius: 16px; background: var(--surface-2); color: var(--ink-2); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.start-btn svg { width: 15px; height: 15px; fill: currentColor; stroke: none; }
+.start-btn.on { background: var(--accent); color: var(--accent-ink); }
+.card-tools .spent, .start-row .spent { align-self: center; font-size: 13px; color: var(--ink-3); white-space: nowrap; margin-right: 4px; }
+.start-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.start-row > .in-today, .start-row > .add-today { margin: 0; }
+.start-row > .in-today { flex: 1; min-width: 0; }
+.start-row .spent { margin: 0; }
+.start-row .start-btn { height: 40px; padding: 0 18px 0 14px; border-radius: 20px; font-size: 15px; }
+.card-tempo { flex: none; display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+.card-tempo svg { width: 14px; height: 14px; }
+.card.active { box-shadow: 0 0 0 2.5px var(--accent), var(--shadow); }
+.hd-tool.own { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
+.active-pill .pt-dot { margin-right: 2px; }
+.time-each li { grid-template-columns: minmax(0, 1.3fr) 1fr auto; }
+.te-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#time-span { width: 150px; margin: 0 0 12px; }
+#pt-each .pt-when { overflow: hidden; text-overflow: ellipsis; }
+/* The key (or the rating) and ✓ share the row under the name. */
 .card-tools { display: inline-flex; gap: 4px; margin-left: auto; flex: none; }
 .card-top .pri { margin-left: 0; }
-.card-tools .note-chip, .card-tools .rec-chip, .card-tools .tempo-chip { height: 30px; min-width: 32px; padding: 0 8px; margin: 0 !important; }
-/* Long tones' card: the tuner, tracking them */
-.tone-chip { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 30px; min-width: 32px; padding: 0 8px; border-radius: 14px; background: var(--surface-2); color: var(--good); }
-.tone-chip svg { width: 16px; height: 16px; }
 #x-long-tones { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
 #x-long-tones svg { width: 18px; height: 18px; }
 #x-long-tones + .fine { margin-top: 6px; }
@@ -1506,6 +1501,7 @@ ws-voices .chip small { font-size: 11px; font-weight: 500; opacity: .7; }
   #today-settings, #settings-done { display: none; } /* (it's one of the tabs) */
   :is(.card, .row)[data-shown] { box-shadow: inset 3px 0 0 var(--accent), var(--shadow); }
   .row[data-shown] { box-shadow: inset 3px 0 0 var(--accent); }
+  .card.active[data-shown] { box-shadow: inset 3px 0 0 var(--accent), 0 0 0 2.5px var(--accent), var(--shadow); }
 
   #sheet-root, .panel-empty { left: calc(var(--rail) + var(--list)); right: var(--chat); }
   #sheet-root { z-index: 10; }

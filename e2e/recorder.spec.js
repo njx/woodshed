@@ -152,17 +152,17 @@ test('record an exercise from its details: the take is kept with it, labelled wi
   await ui.expectNoSideScroll();
 });
 
-test('record from a card in today’s set: the take goes with that exercise', async ({ page, ui }) => {
+test('record while practicing something in today’s set: the take goes with that exercise', async ({ page, ui }) => {
   await ui.start();
   const card = page.locator('.card.b-exercise', { has: page.locator('.keychip') }).first();
   const id = await card.getAttribute('data-item-id');
-  await card.locator('.rec-chip').click();
+  await ui.begin(card);
+  await page.click('#today-rec');
   await record(page, 1000);
   await expect(page.locator('#rec-tune')).toHaveValue(await card.locator('h2').textContent());
   await expect(page.locator('#rec-text')).not.toHaveValue('');
   await page.click('#rec-keep');
   await expect(page.locator('.sheet')).toHaveCount(0, { timeout: 15_000 }); // (once the take is stored)
-  await expect(page.locator(`.card[data-item-id="${id}"] .rec-chip`)).toHaveText('1'); // one take today
   await expect.poll(async () => (await ui.saved()).state.diary[0]?.itemId).toBe(id);
   await page.screenshot({ path: test.info().outputPath('card.png') });
   await ui.expectNoSideScroll();

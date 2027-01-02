@@ -8,7 +8,10 @@ import {
   excludedIds, swapWarmup, dropOrphanWarmups, buildPlan, addWarmups as addTuneWarmups, addWarmup as addOneWarmup, tryWithTune as tryThrough,
 } from '../plan.js';
 import { command, f, CommandError } from './core.js';
-import type { Exercise, Id, Item, Key, PlanItem, Rating, Tune } from '../types.js';
+import { active, setTimeOn, startItem as start, stopIfGone, stopItem as stop, timeOn } from '../active.js';
+import { fmtDuration, startPractice } from '../practicetime.js';
+import { dateStr, niceDate } from '../dates.js';
+import type { DateStr, Exercise, Id, Item, Key, PlanItem, Rating, Tune } from '../types.js';
 
 // Today's set: what's in it, in which keys, and what's been played.
 
@@ -81,6 +84,7 @@ export const removeFromToday = command<{ entry: Id }>({
     else if (!it.warmup) plan.skipped.push(it.itemId);
     plan.items = plan.items.filter((i) => i !== it);
     dropOrphanWarmups();
+    stopIfGone();
     note(it.warmup ? `Took out the ${t.name} warm-up` : `Took ${t.name} out of today’s set`);
     return { removed: t.name };
   },
@@ -100,6 +104,7 @@ export const swapInToday = command<{ entry: Id }>({
     const i = plan.items.indexOf(it);
     if (it.warmup) {
       if (!swapWarmup(i)) throw new CommandError('No other warm-up for this tune');
+      stopIfGone();
       note(`Swapped the ${t.name} warm-up`);
       return { swapped: t.name, for: itemById(plan.items[i].itemId)?.name };
     }
@@ -113,6 +118,7 @@ export const swapInToday = command<{ entry: Id }>({
     (focus ? plan.focusSkipped : plan.skipped).push(it.itemId);
     plan.items[i] = makePlanItem(other, itemStats(), focus ? 'focus' : bucketOf(other));
     dropOrphanWarmups();
+    stopIfGone();
     note(`Swapped out ${t.name}`);
     return { swapped: t.name, for: other.name };
   },
@@ -155,6 +161,56 @@ export const setHowToday = command<{ entry: Id; how: string }>({
   },
 });
 
+// What's being practiced now (see active.ts). Starting something starts the practice timer too.
+export const startItem = command<{ item: Id; entry?: Id }, { started: string }>({
+  name: 'start_item',
+  description: "Start practicing something, as Start on its card does: the time goes on it, and the buttons at the top of Today (note, record, metronome) are for it. One thing at a time: what was going stops. If it isn't in today's set it's put there. When they say they're starting or moving on to something; mark_played when they're done with it.",
+  fields: { item: f.item(), entry: f.opt(f.entry()) },
+  run({ item, entry }, { note }) {
+    const t = itemById(item)!;
+    ensurePlan();
+    let it = entry ? entryFor(entry, t) : todayItem(t);
+    if (!it) {
+      if (onlyWithTunes(t)) throw new CommandError(`${t.name} only goes over a tune’s chords: try it through a tune, or add it as a warm-up, and start that.`);
+      addItem(t);
+      it = todayItem(t)!;
+      note(`Added ${t.name} to today’s set`);
+    }
+    if (active()?.pid === it.pid) throw new CommandError(`${t.name} is already going.`);
+    startPractice();
+    start(it);
+    note(`Started ${t.name}`);
+    return { started: t.name };
+  },
+});
+export const stopItem = command<Record<string, never>, { stopped: string; minutes_today: number }>({
+  name: 'stop_item',
+  description: 'Stop what’s being practiced now (as Stop on its card does), without starting anything else. The practice timer goes on.',
+  fields: {},
+  run(_, { note }) {
+    const a = stop(), t = a && itemById(a.itemId);
+    if (!t) throw new CommandError('Nothing’s been started.');
+    const ms = timeOn(t.id);
+    note(`Stopped ${t.name}${ms >= 60000 ? ` · ${fmtDuration(ms)} today` : ''}`);
+    return { stopped: t.name, minutes_today: Math.round(ms / 60000) };
+  },
+});
+export const setItemMinutes = command<{ item: Id; minutes: number; date?: DateStr }>({
+  name: 'set_item_minutes',
+  description: 'Put right how long was spent on something on a day, in all (they forgot to stop it, say). Only for something that has time that day, and not while it’s going.',
+  fields: { item: f.item(), minutes: f.int('0 takes it out'), date: f.opt(f.str('The day, like 2026-10-24 (today if left out)')) },
+  undoToast: true,
+  run({ item, minutes, date = dateStr() }, { note }) {
+    const t = itemById(item)!;
+    if (active()?.itemId === item && date === dateStr()) throw new CommandError(`${t.name} is still going: stop it first.`);
+    if (!timeOn(item, date)) throw new CommandError(`${t.name} has no time on it that day.`);
+    if (!(minutes >= 0 && minutes <= 720)) throw new CommandError('That’s 0 to 720 minutes.');
+    setTimeOn(item, date, Math.round(minutes) * 60000);
+    note(`${t.name}: ${minutes ? `${Math.round(minutes)} min` : 'no time'} ${date === dateStr() ? 'today' : `on ${niceDate(date, { month: 'short', day: 'numeric' })}`}`);
+    return { minutes: Math.round(minutes) };
+  },
+});
+
 // Played: logged for today (in today's keys, or as given), rated OK unless said.
 interface PlayedInput { item: Id; entry?: Id; keys?: number[]; rating?: Rating }
 export const markPlayed = command<PlayedInput>({
@@ -167,6 +223,8 @@ export const markPlayed = command<PlayedInput>({
     if (it ? isPlanItemPlayed(it) : todaysEntry(t.id) && !keys) throw new CommandError(`${t.name} is already logged for today.`);
     logPlayed(t.id, it || (t.type === 'tune' ? { key: t.keys[0] ?? null } : { keys: keys ?? [] }));
     if (rating && rating !== 'ok') rate(t.id, rating, it);
+    const now = active(); // (done with it)
+    if (now && (it ? now.pid === it.pid : now.itemId === t.id)) stop();
     note(`Played ${t.name}${rating && rating !== 'ok' ? ` (${rating})` : ''}`);
     return { logged: t.name, rating: rating || 'ok' };
   },
@@ -207,6 +265,7 @@ export const newSet = command<Record<string, never>>({
   undoToast: true,
   run(_, { note }) {
     buildPlan(true);
+    stopIfGone();
     note('New set picked');
     return {};
   },

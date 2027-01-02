@@ -1,3 +1,4 @@
+import { active, activeNow, timeOn, timeOnEach } from '../active.js';
 import { running, practicedMs, timeByDay, practiceDays, streak, lessonsByDay } from '../practicetime.js';
 import { store } from '../store.js';
 import { LEVELS, PRIORITIES, TRANSPOSITIONS, CATEGORIES, KEY_MODES } from '../constants.js';
@@ -109,6 +110,7 @@ function progressionList(t: Tune) {
 
 function planSummary() {
   ensurePlan();
+  const now = active();
   const stats = itemStats();
   const ask = standings({ beforeToday: true });
   return store.state.plan!.items.map((it) => { // (ensurePlan made it)
@@ -133,6 +135,8 @@ function planSummary() {
       ...(it.warmup ? { warm_up_for: itemById(it.warmup)?.name } : {}),
       ...(it.prog ? { progression: it.prog.name } : {}),
       played: !!e,
+      ...(now?.pid === it.pid ? { going_now: true } : {}),
+      ...(!it.warmup && timeOn(t.id) >= 30000 ? { minutes_today: Math.round(timeOn(t.id) / 60000) } : {}),
       rating: e?.rating || null,
       level: levelLabel(t.level),
       last_played: stats.get(t.id)?.last || null,
@@ -145,12 +149,13 @@ export function appSnapshot(): string {
   const s = store.state.settings;
   const today = dateStr();
   const last = noteFromLastTime();
-  const plan = planSummary();
+  const plan = planSummary(), now = activeNow();
   const tunes = store.state.items.filter((t) => t.type === 'tune');
   return [
     `Today is ${today}. Keys and notes are shown as written for ${s.view === 'c' ? 'concert pitch' : `${TRANSPOSITIONS[s.view].label.toLowerCase()} (a ${TRANSPOSITIONS[s.view].key} instrument)`}; the instruments they play: ${s.instruments.map((i) => TRANSPOSITIONS[i].label).join(', ')}.`,
     `Library: ${tunes.length} tunes, ${store.state.items.length - tunes.length} exercises.`,
     `Today's set: ${plan.map((p) => `${p.name}${p.played ? ' (played)' : ''}`).join('; ') || 'empty'}.`,
+    ...(now ? [`Practicing now: ${now.t.name} (entry ${now.it.pid}), ${Math.round(timeOn(now.t.id) / 60000)} min today.`] : []),
     ...(last ? [`Their note for next time, from ${last.date}: ${last.text}`] : []),
     `Open to-dos: ${openTodos().length}. Diary: ${store.state.diary.length} notes.`,
   ].join('\n');
@@ -336,7 +341,7 @@ export const QUERIES: Command[] = [
         .filter((e) => e.itemId === t.id)
         .sort((x, y) => y.date.localeCompare(x.date))
         .slice(0, 12)
-        .map((e) => ({ date: e.date, keys: entryKeys(e).map(t.type === 'tune' ? writtenName : rootName), rating: e.rating, tempo: e.bpm || null, ...(e.how ? { how: e.how } : {}), ...(e.keyBpm ? { tempo_in_each_key: e.keyBpm } : {}) }));
+        .map((e) => ({ date: e.date, keys: entryKeys(e).map(t.type === 'tune' ? writtenName : rootName), rating: e.rating, tempo: e.bpm || null, ...(timeOn(t.id, e.date) >= 30000 ? { minutes: Math.round(timeOn(t.id, e.date) / 60000) } : {}), ...(e.how ? { how: e.how } : {}), ...(e.keyBpm ? { tempo_in_each_key: e.keyBpm } : {}) }));
       return {
         ...itemSummary(t, stats),
         goal_tempo: t.goalTempo || null,
@@ -356,7 +361,7 @@ export const QUERIES: Command[] = [
   }),
   query<Record<string, never>>({
     name: 'get_practice_stats',
-    description: 'Overall practice picture: streak and days practiced (days with something played, the timer run, or a lesson), recent days, practice time (minutes per day: the practice timer plus lessons), lessons (minutes, by day), sessions per key in the last 30 days (keys as written for the current instrument) and how familiar each key is, repertoire by level, and what was played in the last week.',
+    description: 'Overall practice picture: streak and days practiced (days with something played, the timer run, or a lesson), recent days, practice time (minutes per day: the practice timer plus lessons), lessons (minutes, by day), sessions per key in the last 30 days (keys as written for the current instrument) and how familiar each key is, repertoire by level, what was played in the last week, and the minutes spent on each thing in the last 7 and 30 days (only what was started and stopped on its card, so not everything).',
     fields: {},
     run: () => {
       const log = store.state.log;
@@ -376,6 +381,7 @@ export const QUERIES: Command[] = [
         keys: [...Array(12).keys()].map((r) => ({ key: rootName(r), sessions_30d: sess[r], familiarity: Math.round(fam[r] * 10) / 10 })),
         tunes_by_level: Object.fromEntries(([3, 2, 1, 0] as const).map((l) => [levelLabel(l), tunes.filter((t) => (t.level ?? 0) === l).length])),
         last_7_days: lastWeek,
+        ...Object.fromEntries([7, 30].map((days) => [`minutes_on_each_last_${days}_days`, Object.fromEntries(timeOnEach({ days }).filter((x) => x.ms >= 30000).slice(0, 40).map(({ t, ms }) => [t.name, Math.round(ms / 60000)]))])),
         minutes_practiced_by_day: Object.fromEntries([...timeByDay()].filter(([d]) => daysBetween(d, today) < 30).sort().map(([d, ms]) => [d, Math.round(ms / 60000)])),
         lessons_by_day: Object.fromEntries([...lessonsByDay()].filter(([d]) => daysBetween(d, today) < 30).sort().map(([d, ms]) => [d, Math.round(ms / 60000)])),
       };

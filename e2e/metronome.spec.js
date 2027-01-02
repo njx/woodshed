@@ -23,11 +23,11 @@ test('working tempo, and suggestions to speed up or slow down', async ({ page, u
   // Set a tune's tempo from its card.
   const card = page.locator('.card:not(.b-exercise)').first();
   const id = await card.getAttribute('data-item-id');
-  await card.locator('.tempo-chip').click();
+  await ui.metronome(card);
   await expect(page.locator('.sheet .eyebrow')).toContainText(await card.locator('h2').textContent());
   for (let i = 0; i < 4; i++) await page.click('[data-step="5"]'); // 100 → 120
   await ui.backdrop();
-  await expect(card.locator('.tempo-chip')).toContainText('120');
+  await expect(card.locator('.card-tempo')).toContainText('120');
 
   // Solid yesterday at 120; solid again today → suggest 126.
   await page.waitForTimeout(400); // let the tempo save
@@ -44,12 +44,12 @@ test('working tempo, and suggestions to speed up or slow down', async ({ page, u
   await c.locator('.rating button[data-v="solid"]').click();
   await expect(c.locator('.suggest.tempo')).toContainText('126');
   await c.locator('[data-tempo-to]').click();
-  await expect(c.locator('.tempo-chip')).toContainText('126');
+  await expect(c.locator('.card-tempo')).toContainText('126');
 
   // Rough on another tune → suggest slowing down.
   const other = page.locator('.card:not(.b-exercise):not(.done)').first();
   const oid = await other.getAttribute('data-item-id');
-  await other.locator('.tempo-chip').click();
+  await ui.metronome(other);
   await page.click('[data-step="-5"]');
   await ui.backdrop();
   const o = page.locator(`.card[data-item-id="${oid}"]`);
@@ -71,7 +71,7 @@ test('started from a card, the metronome can be stopped from the Today circle', 
   await ui.start();
   const card = page.locator('.card:not(.b-exercise)').first();
   const name = await card.locator('h2').textContent();
-  await card.locator('.tempo-chip').click();
+  await ui.metronome(card);
   await page.click('#m-go');
   await ui.backdrop();
   await expect(page.locator('#today-metro')).toHaveClass(/\blive\b/);
@@ -90,27 +90,27 @@ test('a warm-up’s tempo starts at its tune’s; then changing one doesn’t ch
   // A tune with a tempo, then a warm-up for it.
   const tune = page.locator('.card:not(.b-exercise)', { has: page.locator('[data-add-warm]') }).first();
   const tuneName = await tune.locator('h2').textContent();
-  await tune.locator('.tempo-chip').click();
+  await ui.metronome(tune);
   await page.click('[data-step="5"]');
   await ui.backdrop();
-  const bpm = Number(await tune.locator('.tempo-chip').textContent());
+  const bpm = Number(await tune.locator('.card-tempo').textContent());
   await tune.locator('[data-add-warm]').click();
   await page.locator('.pick-list [data-pick]').first().click();
   const warm = page.locator('.card', { has: page.locator('.style', { hasText: `for ${tuneName}` }) }).first();
-  await expect(warm.locator('.tempo-chip')).toHaveText(String(bpm));
+  await expect(warm.locator('.card-tempo')).toHaveText(String(bpm));
   // The warm-up's: its own metronome, and its tune's stays.
-  await warm.locator('.tempo-chip').click();
+  await ui.metronome(warm);
   await expect(page.locator('.sheet .eyebrow')).toContainText(`warm-up for ${tuneName}`);
   for (let i = 0; i < 2; i++) await page.click('[data-step="-5"]');
   await ui.backdrop();
-  await expect(warm.locator('.tempo-chip')).toHaveText(String(bpm - 10));
-  await expect(tune.locator('.tempo-chip')).toHaveText(String(bpm));
+  await expect(warm.locator('.card-tempo')).toHaveText(String(bpm - 10));
+  await expect(tune.locator('.card-tempo')).toHaveText(String(bpm));
   // The tune's: the warm-up's stays.
-  await tune.locator('.tempo-chip').click();
+  await ui.metronome(tune);
   await page.click('[data-step="5"]');
   await ui.backdrop();
-  await expect(tune.locator('.tempo-chip')).toHaveText(String(bpm + 5));
-  await expect(warm.locator('.tempo-chip')).toHaveText(String(bpm - 10));
+  await expect(tune.locator('.card-tempo')).toHaveText(String(bpm + 5));
+  await expect(warm.locator('.card-tempo')).toHaveText(String(bpm - 10));
   // In the warm-up's details too.
   await ui.details(warm);
   await expect(page.locator('.sheet .tempo-row')).toContainText(`${bpm - 10} bpm warm-up tempo`);
@@ -136,13 +136,17 @@ test('the metronome stops when the app goes into the background, and offers to s
 test('opened for another tune, the metronome’s controls don’t change one running for the first', async ({ page, ui }) => {
   await ui.start();
   const cards = page.locator('.card:not(.b-exercise)');
-  await cards.nth(0).locator('.tempo-chip').click();
+  const names = await cards.locator('h2').allTextContents();
+  await ui.metronome(cards.nth(0));
   const bpm = await page.locator('#m-bpm').textContent();
   await page.click('#m-go');
   await ui.backdrop();
-  await cards.nth(1).locator('.tempo-chip').click();
+  await ui.details(cards.nth(1));
+  await page.click('.sheet .tempo-row');
+  await expect(page.locator('.sheet .eyebrow')).toContainText(names[1]);
   await page.click('[data-step="5"]');
   await page.click('[data-step="5"]');
+  await ui.backdrop();
   await ui.backdrop();
   await expect(page.locator('#today-metro .hd-live')).toHaveText(bpm); // still the first one's tempo
 });
@@ -159,7 +163,7 @@ test('a scale or arpeggio keeps a tempo for each key', async ({ page, ui }) => {
   const card = page.locator('.card.b-exercise', { has: page.locator('h2', { hasText: 'Major 7 arpeggio' }) });
   await expect(card.locator('.keychip')).toContainText('In B · F · D♭ · A♭');
   // The metronome opens in today's first key, with the others to pick.
-  await card.locator('.tempo-chip').click();
+  await ui.metronome(card);
   await expect(page.locator('#m-keys [data-key]')).toHaveText(['B–', 'F–', 'D♭–', 'A♭–']);
   await expect(page.locator('#m-keys .chip.on')).toContainText('B');
   await page.click('[data-step="5"]');
@@ -173,7 +177,7 @@ test('a scale or arpeggio keeps a tempo for each key', async ({ page, ui }) => {
   await expect(page.locator('#m-keys [data-key]')).toHaveText(['B105', 'F95', 'D♭95', 'A♭95']);
   await ui.expectNoSideScroll();
   await ui.backdrop();
-  await expect(card.locator('.tempo-chip')).toHaveText('95–105');
+  await expect(card.locator('.card-tempo')).toHaveText('95–105');
   // Its details: the tempo in the key shown, and each key's.
   await ui.details(card);
   await expect(page.locator('.sheet .tempo-row')).toContainText('105 bpm in B');

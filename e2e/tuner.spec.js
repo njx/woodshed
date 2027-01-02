@@ -159,7 +159,8 @@ test('Long tones is built in: its name stays, it can’t be deleted, and each lo
   await ui.tab('today');
   const card = page.locator('.card[data-item-id="long-tones"]');
   await expect(card).not.toHaveClass(/\bdone\b/);
-  await card.locator('#card-long-tones').click();
+  await ui.begin(card);
+  await page.click('#today-tuner');
   await expect(page.locator('#t-track')).toHaveAttribute('aria-pressed', 'true');
   // A note held long enough is saved, and Long tones is played (once).
   await expect.poll(async () => (await ui.saved()).state.log.filter((e) => e.itemId === 'long-tones').length, { timeout: 15_000 }).toBe(1);
@@ -167,6 +168,7 @@ test('Long tones is built in: its name stays, it can’t be deleted, and each lo
   expect((await ui.saved()).state.log.filter((e) => e.itemId === 'long-tones')).toHaveLength(1);
   await ui.backdrop();
   await expect(card).toHaveClass(/\bdone\b/);
+  await expect(card).toHaveClass(/\bactive\b/); // (still at it)
   // From its details, too.
   await ui.details(card);
   await page.click('#x-long-tones');

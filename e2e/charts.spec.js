@@ -143,7 +143,7 @@ test('a walking bass is a mode of the metronome: from the chart, lighting up the
   // The metronome started for something else takes over: the bass stops.
   await ui.backdrop();
   await ui.tab('today');
-  await page.locator('.card .tempo-chip').first().click();
+  await ui.metronome(page.locator('.card', { hasNotText: 'Autumn Leaves' }));
   await page.click('#m-go');
   await ui.backdrop();
   await expect(page.locator('#today-metro')).toHaveClass(/\blive\b/);

@@ -99,6 +99,18 @@ function helpers(page) {
       if (await c.getAttribute('aria-expanded') !== 'true') await c.locator('h2').click();
       await c.locator('[data-details]').click();
     },
+    // Start what's on a card (if it isn't going already): the tools at the top are for it then.
+    async begin(card) {
+      const b = card.first().locator('.start-btn');
+      if (!await b.evaluate((x) => x.classList.contains('on'))) await b.click();
+      await expect(b).toHaveClass(/\bon\b/);
+    },
+    // Its metronome.
+    async metronome(card) {
+      await ui.begin(card);
+      await page.click('#today-metro');
+      await expect(page.locator('#m-bpm')).toBeVisible();
+    },
     cardTitles: () => page.locator('.card h2').allTextContents(),
     // The same screen on the narrowest phone (an iPhone SE's size) for a moment: fn looks at it there.
     async onSmallPhone(fn) {

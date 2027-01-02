@@ -42,7 +42,7 @@ test('text fields and menus are at least 16px everywhere', async ({ page, ui }) 
   await ui.backdrop(); // back to the exercise
   await ui.backdrop();
   await ui.tab('today');
-  await page.locator('.card .tempo-chip').first().click();
+  await ui.metronome(page.locator('.card'));
   await check('metronome');
   await ui.backdrop();
   await page.click('#today-note');

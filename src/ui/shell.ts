@@ -61,7 +61,11 @@ export function render(): void {
   $$('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
   window.scrollTo(0, same ? y : 0);
   beside?.rendered();
+  for (const fn of after) fn();
 }
+const after = new Set<() => void>();
+/** Told whenever something may have changed (the screen's drawn again). */
+export const onRender = (fn: () => void): void => { after.add(fn); };
 let cameFrom = 'today'; // where Settings was opened from
 /** Out of Settings, back to the screen it was opened from. */
 export const leaveSettings = (): void => goTo(cameFrom);

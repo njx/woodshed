@@ -1,8 +1,12 @@
 import { itemById } from '../practice.js';
+import { active } from '../active.js';
+import { clockFor, followActive } from './active.js';
+import { openItem } from './item.js';
 import { exTimer, MIN_MINUTES, MAX_MINUTES } from '../extimer.js';
 import { fmtClock, fmtDuration } from '../practicetime.js';
 import * as cmd from '../commands/index.js';
-import { ICON, render, perform } from './shell.js';
+import { onlyWithTunes } from '../plan.js';
+import { ICON, onRender, render, perform, ui } from './shell.js';
 import { customElement, property, state } from 'lit/decorators.js';
 import { View, html, nothing, raw, openSheetView } from './lit.js';
 import type { Exercise } from '../types.js';
@@ -53,6 +57,7 @@ export class TimerSheet extends TimerView {
   start() {
     if (this.first && !this.item.timer) this.usual(this.minutes);
     exTimer.start(this.item.id, this.minutes);
+    if (active()?.itemId !== this.item.id && !onlyWithTunes(this.item)) perform(cmd.startItem, { item: this.item.id }); // (and the exercise with it)
   }
   // Going, the time left changes; otherwise how long it's set for: from now on if it had no time
   // yet, or else for today.
@@ -87,18 +92,6 @@ export class TimerSheet extends TimerView {
   }
 }
 
-// On an exercise's card, if it has a time set (or its timer's going): the time, or what's left.
-@customElement('ws-ex-timer-chip')
-export class TimerChip extends TimerView {
-  @property({ attribute: false }) item!: Exercise;
-  render() {
-    const t = this.item, s = mine(t), minutes = exTimer.minutes(t);
-    if (!s && !minutes) return nothing;
-    const going = !!s && !s.done, text = going ? clock(exTimer.left()) : clock((minutes ?? s!.ms / 60000) * 60000);
-    return html`<button class="timer-chip ${going ? 'on' : ''}" aria-label="Timer, ${text}${going ? ' left' : ''}" @click=${(e: Event) => { e.stopPropagation(); openExTimer(t); }}>${raw(ICON.timer)}<span>${text}</span></button>`;
-  }
-}
-
 // In its details, like the tempo's row.
 @customElement('ws-ex-timer-row')
 export class TimerRow extends TimerView {
@@ -115,7 +108,10 @@ export class TimerRow extends TimerView {
 }
 
 export function mountExTimer(): void {
-  document.body.appendChild(document.createElement('ws-ex-timer-pill'));
+  const pill = document.body.appendChild(document.createElement('ws-ex-timer-pill')) as TimerPill;
+  onRender(() => pill.requestUpdate());
+  setInterval(() => { if (active() && !exTimer.state) pill.requestUpdate(); }, 1000);
+  followActive();
   for (const [id, timer] of Object.entries(exTimer.setForADay())) {
     const t = itemById(id);
     if (t?.type === 'exercise' && !t.timer) perform(cmd.updateItem, { item: id, timer });
@@ -123,13 +119,14 @@ export function mountExTimer(): void {
   exTimer.restore();
 }
 
-// On every screen: what's left (tap for the timer); and once it's done, over everything, that it is,
+// On every screen: what's left (tap for the timer), or off Today, how long what's being practiced has had (tap for
+// its details); and once a timer's done, over everything, that it is,
 // until it's stopped.
 @customElement('ws-ex-timer-pill')
 export class TimerPill extends TimerView {
   render() {
     const s = exTimer.state;
-    if (!s) return nothing;
+    if (!s) return this.going();
     const found = itemById(s.itemId), t = found?.type === 'exercise' ? found : null; // (it may have been deleted)
     if (!s.done) {
       const left = clock(exTimer.left());
@@ -142,5 +139,10 @@ export class TimerPill extends TimerView {
       <button class="pill-btn" id="xt-more" @click=${() => exTimer.add(1)}>+1 min</button>
       <button class="pill-btn stop" id="xt-done" @click=${() => exTimer.stop()}>Stop</button>
     </div>`;
+  }
+  private going() {
+    const a = active(), t = a && itemById(a.itemId);
+    if (!t || ui.tab === 'today') return nothing; // (its card shows it there)
+    return html`<div class="extimer-pill active-pill"><button aria-label="Practicing ${t.name}, ${clockFor(t.id)}" @click=${() => openItem(t.id, { pid: a.pid })}><span class="pt-dot" aria-hidden="true"></span><b>${clockFor(t.id)}</b></button></div>`;
   }
 }

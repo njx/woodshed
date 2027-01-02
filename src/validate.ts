@@ -282,6 +282,11 @@ export function sanitizeState(s: Raw): State {
   s.plan = plan(s.plan, ids);
   s.settings = settings(s.settings);
   s.sessions = (Array.isArray(s.sessions) ? s.sessions : []).map(session).filter(Boolean);
+  const DAY_MS = 24 * 3600000;
+  s.times = (Array.isArray(s.times) ? s.times : []).filter((x: Raw) => x && isId(x.id) && isDate(x.date) && ids.has(x.itemId) && isId(x.pid)
+    && num(x.start, 0, 1e14) != null && num(x.end, 0, 1e14) != null && x.end >= x.start && x.end - x.start < DAY_MS)
+    .map((x: Raw) => ({ id: x.id, date: x.date, itemId: x.itemId, pid: x.pid, start: x.start, end: x.end }));
+  s.active = s.timing && s.times.some((x: Raw) => x.id === s.active) ? s.active : null;
   s.tracks = (Array.isArray(s.tracks) ? s.tracks : []).map((t: Raw) => track(t, ids)).filter(Boolean);
   s.longTones = (Array.isArray(s.longTones) ? s.longTones : []).map(longTone).filter(Boolean);
   // What was said in each day's wrap-up (one for a day).

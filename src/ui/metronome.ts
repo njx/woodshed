@@ -164,7 +164,7 @@ export class MetronomeSheet extends View {
             @change=${(e: Event) => { perform(cmd.updateItem, { item: item.id, goal_tempo: Number((e.target as HTMLInputElement).value) || 0 }); this.requestUpdate(); }}>
         </div>
         <p class="fine">${item.name}’s working tempo, saved with the session when you log it.</p>`
-        : html`<ws-hint hint="metro-tip" cls="fine" text="Opened from a tune or exercise (the tempo button on its card), its tempo is saved with your practice."></ws-hint>`}
+        : html`<ws-hint hint="metro-tip" cls="fine" text="Once you’ve started a tune or exercise, this is for it, and its tempo is saved with your practice."></ws-hint>`}
     `;
   }
   // The walking bass, for a tune with a chart (or while it's playing): on or off — set for Start

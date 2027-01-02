@@ -1,11 +1,12 @@
 import { store } from '../store.js';
 import { dateStr, niceDate } from '../dates.js';
 import { fmtDuration, lessonsByDay } from '../practicetime.js';
+import { active, timeOnEach } from '../active.js';
 import { ICON, perform, render } from './shell.js';
 import * as cmd from '../commands/index.js';
 import { customElement, property, state } from 'lit/decorators.js';
 import { View, html, nothing, raw, openSheetView } from './lit.js';
-import type { DateStr, PracticeSession } from '../types.js';
+import type { DateStr, Id, PracticeSession } from '../types.js';
 
 // A day's practice time (from the timer on Today, or a day in Progress): the timer's sessions,
 // each one's length changeable or taken out (one started by mistake), and time it missed added.
@@ -43,6 +44,7 @@ export class PracticeTimeSheet extends View {
     const total = list.reduce((n, s) => n + endOf(s) - s.start, 0);
     const lesson = lessonsByDay().get(this.date);
     const add = Number(this.add);
+    const each = timeOnEach({ date: this.date }).filter((x) => x.ms >= 30000), going = this.date === dateStr() ? active()?.itemId : null;
     return html`
       <p class="eyebrow">Practice time</p>
       <h2 class="sheet-title">${day}</h2>
@@ -64,12 +66,26 @@ export class PracticeTimeSheet extends View {
           aria-label="Minutes to add" @input=${(e: Event) => { this.add = (e.target as HTMLInputElement).value; }}><span>min</span></label>
         <button class="pill-btn" id="pt-add" ?disabled=${!(add >= 1)} @click=${() => this.addTime()}>${raw(ICON.plus)}Add</button>
       </div>
+      ${each.length ? html`
+        <div class="field-label">On each thing</div>
+        <ul class="pt-sessions" id="pt-each">${each.map(({ t, ms }) => html`
+          <li class="pt-session" data-on=${t.id}><span class="pt-when">${t.name}</span>
+            ${t.id === going ? html`<span class="fine">Going · ${fmtDuration(ms)}</span>` : html`
+              <label class="pt-min"><input type="number" inputmode="numeric" min="0" max="720" .value=${String(Math.round(ms / 60000))} aria-label="Minutes on ${t.name}"
+                @change=${(e: Event) => this.setOn(t.id, ms, e.target as HTMLInputElement)}><span>min</span></label>`}</li>`)}</ul>
+        <p class="fine">From Start to Stop on their cards. 0 takes one out.</p>` : nothing}
       ${lesson != null ? html`<p class="fine">A lesson’s time is in its note in the Diary.</p>` : nothing}`;
   }
   setMinutes(s: PracticeSession, input: HTMLInputElement) {
     const m = Number(input.value);
     if (m >= 1) perform(cmd.setSessionMinutes, { session: s.id, minutes: m });
     else input.value = String(Math.round((s.end - s.start) / 60000)); // (as it was: take it out with ×)
+    this.requestUpdate();
+  }
+  setOn(item: Id, ms: number, input: HTMLInputElement) {
+    const m = Number(input.value);
+    if (input.value.trim() && m >= 0) perform(cmd.setItemMinutes, { item, minutes: m, date: this.date });
+    else input.value = String(Math.round(ms / 60000));
     this.requestUpdate();
   }
   takeOut(s: PracticeSession) {

@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { autoStart } from '../practicetime.js';
+import { autoStart, fmtDuration } from '../practicetime.js';
 import { RATINGS, CATEGORIES, KEY_MODES } from '../constants.js';
 import { dateStr, niceDate, ago } from '../dates.js';
 import { keyName, writtenToConcert } from '../keys.js';
@@ -31,6 +31,8 @@ import { tempoSuggestion, tempoByKey } from '../tempo.js';
 import { openExTimer } from './extimer.js';
 import { openDrone } from './drone.js';
 import './links.js'; // (<ws-links>)
+import './active.js'; // (<ws-start>)
+import { active, timeOn } from '../active.js';
 import { openSlow } from './slow.js'; // (and <ws-tracks>)
 import { CYCLE_OF_FOURTHS } from '../constants.js';
 import { SOUNDS } from '../sounds.js';
@@ -316,10 +318,11 @@ export class ExerciseSheet extends View {
         .value=${live(t.name)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLElement).blur(); } }}
         @input=${(e: Event) => this.rename(e.target as HTMLTextAreaElement)}></textarea>
       ${isNew ? nothing : statusControl(t, itemStatus(t), (st) => this.edit({ status: st }), (b) => this.menu(b))}
-      ${isNew ? nothing : todayPart(planItem?.warmup ? `In today’s set, as a warm-up for ${itemById(planItem.warmup)?.name || 'a tune'}`
+      ${isNew ? nothing : html`<div class="start-row">${todayPart(planItem?.warmup ? `In today’s set, as a warm-up for ${itemById(planItem.warmup)?.name || 'a tune'}`
         : inToday(t) ? 'In today’s set' : null,
         // (One that only goes with a tune goes into today's set with one, before it.)
         onlyWithTunes(t) ? () => this.tryThroughTune() : () => this.addToToday(), onlyWithTunes(t) ? 'Try it through a tune…' : undefined)}
+        ${!planItem && onlyWithTunes(t) ? nothing : html`<ws-start .item=${t} .it=${planItem ?? todayItem(t)} .going=${active()?.id ?? null} .changed=${() => this.requestUpdate()}></ws-start>`}</div>`}
       ${t.id === LONG_TONES ? html`<button class="primary-btn" id="x-long-tones" @click=${() => this.goTo(() => openLongTones({ back: this.back }))}>${raw(ICON.tuner)}<span>Long tones with the tuner</span></button>
         <p class="fine">Each note you hold for ${LONG_TONE_MS / 1000} seconds or more is saved, with how steady it was, and counts as playing this.</p>` : nothing}
 
@@ -515,7 +518,7 @@ export class ExerciseSheet extends View {
         </div>
         ${entries.length ? html`<ul class="history-list">${entries.slice(0, 8).map((e) => html`
           <li><span>${niceDate(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-          <span>${e.progName ? `${e.progName} in ${rootName(entryKeys(e)[0] ?? 0)}` : exerciseKeysText(entryKeys(e), t, e.types)}${e.keyBpm ? ` · ${e.keyBpm.map((b) => b ?? '–').join(' / ')} bpm` : e.bpm ? ` · ${e.bpm} bpm` : ''}</span>
+          <span>${e.progName ? `${e.progName} in ${rootName(entryKeys(e)[0] ?? 0)}` : exerciseKeysText(entryKeys(e), t, e.types)}${e.keyBpm ? ` · ${e.keyBpm.map((b) => b ?? '–').join(' / ')} bpm` : e.bpm ? ` · ${e.bpm} bpm` : ''}${timeOn(t.id, e.date) >= 60000 ? ` · ${fmtDuration(timeOn(t.id, e.date))}` : ''}</span>
           <span class="r-${e.rating || 'ok'}">${RATINGS.find((r) => r.v === (e.rating || 'ok'))!.label}</span></li>`)}</ul>` : nothing}
       </div>
       <div class="field-label row-label"><span>Diary</span><span class="row-links">

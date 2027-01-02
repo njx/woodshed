@@ -1,4 +1,5 @@
 import { store, save } from '../store.js';
+import { stopIfGone } from '../active.js';
 import { LEVELS, PRIORITIES, TRANSPOSITIONS } from '../constants.js';
 import { parseKey, isMinor } from '../keys.js';
 import { itemById } from '../practice.js';
@@ -224,7 +225,7 @@ let revs = 0;
 let rev = 0;
 let group: { state: State; rev: number; notes: string[]; ran: number; timing: boolean } | null = null;
 // The commands that change the practice timer (undoing anything else leaves it as it is now).
-const TIMING = new Set(['start_practice', 'end_practice', 'set_session_minutes', 'remove_session', 'add_practice_time']); // (undo puts the timer's sessions back too)
+const TIMING = new Set(['start_practice', 'end_practice', 'set_session_minutes', 'remove_session', 'add_practice_time', 'start_item', 'stop_item', 'set_item_minutes']); // (undo puts the timer's sessions back too)
 
 const copy = (): State => structuredClone(store.state);
 
@@ -297,8 +298,9 @@ export function undo(entry: UndoEntry): boolean {
   for (const k of REMEMBERED) (settings as Record<string, unknown>)[k] = now.settings[k];
   store.state = {
     ...entry.state, settings, hintsSeen: now.hintsSeen, greetedOn: now.greetedOn,
-    ...(entry.timing ? {} : { sessions: now.sessions, timing: now.timing }),
+    ...(entry.timing ? {} : { sessions: now.sessions, timing: now.timing, times: now.times, active: now.active }),
   };
+  stopIfGone(); // (what's being practiced, if that took it out of today's set)
   rev = entry.revBefore; // (the change before it can be undone next, if nothing else came between)
   save();
   return true;

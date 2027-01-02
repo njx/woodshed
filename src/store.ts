@@ -35,9 +35,10 @@ import type { State, Exercise, Id, Tune } from './types.js';
 //             or null (see practicetime.js); greetedOn: the day the welcome was last shown
 //   wraps:    each day's wrap-up { date, next: { item id: again | week | rest } } (see nextup.ts)
 //   tracks: recordings to slow down and loop (see slow.ts, loops.ts)
+//   times: the time spent on each thing, and active, the id of the one going now (see active.ts)
 //   longTones: notes held with the tuner's long-tone tracking on [{ id, date, at, midi, ms }]
 //   settings: see DEFAULT_SETTINGS
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 const STATE_KEY = 'state';
 const COPIES_KEY = 'copies';
 const MAX_COPIES = 3;
@@ -221,6 +222,12 @@ export function migrate(s: Raw): State {
     // v19: recordings to slow down. (An older app would take their sound for left over, and delete it.)
     s.tracks ??= [];
     s.version = 19;
+  }
+  if (s.version < 20) {
+    // v20: the time spent on each thing (see active.ts).
+    s.times ??= [];
+    s.active ??= null;
+    s.version = 20;
   }
   const out = normalize(s);
   ensureBuiltins(out);

@@ -8,6 +8,7 @@ import { setTempo, setKeyTempo, tempoByKey, clampBpm } from '../tempo.js';
 import { keyName } from '../keys.js';
 import { isBuiltin } from '../builtins.js';
 import { readLink, linkName, freeName } from '../links.js';
+import { stopIfGone } from '../active.js';
 import { command, f, CommandError, type Field } from './core.js';
 import type { Category, Chart, Exercise, Id, Item, Key, KeyMode, Level, Priority, Shape, Tune, Vary } from '../types.js';
 
@@ -271,6 +272,7 @@ export const deleteItem = command<{ item: Id }>({
     const t = itemById(item)!;
     if (isBuiltin(t.id)) throw new CommandError(`${t.name} is built in, so it can’t be deleted. Set it to Off to leave it out.`);
     const { sessions } = dropItem(t.id);
+    stopIfGone();
     note(`Deleted ${t.name}${sessions ? ` (and ${sessions} practice session${sessions > 1 ? 's' : ''})` : ''}`);
     return { deleted: t.name, practice_sessions_removed: sessions };
   },

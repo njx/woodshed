@@ -511,8 +511,8 @@ test('an exercise’s timer: its usual time, changed for today, counting down, a
   await page.clock.install({ time: new Date('2026-10-06T10:00:00') });
   await ui.start();
   const card = page.locator('.card.b-exercise').first();
-  const chip = card.locator('.timer-chip');
-  await expect(chip).toHaveCount(0); // (none set)
+  const chip = card.locator('.start-btn');
+  await expect(chip).toHaveText('Start'); // (none set)
   await ui.details(card);
   await ui.setting('timer');
   await page.click('#x-timer-min [data-min="5"]');
@@ -520,10 +520,11 @@ test('an exercise’s timer: its usual time, changed for today, counting down, a
   await expect(page.locator('.sheet [data-open="timer"]')).toContainText('5 min');
   await expect(page.locator('#x-timer')).toContainText('5 min');
   await ui.backdrop();
-  await expect(chip).toHaveText('5:00');
+  await expect(chip).toHaveText('5 min');
 
-  // Changed for today.
-  await chip.click();
+  // Changed for today. Started there, the exercise is too.
+  await ui.details(card);
+  await page.click('#x-timer');
   await page.click('[data-step="1"]');
   await expect(page.locator('#xt-time')).toHaveText('6:00');
   await ui.expectNoSideScroll();
@@ -537,7 +538,9 @@ test('an exercise’s timer: its usual time, changed for today, counting down, a
   await expect(page.locator('#xt-time')).toHaveText('4:00');
   await page.click('#xt-go');
   await ui.backdrop();
+  await ui.backdrop();
   await expect(chip).toHaveText('4:00');
+  await expect(card).toHaveClass(/\bactive\b/);
 
   // On other screens, and through a reload.
   await ui.tab('diary');
@@ -561,7 +564,36 @@ test('an exercise’s timer: its usual time, changed for today, counting down, a
   // Its usual time is as it was; today's is kept.
   expect((await ui.saved()).state.items.filter((x) => x.timer).map((x) => x.timer)).toEqual([5]);
   await ui.tab('today');
-  await expect(chip).toHaveText('6:00');
+  // The exercise goes on till it's stopped: that stops its timer too, and starting it again goes on with what's left.
+  await expect(chip).toHaveClass(/\bon\b/);
+  await chip.click();
+  await expect(card).not.toHaveClass(/\bactive\b/);
+  await expect(card.locator('.spent')).toHaveText(/^\d+ min$/);
+});
+
+test('Start on an exercise starts its timer; stopped and started again, it has what was left', async ({ page, ui }) => {
+  await page.clock.install({ time: new Date('2026-10-06T10:00:00') });
+  await ui.start();
+  const card = page.locator('.card.b-exercise').first(), chip = card.locator('.start-btn');
+  await ui.details(card);
+  await ui.setting('timer');
+  await page.click('#x-timer-min [data-min="5"]');
+  await ui.panelDone();
+  await ui.backdrop();
+  await chip.click();
+  await expect(chip).toHaveText('5:00');
+  await page.clock.fastForward(120_000);
+  await expect(chip).toHaveText('3:00');
+  await chip.click();
+  await expect(page.locator('.extimer-pill')).toHaveCount(0);
+  await expect(card.locator('.spent')).toHaveText('2 min');
+  await page.clock.fastForward(60_000);
+  await chip.click();
+  await expect(chip).toHaveText(/^(3:00|2:5\d)$/);
+  // Something else started: it stops, and doesn't ring.
+  await ui.begin(page.locator('.card:not(.b-exercise)'));
+  await page.clock.fastForward(5 * 60_000);
+  await expect(page.locator('.extimer-done')).toHaveCount(0);
 });
 
 test('a timer set where there was none is kept; one changed for today can be made the usual', async ({ page, ui }) => {
@@ -590,7 +622,7 @@ test('a timer set where there was none is kept; one changed for today can be mad
   await ui.backdrop();
   await page.evaluate(() => localStorage.removeItem('woodshed.timer'));
   await page.reload();
-  await expect(page.locator('.card', { has: page.locator('h2', { hasText: name }) }).locator('.timer-chip')).toHaveText('12:00');
+  await expect(page.locator('.card', { has: page.locator('h2', { hasText: name }) }).locator('.start-btn')).toHaveText('12 min');
 });
 
 test('starting a timer with no time set keeps that time too', async ({ page, ui }) => {

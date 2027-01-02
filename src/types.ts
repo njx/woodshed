@@ -244,6 +244,9 @@ export interface DiaryEntry {
 /** A stretch of practice time (see practicetime.ts). */
 export interface PracticeSession { id: Id; date: DateStr; start: number; end: number; away?: boolean }
 
+/** A stretch of time practicing one thing in today's set (see active.ts), like a session. */
+export interface ItemTime { id: Id; date: DateStr; itemId: Id; pid: Id; start: number; end: number }
+
 /** A long tone timed by the tuner (see tuning.ts): the day, when it ended (ms), its concert MIDI note, how long (ms), and how steady (see pitch.ts; not in the first ones). */
 export interface LongTone { id: Id; date: DateStr; at: number; midi: number; ms: number; steady?: Steadiness; loud?: Loudness }
 
@@ -321,6 +324,9 @@ export interface State {
   tracks: Track[];
   /** The running practice session's id. */
   timing: Id | null;
+  /** The time spent on each thing, and the id of the one going now (see active.ts). */
+  times: ItemTime[];
+  active: Id | null;
   /** The day the welcome was last shown. */
   greetedOn: DateStr | null;
   hintsSeen: string[];

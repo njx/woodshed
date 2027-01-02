@@ -14,6 +14,9 @@ import { openMetronome, tempoRow, tempoSuggestionPart } from './metronome.js';
 import { tempoSuggestion } from '../tempo.js';
 import './chart.js'; // (<ws-chart>)
 import './links.js'; // (<ws-links>)
+import './active.js'; // (<ws-start>)
+import { active, timeOn } from '../active.js';
+import { fmtDuration } from '../practicetime.js';
 import { openSlow } from './slow.js'; // (and <ws-tracks>)
 import { swapInToday, removeFromToday } from './today.js';
 import { canRecord } from '../media.js';
@@ -80,7 +83,7 @@ export class TuneSheet extends View {
         .value=${live(t.name)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLElement).blur(); } }}
         @input=${(e: Event) => this.rename(e.target as HTMLTextAreaElement)}></textarea>
       ${isNew ? nothing : statusControl(t, itemStatus(t), (st) => this.edit({ status: st }), (b) => this.menu(b))}
-      ${isNew ? nothing : todayPart(inToday(t) ? 'In today’s set' : null, () => this.addToToday())}
+      ${isNew ? nothing : html`<div class="start-row">${todayPart(inToday(t) ? 'In today’s set' : null, () => this.addToToday())}<ws-start .item=${t} .it=${todayItem(t)} .going=${active()?.id ?? null} .changed=${() => this.requestUpdate()}></ws-start></div>`}
       ${isNew ? nothing : this.todayKey()}
       ${isNew ? nothing : levelSuggestionPart(levelSuggestion(t), (l) => this.edit({ level: l }))}
       ${isNew ? nothing : html`<div data-item-id=${t.id}>${tempoRow(t, () => openMetronome({ itemId: t.id, back: this.back }))}${tempoSuggestionPart(t, tempoSuggestion(t), () => this.requestUpdate())}</div>`}
@@ -247,7 +250,7 @@ export class TuneSheet extends View {
         </div>
         ${entries.length ? html`<ul class="history-list">${entries.slice(0, 8).map((e) => html`
           <li><span>${niceDate(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-          <span>${e.key != null ? kn(e.key) : e.shift ? SHIFTS[e.shift] : ''}${e.alt ? html` <em>new key</em>` : nothing}${e.bpm ? ` · ${e.bpm} bpm` : ''}</span>
+          <span>${e.key != null ? kn(e.key) : e.shift ? SHIFTS[e.shift] : ''}${e.alt ? html` <em>new key</em>` : nothing}${e.bpm ? ` · ${e.bpm} bpm` : ''}${timeOn(t.id, e.date) >= 60000 ? ` · ${fmtDuration(timeOn(t.id, e.date))}` : ''}</span>
           <span class="r-${e.rating || 'ok'}">${RATINGS.find((r) => r.v === (e.rating || 'ok'))!.label}</span></li>`)}</ul>` : nothing}
       </div>
       <div class="field-label row-label"><span>Diary</span><span class="row-links">
