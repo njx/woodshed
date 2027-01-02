@@ -1,8 +1,10 @@
-import { ListenError, geminiOn, heardIn, transcribe } from '../gemini.js';
+import { ListenError, geminiOn, heardFrom, heardIn, transcribe } from '../gemini.js';
+import { within } from '../util.js';
 import { canRecord, openMic, pickMime } from '../media.js';
 import { holdAudio } from '../audiosession.js';
 import { toast } from './shell.js';
-import { keepTry, newTry, type MicTry } from './miclog.js';
+import { keepTry, newTry, type MicEnd, type MicTry } from './miclog.js';
+import type { HandsFree } from './handsfree.js';
 
 // Listening with Gemini (see gemini.ts), for the assistant, in place of the phone's own speech recognition
 // (dictation.ts, whose shape this has): it records between the two taps, then what was said comes back all
@@ -10,13 +12,14 @@ import { keepTry, newTry, type MicTry } from './miclog.js';
 
 const LONGEST_MS = 5 * 60 * 1000;
 const BRIEF_MS = 400; // shorter than this: a slip of the finger
+const STOP_MS = 3000; // for the recorder to stop (an iPhone’s doesn’t always say it has)
 
 export const canListen = (): boolean => geminiOn() && canRecord();
 
 export class Listening {
   private recorder: MediaRecorder | null = null;
   private stream: MediaStream | null = null;
-  private lent = false; // the mic's someone else's to close (handsfree.ts)
+  private hands: HandsFree | null = null; // whose mic it is, in a hands-free chat (it's not recorded here, then)
   private pieces: Blob[] = [];
   private release: (() => void) | null = null;
   private gen = 0; // each start; a mic that answers after a stop is let go
@@ -36,18 +39,19 @@ export class Listening {
   /** There's a recording worth sending again. */
   get canRetry(): boolean { return !!this.sound && !!this.why?.again; }
 
-  /** mic: one that's open already, to use and leave open. */
-  async start(mic?: MediaStream | null): Promise<void> {
+  /** hands: the hands-free chat this is a turn of. */
+  async start(hands: HandsFree | null = null): Promise<void> {
     if (this.on) return;
-    const mine = ++this.gen, t = (this.now = { ...newTry(false), by: 'Gemini' });
+    const mine = ++this.gen, t = (this.now = { ...newTry(false), by: hands ? 'Gemini, hands-free' : 'Gemini' });
     this.on = true;
+    this.hands = hands;
     this.why = this.sound = null;
     this.pieces = [];
     this.release = holdAudio('record');
     this.changed(true);
+    if (hands) { t.listening = 0; return hands.listen(); }
     try {
-      const stream = mic ?? await openMic();
-      this.lent = !!mic;
+      const stream = await openMic();
       if (mine !== this.gen) return stream.getTracks().forEach((tr) => tr.stop());
       this.stream = stream;
       const type = pickMime('audio'), recorder = (this.recorder = new MediaRecorder(stream, type ? { mimeType: type } : {}));
@@ -63,8 +67,9 @@ export class Listening {
       toast(t.error === 'NotAllowedError' ? 'The microphone isn’t allowed. Allow it, or type instead' : 'Couldn’t use the microphone — try again, or type instead');
     }
   }
-  /** Lets it go, with whatever was said. */
-  stop(): void {
+  /** Lets it go, with whatever was said. why: for the log, if it wasn't the user's doing. */
+  stop(why?: MicEnd): void {
+    if (why) this.log(why);
     this.gen++;
     this.end();
     this.now = null;
@@ -78,7 +83,7 @@ export class Listening {
     this.on = false;
     try { if (this.recorder?.state === 'recording') this.recorder.stop(); } catch { /* over already */ }
     this.recorder = null;
-    if (!this.lent) this.stream?.getTracks().forEach((tr) => tr.stop());
+    this.stream?.getTracks().forEach((tr) => tr.stop());
     this.stream = null;
     this.release?.();
     this.release = null;
@@ -92,21 +97,23 @@ export class Listening {
 
   /**
    * Stops, and puts what was said in the field. False if it never got to listening, or was let go of.
-   * from: when they started talking (ms in), if that's known: what's before it isn't sent.
+   * It always gets to an end: nothing it waits for is waited for for good.
    */
-  async finish(from = 0): Promise<boolean> {
-    const r = this.recorder, mine = this.gen, t = this.now;
-    if (!r || !t) { this.stop(); return false; }
-    if (r.state === 'recording') {
+  async finish(): Promise<boolean> {
+    const r = this.recorder, mine = this.gen, t = this.now, hands = this.hands;
+    if (!t || !(r || hands)) { this.stop(); return false; }
+    const brief = Date.now() - t.at - (t.listening ?? 0) < BRIEF_MS;
+    keepTry({ ...t, end: 'stuck', ms: Date.now() - t.at }); // (until it's known how it went)
+    const got = hands?.finish();
+    if (r?.state === 'recording') {
       const done = new Promise((resolve) => { r.onstop = resolve; });
       r.stop();
-      await done;
+      await within(STOP_MS, done).catch(() => {});
     }
-    const recording = new Blob(this.pieces, { type: r.mimeType }), brief = Date.now() - t.at - (t.listening ?? 0) < BRIEF_MS;
-    this.end();
     if (mine !== this.gen) return false;
+    this.end();
     try {
-      this.sound = brief ? null : await heardIn(recording, from - 400);
+      this.sound = brief ? null : got ? heardFrom(got.sound, got.rate) : await heardIn(new Blob(this.pieces, { type: r!.mimeType }));
     } catch {
       this.why = new ListenError('the recording couldn’t be read');
       t.error = 'decode';

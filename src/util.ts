@@ -41,3 +41,11 @@ export function shuffled<T>(items: readonly T[]): T[] {
   }
   return out;
 }
+
+/** What a promise comes to, unless it takes longer than ms: then it fails (an iPhone can leave one unanswered for good). */
+export function within<T>(ms: number, what: Promise<T>): Promise<T> {
+  return new Promise((done, fail) => {
+    const late = setTimeout(() => fail(new Error('timeout')), ms);
+    what.then(done, fail).finally(() => clearTimeout(late));
+  });
+}

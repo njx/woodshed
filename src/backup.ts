@@ -1,9 +1,10 @@
 import { store } from './store.js';
 import { dateStr } from './dates.js';
+import { chatToSave } from './assistant/chatstore.js';
 import { mediaGet, mediaPut, mediaDelete, mediaKeys } from './db.js';
 import { clipExt, whileSaving } from './media.js';
 
-// Backups: the practice data as a JSON file; or with the recordings too, as a tar archive (which any
+// Backups: the practice data, and the chat with the assistant, as a JSON file; or with the recordings too, as a tar archive (which any
 // computer opens) of that file and each recording. A tar is only headers between the files, so neither
 // making one nor reading it back needs all the recordings in memory at once.
 
@@ -33,7 +34,7 @@ const padding = (size: number) => new Uint8Array((BLOCK - (size % BLOCK)) % BLOC
 
 /** A backup to save. missing: recordings in notes that aren't on this device, so not in it. */
 export async function makeBackup(withRecordings = false): Promise<{ file: File; missing: number }> {
-  const data = { app: 'woodshed', exported: new Date().toISOString(), ...store.state };
+  const data = { app: 'woodshed', exported: new Date().toISOString(), ...store.state, chat: await chatToSave() };
   const name = `woodshed-backup-${dateStr()}`;
   if (!withRecordings) return { file: new File([JSON.stringify(data, null, 1)], `${name}.json`, { type: 'application/json' }), missing: 0 };
   const recordings: Listed[] = [], parts: BlobPart[] = [];

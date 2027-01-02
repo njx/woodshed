@@ -117,11 +117,13 @@ export class Speech {
     const u = new SpeechSynthesisUtterance(words);
     u.lang = navigator.language || 'en-US';
     const over = () => {
+      clearTimeout(late);
       if (!this.queue.delete(u)) return; // (stopped)
       if (!this.queue.size) this.finished();
       else this.changed();
     };
-    u.onstart = () => clearTimeout(this.wait);
+    let late: ReturnType<typeof setTimeout> | undefined; // (an iPhone doesn't always say it's finished)
+    u.onstart = () => { clearTimeout(this.wait); late = setTimeout(over, 10000 + words.length * 120); };
     u.onend = over;
     u.onerror = over;
     if (!this.queue.size) {

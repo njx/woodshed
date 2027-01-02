@@ -1,4 +1,5 @@
 import { acquireAudio, audioRan, onAudioReset, type Audio } from './audio.js';
+import { within } from './util.js';
 import { getVoiceKey, hasVoiceKey } from './assistant/key.js';
 
 // Google's voices (Cloud Text-to-Speech, Chirp 3 HD), for reading the assistant's replies with more
@@ -176,7 +177,7 @@ export class GoogleSpeech {
     for (const p of this.queue.slice(0, AHEAD)) {
       if (p.sound || !this.audio) continue;
       const { ctx } = this.audio;
-      p.sound = synthesize(p.text, { signal: this.control.signal }).then((bytes) => ctx.decodeAudioData(bytes));
+      p.sound = within(WAIT_MS * 1.5, synthesize(p.text, { signal: this.control.signal }).then((bytes) => ctx.decodeAudioData(bytes)));
       p.sound.catch(() => {}); // (seen when it's its turn)
     }
   }

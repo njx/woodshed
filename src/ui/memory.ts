@@ -51,7 +51,7 @@ export class MemorySheet extends View {
         <p class="fine">Both lists as one file, with a log of how the mic has done (not what you said): save it to iCloud Drive or send it to your Mac, and Claude Code can read it there.</p>` : nothing}
       ${chatLength() ? html`
         <h3 class="section-label">The chat</h3>
-        <p class="fine">It’s kept on this device and goes on from day to day. It isn’t in your backups.</p>
+        <p class="fine">It’s kept on this device, goes on from day to day, and is in your backups.</p>
         <button class="link-btn" id="chat-clear" @click=${() => this.clearChat()}>Clear the chat</button>` : nothing}`;
   }
   edit(memory: string, text: string) {

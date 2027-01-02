@@ -1,3 +1,5 @@
+import { entriesIn } from '../assistant/history.js';
+import { addToChat } from './assistant.js';
 import { makeBackup, readBackup, storeRecordings } from '../backup.js';
 import { store, save, flush, seedState, migrate, SCHEMA_VERSION, keepCopy, listCopies, restoreCopy, type CopyInfo } from '../store.js';
 import { TRANSPOSITIONS, LISTEN_SERVICES } from '../constants.js';
@@ -302,9 +304,11 @@ async function importData(e: Event) {
     const items = data.items || data.tunes; // backups from the first version have "tunes"
     if (!Array.isArray(items) || !Array.isArray(data.log)) throw new Error('not a backup');
     if ((data.version || 1) > SCHEMA_VERSION) return toast('That backup is from a newer Woodshed: close and reopen the app to update it, then restore');
-    if (!confirm(`Replace current data with this backup (${items.length} tunes, ${data.log.length} log entries${recordings.length ? `, ${recordings.length} recording${recordings.length > 1 ? 's' : ''}` : ''})?`)) return;
+    if (!confirm(`Replace current data with this backup (${items.length} tunes, ${data.log.length} log entries${recordings.length ? `, ${recordings.length} recording${recordings.length > 1 ? 's' : ''}` : ''})?${data.chat?.length ? ' Its chat with the assistant is added to the one here.' : ''}`)) return;
     delete data.app;
     delete data.exported;
+    const said = entriesIn(data.chat);
+    delete data.chat; // (kept apart from the rest)
     if (recordings.length) toast('Bringing in the recordings…');
     try { await storeRecordings(recordings); } catch { return toast('Couldn’t store the recordings (is the phone full?). Nothing was changed'); }
     // The backup may not have the recordings here, and clips nothing refers to are deleted at startup: keep the
@@ -318,6 +322,7 @@ async function importData(e: Event) {
     store.state = migrate(data);
     save();
     cmd.invalidateUndo();
+    await addToChat(said);
     render();
     toast(keep.length ? `Backup restored — kept ${keep.length} note${keep.length > 1 ? 's' : ''} with recordings` : 'Backup restored');
   } catch (err) {

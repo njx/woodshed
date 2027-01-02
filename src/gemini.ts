@@ -1,5 +1,6 @@
 import { store } from './store.js';
 import { getListenKey, hasListenKey } from './assistant/key.js';
+import { within } from './util.js';
 
 // Turning speech into text with Google's Gemini, for talking to the assistant: more accurate than the
 // phone's own, with the user's own Gemini key (see assistant/key.ts), and only if they've set one. The
@@ -8,7 +9,9 @@ import { getListenKey, hasListenKey } from './assistant/key.js';
 const MODEL = 'gemini-3.5-transcribe';
 const API = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}`;
 export const RATE = 16000; // samples a second: enough for speech, and small to send
-const WAIT_MS = 20000;
+const WAIT_MS = 20000; // for an answer, all of it; and for a long recording, a little more:
+const WAIT_A_SECOND_MS = 400; // for each second of it
+const STEP_MS = 8000; // for what the phone itself does
 const QUIET = 0.01; // the loudest it got (0–1): under this, nothing was said
 export const DOLLARS_A_MINUTE = 0.005; // Google's own estimate
 
@@ -31,31 +34,36 @@ export const geminiOn = (): boolean => hasListenKey() && !kept().phone;
 export class ListenError extends Error {
   constructor(message: string, readonly again = false) { super(message); }
 }
-async function refused(res: Response): Promise<ListenError> {
-  const body = await res.text();
+interface Answer { status: number; body: string }
+const good = (a: Answer) => a.status >= 200 && a.status < 300;
+function refused({ status, body }: Answer): ListenError {
   let says = '';
   try { says = JSON.parse(body).error?.message ?? ''; } catch { /* (not JSON) */ }
   if (body.includes('API_KEY_INVALID')) return new ListenError('Google doesn’t recognize that key');
   if (body.includes('REFERRER_BLOCKED')) return new ListenError('the key doesn’t allow this website');
-  if (res.status === 429) return new ListenError('Google says that’s too much for now', true);
-  if (res.status >= 500) return new ListenError('Google is having trouble', true);
-  return new ListenError(says ? `Google says “${says.slice(0, 200)}”` : `Google answered with an error (${res.status})`);
+  if (status === 429) return new ListenError('Google says that’s too much for now', true);
+  if (status >= 500) return new ListenError('Google is having trouble', true);
+  return new ListenError(says ? `Google says “${says.slice(0, 200)}”` : `Google answered with an error (${status})`);
 }
-async function ask(url: string, key: string, body?: unknown): Promise<Response> {
-  const stop = new AbortController(), late = setTimeout(() => stop.abort(), WAIT_MS);
+// (The whole answer is waited for here, so none of it can keep it waiting for good.)
+async function ask(url: string, key: string, body?: unknown, wait = WAIT_MS): Promise<Answer> {
+  const stop = new AbortController();
+  const answer = async () => {
+    const res = await fetch(url, { method: body ? 'POST' : 'GET', signal: stop.signal, headers: { 'x-goog-api-key': key, ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return { status: res.status, body: await res.text() };
+  };
   try {
-    return await fetch(url, { method: body ? 'POST' : 'GET', signal: stop.signal, headers: { 'x-goog-api-key': key, ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-  } catch {
-    throw new ListenError('couldn’t reach Google', true);
-  } finally {
-    clearTimeout(late);
+    return await within(wait, answer());
+  } catch (err) {
+    stop.abort();
+    throw new ListenError((err as Error).message === 'timeout' ? 'Google took too long to answer' : 'couldn’t reach Google', true);
   }
 }
 
 /** Whether a key can use it. Throws why not. */
 export async function checkKey(key: string): Promise<void> {
   const res = await ask(API, key);
-  if (!res.ok) throw await refused(res);
+  if (!good(res)) throw refused(res);
 }
 
 /** Tunes and exercises they may well name: today's, then the ones played lately. */
@@ -67,13 +75,34 @@ export function likelyNames(most = 80): string[] {
 
 /** The recording as sound to send, one channel at RATE, from so far in (ms): null if nothing was said. */
 export async function heardIn(recording: Blob, from = 0): Promise<Float32Array | null> {
-  const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await recording.arrayBuffer());
-  const x = sound.getChannelData(0).subarray(Math.max(0, Math.round((from / 1000) * RATE)));
+  const sound = await within(STEP_MS, recording.arrayBuffer().then((bytes) => new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes)));
+  return louder(sound.getChannelData(0).subarray(Math.max(0, Math.round((from / 1000) * RATE))));
+}
+/** The same, from sound as the mic gave it. */
+export const heardFrom = (sound: Float32Array, rate: number): Float32Array | null => louder(resampled(sound, rate));
+// Turned up, or null if there's nothing there.
+function louder(x: Float32Array): Float32Array | null {
   let peak = 0;
   for (const v of x) peak = Math.max(peak, Math.abs(v));
   if (peak < QUIET) return null;
   const up = Math.min(20, 0.9 / peak); // (a phone some way off records speech quietly)
   return x.map((v) => v * up);
+}
+/** Sound at RATE instead of another: without what's too high for it, which would come out as noise. */
+export function resampled(x: Float32Array, from: number): Float32Array {
+  if (from === RATE) return x;
+  const step = from / RATE, cut = Math.min(1, 1 / step) * 0.92, reach = Math.ceil(8 / cut);
+  const out = new Float32Array(Math.floor(x.length / step));
+  for (let i = 0; i < out.length; i++) {
+    const at = i * step, first = Math.max(0, Math.ceil(at - reach)), last = Math.min(x.length - 1, Math.floor(at + reach));
+    let sum = 0;
+    for (let j = first; j <= last; j++) {
+      const d = j - at, a = Math.PI * d * cut;
+      sum += x[j] * (d ? Math.sin(a) / a : 1) * (0.5 + 0.5 * Math.cos((Math.PI * d) / (reach + 1)));
+    }
+    out[i] = sum * cut;
+  }
+  return out;
 }
 /** As a WAV file (16-bit). */
 export function wav(x: Float32Array, rate = RATE): Uint8Array<ArrayBuffer> {
@@ -94,21 +123,20 @@ function base64(bytes: Uint8Array): string {
 
 /** What was said ('' if it made nothing of it). Throws a ListenError. */
 export async function transcribe(sound: Float32Array): Promise<string> {
-  const key = await getListenKey(), data = base64(wav(sound));
+  const key = await within(STEP_MS, getListenKey()).catch(() => { throw new ListenError('the key couldn’t be read', true); }), data = base64(wav(sound));
   // Smart: without the ums, repeats and false starts.
   const settings = { mode: 'SMART', languageCodes: [navigator.language || 'en-US'], customVocabulary: likelyNames() };
   const send = (audioTranscriptionConfig: object) => ask(`${API}:generateContent`, key, {
     contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data } }] }],
     generationConfig: { audioTranscriptionConfig },
-  });
+  }, WAIT_MS + (sound.length / RATE) * WAIT_A_SECOND_MS);
   let res = await send(settings);
   if (res.status === 400) {
-    const why = await refused(res.clone());
-    if (!/recognize that key/.test(why.message)) res = await send({}); // (it may be one of the settings it won't take)
+    if (!/recognize that key/.test(refused(res).message)) res = await send({}); // (it may be one of the settings it won't take)
   }
-  if (!res.ok) throw await refused(res);
+  if (!good(res)) throw refused(res);
   const k = kept();
   keep({ ...k, seconds: k.seconds + sound.length / RATE });
-  const parts = ((await res.json()).candidates?.[0]?.content?.parts ?? []) as { text?: string; thought?: boolean; audioTranscription?: { text?: string } }[];
+  const parts = (JSON.parse(res.body).candidates?.[0]?.content?.parts ?? []) as { text?: string; thought?: boolean; audioTranscription?: { text?: string } }[];
   return parts.filter((p) => !p.thought).map((p) => p.text ?? p.audioTranscription?.text ?? '').join('').trim();
 }

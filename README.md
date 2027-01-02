@@ -408,7 +408,7 @@ Code** there hands both lists over as one file (they're in backups too).
 **The chat goes on** from day to day, also after the app's been closed: scroll up for what was said before,
 under a heading for each day. The assistant is given the last stretch of it, and looks further back when it
 needs to; sending all of it every time would cost more and more. **New chat** starts a fresh subject. It's
-kept on the device, not in backups; **Memory and ideas** has **Clear the chat**.
+kept on the device, and in backups (restoring one adds its chat to what's there); **Memory and ideas** has **Clear the chat**.
 
 **Talking to it:** the mic in the corner opens the chat already listening. Tap again to
 send what you said, and the reply is read aloud, a sentence at a time as it arrives (**Stop** hushes
@@ -427,10 +427,13 @@ isn't kept. If Google can't be reached, it's still there to try again. About hal
 note uses the phone's either way.
 
 **Hands-free:** with Gemini listening, there's a **Hands-free** switch over the chat's text box. With it on, tap the
-mic once and just talk: it sends what you said when you stop, reads the reply, and listens again
+mic once and just talk: it sends what you said once you've stopped for a couple of seconds (longer if you've
+been talking a while), reads the reply, and listens again
 (`src/ui/handsfree.ts`, and `src/turns.ts` for when a turn's over). Tap the mic to send at once, or to interrupt a
 reply. It ends when you tap **End**, say "that's all", start playing (a held note isn't speech), type, close the
-chat, or say nothing for half a minute. The mic stays open for all of it, but is off while the assistant talks.
+chat, or say nothing for half a minute. The mic stays open for all of it, but what it hears while the assistant
+talks is thrown away. If no sound comes from it, it's opened again. The screen stays on while you're talking or
+being read to. How each try at listening went (not what was said) is in the file **Share with Claude Code** makes.
 
 **A better voice:** Settings → Assistant → **Voice** can read replies with one of Google's instead (Cloud
 Text-to-Speech, `src/googlevoice.ts`), with a Google key of your own; the steps are there. There are

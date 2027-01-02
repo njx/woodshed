@@ -6,7 +6,8 @@ import { audioState } from '../audio.js';
 
 const KEY = 'woodshed.miclog', KEEP = 40;
 
-export type MicEnd = 'heard' | 'nothing' | 'not started' | 'error';
+// (stuck: it was being made out, and never got further.)
+export type MicEnd = 'heard' | 'nothing' | 'not started' | 'error' | 'stuck' | 'heard playing' | 'gave up waiting' | 'mic stopped';
 export interface MicTry {
   at: number;
   /** What listened, if not the phone (see listen.ts). */
@@ -30,8 +31,9 @@ function read(): MicTry[] {
   try { const x = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(x) ? x : []; } catch { return []; }
 }
 export const newTry = (reset: boolean): MicTry => ({ at: Date.now(), reset, session: navigator.audioSession?.type ?? 'none', audio: audioState(), results: 0 });
+// (Again for the same one: how it ended after all.)
 export function keepTry(t: MicTry): void {
-  try { localStorage.setItem(KEY, JSON.stringify([...read(), t].slice(-KEEP))); } catch { /* (not kept) */ }
+  try { localStorage.setItem(KEY, JSON.stringify([...read().filter((x) => x.at !== t.at), t].slice(-KEEP))); } catch { /* (not kept) */ }
 }
 
 /** For the file for Claude Code; nothing if it's never been used. */

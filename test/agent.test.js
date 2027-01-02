@@ -18,7 +18,8 @@ vi.mock('@anthropic-ai/sdk', () => {
           stream: (params) => {
             requests.push(structuredClone(params));
             const next = script.shift();
-            return { on() {}, finalMessage: async () => (typeof next === 'function' ? next() : next) };
+            let stop;
+            return { on() {}, abort: () => stop?.(new APIUserAbortError('aborted')), finalMessage: () => Promise.race([new Promise((_, fail) => { stop = fail; }), (async () => (typeof next === 'function' ? next() : next))()]) };
           },
         },
       };
@@ -27,7 +28,7 @@ vi.mock('@anthropic-ai/sdk', () => {
   const sub = () => class extends APIError {};
   Object.assign(Anthropic, {
     AnthropicError, APIError, APIUserAbortError,
-    AuthenticationError: sub(), PermissionDeniedError: sub(), RateLimitError: sub(), APIConnectionError: sub(),
+    AuthenticationError: sub(), PermissionDeniedError: sub(), RateLimitError: sub(), APIConnectionError: sub(), APIConnectionTimeoutError: sub(),
   });
   return { default: Anthropic };
 });
@@ -48,6 +49,19 @@ beforeEach(async () => {
 });
 
 describe('assistant conversation loop', () => {
+  it('a connection that goes quiet for good is given up on, and it says so', async () => {
+    script.push(() => new Promise(() => {}));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let err;
+      send(newConversation(), 'hello').catch((e) => { err = e; });
+      for (let i = 0; i < 50 && !requests.length; i++) { await new Promise((r) => setImmediate(r)); await vi.advanceTimersByTimeAsync(1); }
+      await vi.advanceTimersByTimeAsync(80000);
+      expect(err).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(err).toBeInstanceOf(Anthropic.APIConnectionTimeoutError);
+    } finally { vi.useRealTimers(); }
+  });
   it('runs tools and returns what changed and what it cost', async () => {
     script.push(note('t1', 'Work on the bridge'), reply([{ type: 'text', text: 'Noted.' }], 'end_turn'));
     const conv = newConversation();

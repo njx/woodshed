@@ -586,16 +586,16 @@ test('hands-free: one tap, then turn after turn; playing ends it, and so does sa
   await expect(page.locator('.msg.user')).toHaveText('What should I play next?', { timeout: 6000 });
   await expect(status).toContainText('Speaking');
   await expect.poll(() => spoken(page)).toEqual(['Try Solar.']);
-  expect(await page.evaluate(() => window.track.enabled)).toBe(false); // (it can't hear itself)
+  await page.evaluate(() => window.talk(1)); // (what it hears now isn't listened to)
   // What's sent is from just before they started.
   const secs = (i) => (Buffer.from(gemini.asked[i].contents[0].parts[0].inlineData.data, 'base64').length - 44) / 32000;
-  expect(secs(0)).toBeGreaterThan(2); expect(secs(0)).toBeLessThan(3.4);
+  expect(secs(0)).toBeGreaterThan(2.4); expect(secs(0)).toBeLessThan(3.9);
 
   // The reply read, it's their turn again, without a tap, on the same mic.
   gemini.says = 'And after that?';
+  await page.waitForTimeout(1000);
   await page.evaluate(() => window.finishSpeaking());
   await expect(status).toContainText('Listening');
-  expect(await page.evaluate(() => window.track.enabled)).toBe(true);
   await page.waitForTimeout(400);
   await page.evaluate(() => window.talk(0.8));
   await expect(page.locator('.msg.user')).toHaveCount(2, { timeout: 6000 });
@@ -607,6 +607,7 @@ test('hands-free: one tap, then turn after turn; playing ends it, and so does sa
   await expect(status).toContainText('Listening');
   await page.waitForTimeout(400);
   await page.evaluate(() => window.talk(0.8));
+  expect(secs(1)).toBeGreaterThan(1.8); expect(secs(1)).toBeLessThan(3.6); // (only its own turn)
   await expect.poll(() => gemini.asked.length, { timeout: 6000 }).toBe(3);
   await expect(status).toContainText('Listening');
   await expect(page.locator('.msg.user')).toHaveCount(2);
@@ -665,4 +666,108 @@ test('hands-free ends when they type, tap End, close the chat, or Google can’t
   await go();
   await ui.backdrop();
   expect(await live()).toBe('ended');
+});
+
+// The mic as it can go on an iPhone: it's there, but no sound comes (window.deaf: for how many of the next ones opened).
+async function deafMic(page) {
+  await page.addInitScript(() => {
+    window.deaf = 0;
+    const get = MediaDevices.prototype.getUserMedia;
+    MediaDevices.prototype.getUserMedia = async function (c) { const s = await get.call(this, c); if (window.deaf-- > 0) s.getAudioTracks()[0].enabled = false; return s; };
+  });
+}
+
+test('the screen stays on while they talk and are read to, and not after', async ({ page, ui }) => {
+  await page.addInitScript(() => {
+    window.awake = 0;
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { window.awake++; return { release: async () => { window.awake--; }, addEventListener() {} }; } } });
+  });
+  const gemini = { says: 'Add Solar' }, awake = () => page.evaluate(() => window.awake);
+  await fakeVoice(page);
+  await fakeMic(page);
+  await fakeGemini(page, gemini);
+  await mockReply(page, 'Done.');
+  await start(page, ui);
+  await setUpGemini(page, ui);
+  await ui.backdrop();
+  expect(await awake()).toBe(0);
+  await page.click('#talk');
+  await expect(page.locator('#chat-status')).toContainText('Listening');
+  await expect.poll(awake).toBe(1);
+  await page.evaluate(() => window.talk(1));
+  await page.waitForTimeout(1200);
+  await mic(page).click();
+  await expect(page.locator('#chat-status')).toContainText('Speaking');
+  expect(await awake()).toBe(1);
+  await page.evaluate(() => window.finishSpeaking());
+  await expect.poll(awake).toBe(0);
+  await mic(page).click();
+  await expect.poll(awake).toBe(1);
+  await ui.backdrop();
+  await expect.poll(awake).toBe(0);
+});
+
+test('hands-free, and no sound comes from the mic: it’s opened again; or else it says so, and it’s in the log', async ({ page, ui }) => {
+  const gemini = { says: 'Add Solar' };
+  await fakeVoice(page);
+  await fakeMic(page);
+  await deafMic(page);
+  await fakeGemini(page, gemini);
+  await mockReply(page, 'Done.');
+  await start(page, ui);
+  await setUpGemini(page, ui);
+  await page.evaluate(() => localStorage.setItem('woodshed.handsfree', 'on'));
+  await page.reload();
+  const status = page.locator('#chat-status');
+  await page.evaluate(() => { window.deaf = 1; });
+  await page.click('#talk');
+  await expect.poll(() => page.evaluate(() => window.micsOpened), { timeout: 6000 }).toBe(2);
+  await page.waitForTimeout(600);
+  await expect(status).toContainText('Listening');
+  await page.evaluate(() => window.talk(1));
+  await expect(page.locator('.msg.user')).toHaveText('Add Solar', { timeout: 6000 });
+  // It goes while they're talking: what they'd said is sent, not lost.
+  await page.evaluate(() => window.finishSpeaking());
+  await expect(status).toContainText('Listening');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.talk(20));
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { document.querySelector('ws-assistant').hands.unwire(); });
+  await expect(page.locator('.msg.user')).toHaveCount(2, { timeout: 6000 });
+  await page.evaluate(() => window.finishSpeaking());
+  await page.click('#chat-end').catch(() => {});
+  // And it never comes back.
+  await page.evaluate(() => { window.deaf = 9; });
+  await mic(page).click();
+  await expect(page.locator('#toast')).toContainText('The microphone stopped', { timeout: 12_000 });
+  const log = await page.evaluate(() => JSON.parse(localStorage.getItem('woodshed.miclog')));
+  expect(log.at(-1)).toMatchObject({ by: 'Gemini, hands-free', end: 'mic stopped' });
+  expect(log.filter((t) => t.end === 'heard')).toHaveLength(2);
+});
+
+test('sending what was said never gets stuck: a recorder that doesn’t stop, or Google not finishing its answer', async ({ page, ui }) => {
+  const gemini = { says: 'Add Solar' };
+  await fakeVoice(page);
+  await fakeMic(page);
+  await fakeGemini(page, gemini);
+  await mockReply(page, 'Done.');
+  await start(page, ui);
+  await setUpGemini(page, ui);
+  await ui.backdrop();
+  const status = page.locator('#chat-status');
+  // (An iPhone's recorder that never says it's stopped.)
+  await page.evaluate(() => { window.stop = MediaRecorder.prototype.stop; MediaRecorder.prototype.stop = () => {}; });
+  await page.click('#talk');
+  await expect(status).toContainText('Listening');
+  await page.waitForTimeout(800);
+  await mic(page).click();
+  await expect(status).toContainText('Making out what you said');
+  const log = () => page.evaluate(() => JSON.parse(localStorage.getItem('woodshed.miclog')).at(-1));
+  expect(await log()).toMatchObject({ end: 'stuck' }); // (so it's there even if the app's closed on it)
+  await expect(page.locator('#toast')).toContainText('the recording couldn’t be read', { timeout: 6000 });
+  expect(await log()).toMatchObject({ end: 'error', error: 'decode' });
+  await expect(mic(page)).toBeEnabled();
+  await page.evaluate(() => { MediaRecorder.prototype.stop = window.stop; });
+  await mic(page).click();
+  await expect(status).toContainText('Listening');
 });

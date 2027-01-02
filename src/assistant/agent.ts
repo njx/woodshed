@@ -5,12 +5,14 @@ import { beginGroup, endGroup, type UndoEntry } from '../commands/index.js';
 import { memoryText } from './memory.js';
 import { messageCost, tokensOf, recordUsage } from './cost.js';
 import type Anthropic from '@anthropic-ai/sdk';
+import { within } from '../util.js';
 
 // The practice assistant: Claude with tools over the app's data. Runs entirely in the browser
 // with the user's own API key (kept on this device only, never in backups).
 
 export const MODEL = 'claude-opus-5-5';
 const MAX_STEPS = 15; // tool round-trips per message
+const STALL_MS = 90000; // nothing at all from the API for this long: it isn't coming
 
 const SYSTEM = `You are the practice assistant inside Woodshed, a phone app a jazz musician uses to plan daily practice. They play tenor sax and piano and are working through a list of about 300 jazz tunes plus technical exercises.
 
@@ -183,23 +185,31 @@ export async function send(conv: Conversation, text: string, { onText, onTool, o
         { signal },
       );
       stream.on('text', (delta) => onText?.(delta));
+      // (A connection can go quiet without ever ending.)
+      let quiet: ReturnType<typeof setTimeout> | undefined, stalled = false;
+      const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => { stalled = true; stream.abort(); }, STALL_MS); };
+      alive();
+      stream.on('streamEvent', alive);
 
       let message;
       try {
         message = await stream.finalMessage();
         jsonRetries = 0;
       } catch (err) {
+        if (stalled) throw new Anthropic.APIConnectionTimeoutError();
         if (err instanceof Anthropic.APIUserAbortError || signal?.aborted) return done('stopped');
         // With streamed tool inputs, an unparseable input rejects here; retry that turn a couple of
         // times. (Anything else, e.g. the connection dropping mid-reply, is an error.)
         if (!isBadToolJson(err) || jsonRetries++ >= 2) throw err;
         onRetry?.();
         continue;
+      } finally {
+        clearTimeout(quiet);
       }
 
       const stepCost = messageCost(message, MODEL);
       cost += stepCost;
-      await recordUsage(stepCost, tokensOf(message)).catch(() => {});
+      await within(3000, recordUsage(stepCost, tokensOf(message))).catch(() => {});
 
       // Cut off (or declined), a reply can end in a tool call that never runs; the API wants every
       // tool call in the history answered, so it's kept without them.

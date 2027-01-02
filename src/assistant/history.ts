@@ -15,12 +15,29 @@ export interface Said {
   undone?: boolean;
 }
 
-const KEEP = 600; // entries kept
 const CARRY_CHARS = 12000; // of the last of it, given at the start: about 3,000 tokens
 const LONG = 1500; // a longer message is given cut short
 
 export const chat: { entries: Said[] } = { entries: [] };
-export const trimmed = <T extends Said>(entries: T[]): T[] => entries.slice(-KEEP);
+
+// What's kept of an entry, from storage or a backup (so not to be trusted to be right); null if it isn't one.
+function entry(x: unknown): Said | null {
+  const e = x as Said & { tools?: unknown; stop?: unknown; error?: unknown };
+  if (!e || typeof e.text !== 'string' || !['user', 'bot', 'new'].includes(e.role) || !Number.isFinite(e.at)) return null;
+  const words = (a: unknown) => (Array.isArray(a) ? a.filter((w): w is string => typeof w === 'string') : []);
+  return {
+    role: e.role, text: e.text, at: e.at, changes: words(e.changes), tools: words(e.tools), ...(e.undone ? { undone: true } : {}),
+    ...(typeof e.stop === 'string' ? { stop: e.stop } : {}), ...(typeof e.error === 'string' ? { error: e.error } : {}),
+  } as Said;
+}
+export const entriesIn = (x: unknown): Said[] => (Array.isArray(x) ? x : []).map(entry).filter((e): e is Said => !!e);
+/** Two chats as one, in order: what's in both is there once. */
+export function joined(a: Said[], b: Said[]): Said[] {
+  const seen = new Set<string>();
+  return [...a, ...b]
+    .filter((e) => { const k = `${e.at} ${e.role} ${e.text}`; return !seen.has(k) && !!seen.add(k); })
+    .map((e, i) => ({ e, i })).sort((x, y) => x.e.at - y.e.at || x.i - y.i).map(({ e }) => e);
+}
 
 const when = (at: number) => `${dateStr(new Date(at))} ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 function line(e: Said, most = LONG): string {

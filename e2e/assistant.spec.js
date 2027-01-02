@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from './app.js';
 import { message, connect } from './claude.js';
 
@@ -301,4 +302,53 @@ test('the chat goes on after the app’s been closed, and the next day', async (
   await page.waitForTimeout(200);
   await open();
   await expect(page.locator('.msg')).toHaveCount(0);
+});
+
+test('the chat is in a backup: on a new phone the assistant goes on from it, and what’s said there stays', async ({ page, ui }) => {
+  const sent = [];
+  let answer = 'Slowly, in halves.';
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    sent.push(JSON.parse(route.request().postData()).messages);
+    await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: message([{ type: 'text', text: answer }], 'end_turn') });
+  });
+  const asked = [];
+  page.on('dialog', (d) => { asked.push(d.message()); d.accept(); });
+  const ask = async (text) => { await page.fill('#chat-text', text); await page.click('#chat-send'); await expect(page.locator('#chat-send')).toHaveAttribute('aria-label', 'Send'); };
+  await ui.start();
+  await connect(page);
+  await ask('How do I practice the bridge?');
+  await expect(page.locator('.msg')).toHaveCount(2);
+  await ui.backdrop();
+  await ui.tab('settings');
+  const download = page.waitForEvent('download');
+  await page.click('#export');
+  const buffer = readFileSync(await (await download).path());
+  expect(JSON.parse(buffer).chat.map((e) => e.text)).toEqual(['How do I practice the bridge?', 'Slowly, in halves.']);
+
+  await page.goto('./manifest.webmanifest');
+  await page.evaluate(() => new Promise((done) => { localStorage.clear(); indexedDB.deleteDatabase('woodshed').onsuccess = done; }));
+  await ui.start();
+  await connect(page);
+  answer = 'Hello again.';
+  await ask('I have a new phone');
+  await ui.backdrop();
+  await ui.tab('settings');
+  const bring = async () => {
+    await page.setInputFiles('#import', { name: 'b.json', mimeType: 'application/json', buffer });
+    await expect(page.locator('#toast')).toContainText('Backup restored');
+    await page.click('#talk');
+  };
+  await bring();
+  expect(asked.at(-1)).toContain('Its chat with the assistant is added');
+  const said = ['How do I practice the bridge?', 'Slowly, in halves.', 'I have a new phone', 'Hello again.'];
+  await expect(page.locator('.msg.user p, .bot-text')).toHaveText(said);
+  await ask('Where were we?');
+  const last = sent.at(-1);
+  expect(last).toHaveLength(1);
+  expect(JSON.stringify(last)).toContain('Slowly, in halves.');
+  expect((await ui.saved()).state.chat).toBeUndefined(); // (not in the practice data)
+  // Brought in again, nothing's there twice.
+  await ui.backdrop();
+  await bring();
+  await expect(page.locator('.msg')).toHaveCount(6);
 });

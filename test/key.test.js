@@ -19,6 +19,7 @@ const { getApiKey, setApiKey, getVoiceKey, setVoiceKey, getListenKey, setListenK
 const { QUERIES, runTool } = await import('../src/assistant/tools.js');
 const { COMMANDS } = await import('../src/commands/index.js');
 const { keepChat, loadChat } = await import('../src/assistant/chatstore.js');
+const { makeBackup } = await import('../src/backup.js');
 const { handoff } = await import('../src/assistant/memory.js');
 
 const usage = { input_tokens: 1, output_tokens: 1 };
@@ -79,6 +80,14 @@ describe('the API keys', () => {
     await keepChat(said, null);
     expect(said[0].text).toContain(KEY); // (as they see it)
     expect((await loadChat()).entries[0].text).toBe('my key is [API key removed]');
+    const backup = await (await makeBackup()).file.text();
+    expect(backup).toContain('my key is [API key removed]');
+    for (const key of [KEY, VOICE_KEY, LISTEN_KEY]) expect(backup).not.toContain(key);
+  });
+
+  it('(and all of it is kept, however long it gets)', async () => {
+    await keepChat(Array.from({ length: 5000 }, (_, i) => ({ role: 'user', text: `${i}`, at: i })), null);
+    expect((await loadChat()).entries).toHaveLength(5000);
   });
 
   it('can’t be stored: no copy is left in localStorage', async () => {

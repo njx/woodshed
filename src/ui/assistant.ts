@@ -1,7 +1,7 @@
 import { esc } from '../util.js';
 import { itemById } from '../practice.js';
 import { send, newConversation, goesOn, describeError } from '../assistant/agent.js';
-import { carried, type Said } from '../assistant/history.js';
+import { carried, joined, type Said } from '../assistant/history.js';
 import { keepChat, loadChat } from '../assistant/chatstore.js';
 import { dateStr, niceDate, addDays, today as practiceDay } from '../dates.js';
 import { getApiKey, setApiKey, hasKey, getVoiceKey, getListenKey } from '../assistant/key.js';
@@ -9,7 +9,8 @@ import { fmtCost, getUsage, summarize } from '../assistant/cost.js';
 import { canUndo, undo as undoChanges, CommandError, type UndoEntry } from '../commands/index.js';
 import { Dictation, canDictate } from './dictation.js';
 import { Listening, canListen } from './listen.js';
-import { HandsFree } from './handsfree.js';
+import { HandsFree, type Heard } from './handsfree.js';
+import { keepAwake } from '../keepawake.js';
 import { Speech, canSpeak, primeSpeech } from '../voice.js';
 import { metronome } from '../metronome.js';
 import { drone } from '../drone.js';
@@ -123,6 +124,15 @@ export async function clearChat(): Promise<void> {
   await keep(true);
   document.querySelector<AssistantSheet>('ws-assistant')?.requestUpdate();
 }
+/** What was said in a backup, put in with what's here (none of which goes). */
+export async function addToChat(said: Said[]): Promise<void> {
+  await loaded;
+  if (!said.length) return;
+  transcript = joined(transcript, said) as Entry[];
+  conv = newConversation(); // (the next message starts from the last of it)
+  await keep(true);
+  document.querySelector<AssistantSheet>('ws-assistant')?.requestUpdate();
+}
 export const chatLength = (): number => transcript.filter((e) => e.role !== 'new').length;
 
 // talk: listening straight away (the Talk button).
@@ -210,6 +220,7 @@ export class AssistantSheet extends View {
     this.endHands();
     this.dictation.stop();
     this.speech.stop();
+    this.stayAwake();
     render();
   }
   private get beside() { return !!this.closest('#chat-dock'); }
@@ -220,7 +231,15 @@ export class AssistantSheet extends View {
     const body = this.closest('.sheet-body');
     this.follow = !this.beside || !this.hasUpdated || !body || body.scrollHeight - body.scrollTop - body.clientHeight < 80;
   }
+  private awake: (() => void) | null = null;
+  // The screen stays on while they're being listened to or read to, or are waiting for it (locking stops the mic).
+  private stayAwake() {
+    const need = !this.gone && (!!this.hands || this.listening || this.finishing || this.busy || this.speech.speaking);
+    if (need) this.awake ||= keepAwake();
+    else { this.awake?.(); this.awake = null; }
+  }
   updated() {
+    this.stayAwake();
     const body = this.closest('.sheet-body');
     if (body && this.follow) body.scrollTop = body.scrollHeight;
   }
@@ -298,7 +317,7 @@ export class AssistantSheet extends View {
     const link = (id: string, label: string, fn: () => void) => html`<button type="button" class="link-btn" id=${id} @click=${fn}>${label}</button>`;
     const row = (text: unknown, links: unknown = nothing) => html`<p class="chat-status" id="chat-status" role="status">${text}<span class="cs-links">${links}</span></p>`;
     const end = this.hands ? link('chat-end', 'End', () => this.endHands()) : nothing;
-    if (this.finishing) return row('One moment…', end);
+    if (this.finishing) return row('Making out what you said…', end);
     if (this.listening) return row(this.hands ? 'Listening — just talk' : 'Listening — tap the arrow to send', end);
     if (this.speech.speaking) return row('Speaking', html`${link('chat-hush', this.hands ? 'Interrupt' : 'Stop', () => this.speech.stop())}${end}`);
     if (this.hands) return row(this.busy ? 'Thinking…' : 'One moment…', end);
@@ -463,8 +482,9 @@ export class AssistantSheet extends View {
     if (aloud) primeSpeech();
     const h = (this.hands = new HandsFree((what) => {
       if (this.hands !== h) return;
-      if (what === 'done') this.heardAll();
-      else this.endHands(what === 'playing' ? 'Heard you playing, so I’ve stopped listening' : what === 'lost' ? 'The microphone stopped. Tap the mic to go on' : 'Stopped listening. Tap the mic to go on');
+      if (what === 'done') return this.heardAll();
+      this.dictation.stop(({ playing: 'heard playing', idle: 'gave up waiting', lost: 'mic stopped' } as const)[what as Exclude<Heard, 'done'>]);
+      this.endHands(what === 'playing' ? 'Heard you playing, so I’ve stopped listening' : what === 'lost' ? 'The microphone stopped. Tap the mic to go on' : 'Stopped listening. Tap the mic to go on');
     }));
     this.blanks = 0;
     try { await h.open(); } catch (err) {
@@ -473,24 +493,20 @@ export class AssistantSheet extends View {
     }
     if (this.hands === h) this.listenOn();
   }
-  private async listenOn() {
+  private listenOn() {
     const h = this.hands;
-    if (!h?.stream) return;
+    if (!h) return;
     clearTimeout(this.nextTimer);
     this.hush();
     clearTimeout(this.nextTimer); // (hushing the voice asks for the next turn: this is it)
-    const d = (this.dictation = this.ear()) as Listening;
-    h.mic(true);
-    await d.start(h.stream);
-    if (this.hands === h && this.dictation === d && this.listening) h.listen();
+    (this.dictation = new Listening(() => this.input, (on) => { this.listening = on; }, () => this.fit())).start(h);
   }
   // They've stopped talking (or tapped to send): what they said is sent.
   private async heardAll() {
     const h = this.hands!, d = this.dictation as Listening, field = this.input;
     this.finishing = true;
-    const listened = await d.finish(h.from);
+    const listened = await d.finish();
     this.finishing = false;
-    h.mic(false);
     if (this.gone || this.hands !== h || !listened) return;
     const said = field.value.trim();
     if (FAREWELL.test(said)) { field.value = ''; this.fit(); return this.endHands('Stopped listening'); }

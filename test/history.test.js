@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { chat, carried, lookBack, trimmed } from '../src/assistant/history.js';
+import { chat, carried, entriesIn, joined, lookBack } from '../src/assistant/history.js';
 
 const at = (d, h = 20) => new Date(2026, 9, d, h, 5).getTime();
 const say = (role, text, when, more) => ({ role, text, at: when, ...more });
@@ -38,7 +38,14 @@ describe('the chat, from day to day', () => {
     expect(lookBack({ to: '2026-10-01', limit: 1 })).toMatchObject({ found: 2, said: [expect.stringContaining('halves')] });
     expect(lookBack({ words: 'nope', limit: 5 }).found).toBe(0);
   });
-  it('keeps the latest of a very long one', () => {
-    expect(trimmed(Array.from({ length: 700 }, (_, i) => say('user', `${i}`, i)))).toHaveLength(600);
+  it('two are joined in order, with what’s in both there once', () => {
+    const [a, b, c, d] = chat.entries;
+    expect(joined([c, d], [a, b, c])).toEqual([a, b, c, d]);
+    expect(joined([], [a, b])).toEqual([a, b]); // (said at the same moment: as they were)
+  });
+  it('from a backup, only what makes sense is taken', () => {
+    expect(entriesIn('x')).toEqual([]);
+    expect(entriesIn([null, { role: 'system', text: 'x', at: 1 }, { role: 'user', text: 5, at: 1 }, { role: 'user', text: 'x' }])).toEqual([]);
+    expect(entriesIn([{ role: 'bot', text: 'Hi', at: 5, tools: ['Looked', 7], changes: 'x', confirms: [{}], undo: {} }])).toEqual([{ role: 'bot', text: 'Hi', at: 5, tools: ['Looked'], changes: [] }]);
   });
 });
