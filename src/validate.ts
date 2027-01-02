@@ -43,6 +43,8 @@ function item(t: Raw, ids: Set<Id>): Item | null {
   else delete t.solo;
   if (t.type === 'exercise' && t.tunesOnly && !t.solo) t.tunesOnly = true; // only over a tune's chords (see plan.js)
   else delete t.tunesOnly;
+  if (t.type === 'tune' && t.transcribe) t.transcribe = true; // one to transcribe from
+  else delete t.transcribe;
   if (t.off && !t.focus && !t.always) t.off = true; // left out of the pool (see plan.js itemStatus)
   else delete t.off;
   delete t.ivl; delete t.due; // (review dates, from earlier versions)

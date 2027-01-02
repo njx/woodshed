@@ -55,6 +55,7 @@ export const FILTERS: Filter<Tune>[] = [
   { id: 'all', label: 'All', fn: () => true },
   { id: 'while', label: 'Been a while', fn: awhile },
   { id: 'focus', label: 'Focus', fn: (t) => t.focus },
+  { id: 'transcribe', label: 'Transcribe', fn: (t) => t.transcribe },
   { id: 'on', label: 'On', fn: (t) => !t.focus && !t.off },
   { id: 'off', label: 'Off', fn: (t) => t.off },
   { id: 'l3', label: 'Mastered', fn: (t) => t.level === 3 },

@@ -73,6 +73,8 @@ export interface Tune extends ItemBase {
   keys: Key[];
   /** Added by you (not from the starting list). */
   mine: boolean;
+  /** One you want to transcribe from. It doesn't change what's picked for the day. */
+  transcribe?: boolean;
   /** Recordings you've added to listen to (see listen.ts). */
   recordings?: Recording[];
   chart?: Chart | null;

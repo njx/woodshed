@@ -85,7 +85,8 @@ export class TuneSheet extends View {
       ${isNew ? nothing : levelSuggestionPart(levelSuggestion(t), (l) => this.edit({ level: l }))}
       ${isNew ? nothing : html`<div data-item-id=${t.id}>${tempoRow(t, () => openMetronome({ itemId: t.id, back: this.back }))}${tempoSuggestionPart(t, tempoSuggestion(t), () => this.requestUpdate())}</div>`}
       ${isNew ? nothing : html`<div id="chart-box" class="chart-box"><ws-chart .tune=${t} .back=${this.back}></ws-chart></div>`}
-      ${isNew ? nothing : html`<ws-links .item=${t}></ws-links><ws-tracks .item=${t} .open=${(id: Id) => openSlow(id, this.back)}></ws-tracks>`}
+      ${isNew ? nothing : html`<ws-links .item=${t}></ws-links><ws-tracks .item=${t} .open=${(id: Id) => openSlow(id, this.back)}></ws-tracks>
+        <label class="setting"><div><b>Want to transcribe</b><span>Listed under Transcribe in the library</span></div><input type="checkbox" id="f-transcribe" .checked=${live(!!t.transcribe)} @change=${(e: Event) => this.edit({ transcribe: (e.target as HTMLInputElement).checked })}></label>`}
       <label class="field">
         <span class="field-label">Notes</span>
         <textarea id="f-notes" rows="2" placeholder="Tricky bars, ideas…" .value=${live(t.notes)} @input=${(e: Event) => this.edit({ notes: (e.target as HTMLTextAreaElement).value })}></textarea>

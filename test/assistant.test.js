@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { store } from '../src/store.js';
+import { store, normalize } from '../src/store.js';
 import { runTool, validate, TOOLS, apiTools, appSnapshot, concertKey, takeConfirms } from '../src/assistant/tools.js';
 import { beginGroup, endGroup, toolSchema } from '../src/commands/core.js';
 import { buildPlan } from '../src/plan.js';
@@ -157,6 +157,20 @@ describe('changing things', () => {
     runTool('update_item', { item: solar.id, level: 'proficient', priority: 'low', status: 'focus', tempo: 132, goal_tempo: 180, keys: ['Dm', 'Em'], notes_append: 'Watch the bridge' });
     expect(solar).toMatchObject({ level: 2, priority: 4, focus: true, tempo: 132, goalTempo: 180, keys: [12, 14] });
     expect(solar.notes).toBe('Watch the bridge');
+  });
+
+  it('marks a tune as one to transcribe, and finds those', () => {
+    const found = () => runTool('search_library', { transcribe_only: true }).items.map((t) => t.name);
+    expect(found()).toEqual([]);
+    runTool('update_item', { item: solar.id, transcribe: true });
+    expect(solar.transcribe).toBe(true);
+    expect(found()).toEqual(['Solar']);
+    expect(runTool('get_item', { item: solar.id }).to_transcribe).toBe(true);
+    expect(normalize(structuredClone(store.state)).items.find((t) => t.id === solar.id).transcribe).toBe(true); // (kept)
+    runTool('update_item', { item: solar.id, transcribe: false });
+    expect(found()).toEqual([]);
+    const x = store.state.items.find((t) => t.type === 'exercise');
+    expect(runTool('update_item', { item: x.id, transcribe: true }).error).toMatch(/Only tunes/);
   });
 
   it('creates exercises and tunes, optionally adding them to today', () => {

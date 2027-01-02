@@ -32,6 +32,7 @@ export interface ItemFields {
   level?: Level;
   priority?: Priority;
   status?: (typeof STATUS)[number];
+  transcribe?: boolean;
   tempo?: number;
   /** The tempo played at today (on the metronome): today's session changes too. Otherwise it's for next time. */
   tempo_today?: boolean;
@@ -66,6 +67,7 @@ const itemFields = (): { [K in keyof ItemFields]-?: Field<NonNullable<ItemFields
   level: f.opt(f.level()),
   priority: f.opt(f.priority()),
   status: f.opt(f.oneOf(STATUS, 'always (exercises only, not ones only for tunes): in every day\'s set, on top of the day\'s number of exercises; focus: comes first in the set, a few a day (Settings), taking turns; on: can be picked; off: left out of the pool (not picked, and for exercises not offered as a warm-up)')),
+  transcribe: f.opt(f.bool('Tunes: one they want to transcribe from (on the library’s Transcribe filter). It doesn’t change what’s picked for the day.')),
   tempo: f.opt(f.int('Working tempo, quarter-note BPM')),
   tempo_today: f.opt(f.app()),
   tempo_key: f.opt(f.root('With tempo, for a scale or arpeggio exercise: the key it’s for (each keeps its own tempo; keys without one start at the exercise’s)')),
@@ -128,6 +130,7 @@ export function applyItem(t: Item, a: ItemFields): string[] {
   const x = t.type === 'exercise' ? t : null;
   const exerciseOnly = (['key_mode', 'keys_per_session', 'category', 'use', 'vary', 'types', 'shape', 'pattern', 'abc', 'meter', 'harmony', 'as_written', 'home', 'timer', 'place'] as const).filter((k) => a[k] != null);
   if (!x && exerciseOnly.length) throw new CommandError(`Only exercises have ${exerciseOnly.join(', ')}.`);
+  if (x && a.transcribe != null) throw new CommandError('Only tunes can be marked to transcribe.');
   if (a.name != null && !a.name.trim()) throw new CommandError('The name is empty.');
   if (a.name != null && isBuiltin(t.id) && a.name.trim() !== t.name) throw new CommandError(`${t.name} is built in: its name stays.`);
   if (a.status === 'always') {
@@ -144,6 +147,7 @@ export function applyItem(t: Item, a: ItemFields): string[] {
   if (a.level != null) { setLevel(t, a.level); did.push(`level → ${['don’t know', 'familiar', 'proficient', 'mastered'][a.level]}`); }
   if (a.priority != null) { t.priority = a.priority; did.push(`priority → ${['critical', 'high', 'medium', 'low'][a.priority - 1]}`); }
   if (a.status) { setItemStatus(t, a.status); did.push({ always: 'always in the set', focus: 'focus on', on: 'turned on', off: 'turned off (left out of the pool)' }[a.status]); }
+  if (a.transcribe != null && t.type === 'tune') { if (a.transcribe) t.transcribe = true; else delete t.transcribe; did.push(a.transcribe ? 'to transcribe' : 'not one to transcribe'); }
   if (a.tempo_key != null && !a.tempo) throw new CommandError('tempo_key goes with a tempo.');
   if (a.tempo && a.tempo_key != null && tempoByKey(t)) {
     setKeyTempo(t, a.tempo_key, a.tempo, { nextTime: !a.tempo_today });

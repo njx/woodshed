@@ -300,3 +300,32 @@ test('a take is slowed down from its note, and the way back is the note', async 
   expect(state.tracks).toHaveLength(1);
   expect(clipIds).toEqual([state.tracks[0].clip.id]);
 });
+
+test('tunes to transcribe: a switch on each, and a filter in the library @narrow', async ({ page, ui }) => {
+  await ui.start();
+  await ui.tab('tunes');
+  const names = page.locator('#tune-list .row b');
+  await page.click('[data-f="transcribe"]');
+  await expect(page.locator('#tune-list .empty')).toBeVisible();
+  await page.click('[data-f="all"]');
+  await page.fill('#q', 'Solar');
+  await page.locator('#tune-list .row', { hasText: 'Solar' }).first().click();
+  const wanted = page.locator('#f-transcribe');
+  await expect(wanted).not.toBeChecked();
+  await wanted.check();
+  await ui.expectNoSideScroll();
+  await ui.backdrop();
+  await page.fill('#q', '');
+  await page.click('[data-f="transcribe"]');
+  await expect(names).toHaveText(['Solar']);
+  // Kept, and off again takes it out of the list.
+  await page.waitForTimeout(400);
+  await page.reload();
+  await ui.tab('tunes');
+  await expect(names).toHaveText(['Solar']);
+  await page.locator('#tune-list .row').click();
+  await expect(wanted).toBeChecked();
+  await wanted.uncheck();
+  await ui.backdrop();
+  await expect(page.locator('#tune-list .empty')).toBeVisible();
+});

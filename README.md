@@ -528,6 +528,9 @@ pitch; the pitch can be changed too, by half steps, or by cents for a recording 
   bounds, so each is only set once.
 - **By hand** is for separate loops, without bars. ⟩ after the last makes a new one that follows on from it.
 
+**Want to transcribe**, a switch on each tune (under Slow down), marks the ones you'd like to transcribe from, and
+the library's **Transcribe** filter lists them. It doesn't change what's picked for the day.
+
 The bounds, speed and last loop are kept with the recording, which is stored on the device like a take. The
 slowing down is [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (Geraint Luff, MIT licence).
 

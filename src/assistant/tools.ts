@@ -71,6 +71,7 @@ function itemSummary(t: Item, stats: ReturnType<typeof itemStats>) {
     level: levelLabel(t.level),
     priority: PRIORITIES[(t.priority || 3) - 1].label.toLowerCase(),
     status: itemStatus(t),
+    ...(t.type === 'tune' && t.transcribe ? { to_transcribe: true } : {}),
     last_played: s?.last || null,
     times_played: s?.count || 0,
     days_played: s?.days || 0,
@@ -194,7 +195,7 @@ const query = <I>(c: Omit<Command<I, object>, 'query'>): Command<I, object> => c
 
 interface SearchInput {
   query?: string; type?: Item['type']; levels?: Level[]; style?: string; key?: Key;
-  focus_only?: boolean; not_played_in_days?: number;
+  focus_only?: boolean; transcribe_only?: boolean; not_played_in_days?: number;
   sort?: 'priority' | 'longest_ago' | 'recent' | 'most_played' | 'name' | 'random'; limit?: number; brief?: boolean;
 }
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -277,6 +278,7 @@ export const QUERIES: Command[] = [
       style: f.opt(f.str('Tune style, e.g. Ballad, Latin, Blues, Standard')),
       key: f.opt(f.key('Only tunes usually played in this key (as written for the current instrument), e.g. "F" or "Gm"')),
       focus_only: f.opt(f.bool()),
+      transcribe_only: f.opt(f.bool('Only tunes marked as ones they want to transcribe from')),
       not_played_in_days: f.opt(f.int('Only items not played in at least this many days (never played counts)')),
       sort: f.opt(f.oneOf(['priority', 'longest_ago', 'recent', 'most_played', 'name', 'random'] as const, 'random: in a random order, so with a limit it’s a draw from everything that fits')),
       limit: f.opt(f.int('How many at most, up to all of them. Left out: every exercise when type is exercise, otherwise 25')),
@@ -293,6 +295,7 @@ export const QUERIES: Command[] = [
         if (a.style && (t.style || '').toLowerCase() !== a.style.toLowerCase()) return false;
         if (a.key != null && !(t.type === 'tune' && t.keys.includes(a.key))) return false;
         if (a.focus_only && !t.focus) return false;
+        if (a.transcribe_only && !(t.type === 'tune' && t.transcribe)) return false;
         if (a.not_played_in_days) {
           const last = stats.get(t.id)?.last;
           if (last && daysBetween(last, today) < a.not_played_in_days) return false;
