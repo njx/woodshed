@@ -15,6 +15,7 @@ import { metronome } from '../metronome.js';
 import { drone } from '../drone.js';
 import { tuner } from '../tuning.js';
 import { stopPlayback } from './notation.js';
+import { stopSlow } from '../slow.js';
 import { $, ICON, render, toast, offerUndo, isWide, closeSheet } from './shell.js';
 import { looking } from './looking.js';
 import { customElement, state } from 'lit/decorators.js';
@@ -440,6 +441,7 @@ export class AssistantSheet extends View {
     drone.stop();
     tuner.stop();
     stopPlayback();
+    stopSlow();
     this.unsent = '';
     this.dictation.stop();
   }

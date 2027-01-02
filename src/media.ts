@@ -159,17 +159,24 @@ export async function clipUrl(clip: Clip): Promise<string | null> {
 }
 
 // What its file's name ends with.
-export const clipExt = (clip: Clip, blob: Blob): string => ((clip.mime || blob.type).includes('mp4') ? (clip.kind === 'audio' ? 'm4a' : 'mp4') : 'webm');
+const EXTENSIONS: [RegExp, string][] = [[/mpeg|mp3/, 'mp3'], [/wav/, 'wav'], [/flac/, 'flac'], [/aiff/, 'aif'], [/aac/, 'aac'], [/ogg/, 'ogg']]; // (files added to slow down)
+export const clipExt = (clip: Clip, blob: Blob): string => {
+  const type = clip.mime || blob.type;
+  return /mp4|m4a/.test(type) ? (clip.kind === 'audio' ? 'm4a' : 'mp4') : EXTENSIONS.find(([re]) => re.test(type))?.[1] ?? 'webm';
+};
 export async function clipFile(clip: Clip, name: string): Promise<File | null> {
   const blob = await mediaGet(clip.id);
   if (!blob) return null;
   return new File([blob], `${name}.${clipExt(clip, blob)}`, { type: blob.type });
 }
 
+/** Every clip the data refers to: in notes, and recordings to slow down. */
+export const clipsIn = (state: State): Clip[] => [...(state.diary || []).flatMap((e) => e.media || []), ...(state.tracks || []).map((t) => t.clip)];
+
 // Clip ids no diary entry refers to (e.g. after deleting a note). Deleting notes doesn't
 // remove the clip right away, so Undo can bring it back; this clears them out later.
 export function orphanIds(state: State, keys: string[]): string[] {
-  const used = new Set(state.diary.flatMap((e) => (e.media || []).map((m) => m.id)));
+  const used = new Set(clipsIn(state).map((m) => m.id));
   return keys.filter((k) => !used.has(k));
 }
 
@@ -181,7 +188,7 @@ export async function cleanupMedia(): Promise<void> {
   try {
     // (A recording an earlier copy of the data refers to stays, for putting that copy back.)
     const copies: { state?: State }[] = (await kvGet('copies').catch(() => null)) || [];
-    const kept = new Set(copies.flatMap((c) => (c.state?.diary || []).flatMap((e) => (e.media || []).map((m) => m.id))));
+    const kept = new Set(copies.flatMap((c) => (c.state ? clipsIn(c.state).map((m) => m.id) : [])));
     const orphans = orphanIds(store.state, await mediaKeys()).filter((id) => !kept.has(id));
     const seen: Record<string, DateStr> = (await kvGet(ORPHANS).catch(() => null)) || {};
     const today = dateStr();
@@ -221,7 +228,7 @@ export async function restoreStrayClips(addEntry: (entry: { text: string; media:
 }
 
 export function mediaStats(state: State): { count: number; bytes: number } {
-  const clips = state.diary.flatMap((e) => e.media || []);
+  const clips = [...new Map(clipsIn(state).map((c) => [c.id, c])).values()];
   return { count: clips.length, bytes: clips.reduce((n, c) => n + (c.size || 0), 0) };
 }
 

@@ -45,6 +45,7 @@ function release() {
 // or quietly send the API key or the practice data elsewhere. Another service has to be added here.
 const ALLOWED = {
   'default-src': "'self'",
+  'script-src': "'self' 'wasm-unsafe-eval'", // (the app's own only; some of it compiled: see src/slow.ts)
   'style-src': "'self' 'unsafe-inline'", // (styles set on elements)
   'img-src': "'self' data: blob:",
   'media-src': "'self' data: blob:",

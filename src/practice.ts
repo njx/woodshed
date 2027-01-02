@@ -101,6 +101,7 @@ export function deleteItem(id: Id): { sessions: number } {
   const sessions = s.log.filter((e) => e.itemId === id).length;
   s.items = s.items.filter((x) => x.id !== id);
   s.log = s.log.filter((e) => e.itemId !== id);
+  s.tracks = s.tracks.filter((t) => t.itemId !== id); // (their sound is kept a while, for Undo)
   if (s.plan) {
     // Its warm-ups go too, unless played (they stay, as plain exercises, so their entries still
     // belong to them).

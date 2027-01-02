@@ -40,6 +40,11 @@ describe('clips in the diary', () => {
     expect(orphanIds(store.state, ['keep', 'gone'])).toEqual(['gone']);
   });
 
+  it('a recording to slow down counts as used, in the data and in a copy of it', async () => {
+    store.state.tracks = [{ id: 't', clip: { id: 'song', size: 5 } }];
+    expect(orphanIds(store.state, ['song', 'gone'])).toEqual(['gone']);
+    expect(mediaStats(store.state).bytes).toBeGreaterThanOrEqual(5);
+  });
   it('cleans clips no note refers to out of storage — 30 days after they were first seen so', async () => {
     addEntry({ text: 'take 1', media: [clip('keep')] });
     await mediaPut('keep', 'audio-bytes');

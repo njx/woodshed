@@ -38,14 +38,14 @@ export async function makeBackup(withRecordings = false): Promise<{ file: File; 
   if (!withRecordings) return { file: new File([JSON.stringify(data, null, 1)], `${name}.json`, { type: 'application/json' }), missing: 0 };
   const recordings: Listed[] = [], parts: BlobPart[] = [];
   let missing = 0;
-  for (const e of store.state.diary) {
-    for (const clip of e.media || []) {
-      const blob = await mediaGet(clip.id);
-      if (!blob) { missing++; continue; }
-      const file = `recordings/${e.date} ${recordings.length + 1}.${clipExt(clip, blob)}`;
-      recordings.push({ id: clip.id, file, type: blob.type });
-      parts.push(header(file, blob.size), blob, padding(blob.size));
-    }
+  const dated = [...store.state.diary.flatMap((e) => (e.media || []).map((clip) => ({ clip, date: e.date }))), ...store.state.tracks.map((t) => ({ clip: t.clip, date: t.added }))];
+  for (const [i, { clip, date }] of dated.entries()) {
+    if (dated.findIndex((x) => x.clip.id === clip.id) < i) continue; // (a take that's also slowed down)
+    const blob = await mediaGet(clip.id);
+    if (!blob) { missing++; continue; }
+    const file = `recordings/${date} ${recordings.length + 1}.${clipExt(clip, blob)}`;
+    recordings.push({ id: clip.id, file, type: blob.type });
+    parts.push(header(file, blob.size), blob, padding(blob.size));
   }
   const json = bytes(JSON.stringify({ ...data, recordings }, null, 1));
   return {

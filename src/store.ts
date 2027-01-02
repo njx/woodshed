@@ -34,9 +34,10 @@ import type { State, Exercise, Id, Tune } from './types.js';
 //   sessions: practice time [{ id, date, start, end (ms), away? }]; timing: id of the running one
 //             or null (see practicetime.js); greetedOn: the day the welcome was last shown
 //   wraps:    each day's wrap-up { date, next: { item id: again | week | rest } } (see nextup.ts)
+//   tracks: recordings to slow down and loop (see slow.ts, loops.ts)
 //   longTones: notes held with the tuner's long-tone tracking on [{ id, date, at, midi, ms }]
 //   settings: see DEFAULT_SETTINGS
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 const STATE_KEY = 'state';
 const COPIES_KEY = 'copies';
 const MAX_COPIES = 3;
@@ -216,6 +217,11 @@ export function migrate(s: Raw): State {
     s.wraps ??= [];
     s.version = 18;
   }
+  if (s.version < 19) {
+    // v19: recordings to slow down. (An older app would take their sound for left over, and delete it.)
+    s.tracks ??= [];
+    s.version = 19;
+  }
   const out = normalize(s);
   ensureBuiltins(out);
   return out;
@@ -243,7 +249,7 @@ function reId(s: State, from: Id, to: Id): void {
     if (e.warmup) e.warmup = swap(e.warmup);
   }
   for (const w of s.wraps) w.next = Object.fromEntries(Object.entries(w.next).map(([id, n]) => [swap(id), n]));
-  for (const e of s.diary) if (e.itemId) e.itemId = swap(e.itemId);
+  for (const e of [...s.diary, ...(s.tracks || [])]) if (e.itemId) e.itemId = swap(e.itemId);
   if (s.plan) {
     for (const it of s.plan.items) {
       it.itemId = swap(it.itemId);

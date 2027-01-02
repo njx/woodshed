@@ -53,6 +53,8 @@ if they set them up, Google's voices and Gemini for listening, each with their o
 - Audio: one shared AudioContext (`src/audio.ts`: `acquireAudio`, each user's own `output()`,
   `release`); the iPhone's audio session in `src/audiosession.ts`. Things that play must start from a
   tap. Settings → Mic test opens the mic each way, for external-mic trouble.
+- Slowing down a recording: `src/slow.ts` plays it (a worklet, WebAssembly), `src/loops.ts` is its bar lines and loops. Anything
+  that refers to stored sound has to be in `clipsIn` (`src/media.ts`), or it's cleaned up as left over.
 - Music: keys are concert pitch, 0–23 (12+ minor); shown written for the chosen instrument (`kn`,
   `keyName`). Charts in `src/chords.ts` (`formBars` for the played form), notation is ABC
   (`src/abc.ts`, abcjs), the walking bass in `src/bass.ts`.

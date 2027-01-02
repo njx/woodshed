@@ -31,6 +31,7 @@ import { tempoSuggestion, tempoByKey } from '../tempo.js';
 import { openExTimer } from './extimer.js';
 import { openDrone } from './drone.js';
 import './links.js'; // (<ws-links>)
+import { openSlow } from './slow.js'; // (and <ws-tracks>)
 import { CYCLE_OF_FOURTHS } from '../constants.js';
 import { SOUNDS } from '../sounds.js';
 import { metronome } from '../metronome.js';
@@ -341,7 +342,7 @@ export class ExerciseSheet extends View {
         : html`<div data-item-id=${t.id}>${tempoRow(t, () => this.openMetronome())}${tempoSuggestionPart(t, tempoSuggestion(t), () => this.requestUpdate())}</div>`}
       ${isNew ? nothing : html`<ws-ex-timer-row .item=${t} .open=${() => this.goTo(() => openExTimer(t, this.back))}></ws-ex-timer-row>
         ${onlyWithTunes(t) ? nothing : html`<ws-drone-row .root=${this.droneRoot} .open=${() => this.goTo(() => openDrone({ root: this.droneRoot, back: this.back }))}></ws-drone-row>`}`}
-      ${isNew ? nothing : html`<ws-links .item=${t}></ws-links>`}
+      ${isNew ? nothing : html`<ws-links .item=${t}></ws-links><ws-tracks .item=${t} .open=${(id: Id) => this.goTo(() => openSlow(id, this.back))}></ws-tracks>`}
       ${isNew || !canRecord() ? nothing : this.takes()}
       <ws-exercise-settings .sheet=${this}></ws-exercise-settings>
       ${isNew ? html`<button class="primary-btn" id="x-save" @click=${() => this.add()}>Add exercise</button>` : this.history()}

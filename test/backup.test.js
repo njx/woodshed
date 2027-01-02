@@ -45,6 +45,15 @@ describe('a backup with recordings', () => {
     }
   });
 
+  it('has the recordings to slow down, and one that’s also in a note only once', async () => {
+    await mediaPut('song', new Blob([sounds.c], { type: 'audio/mpeg' }));
+    const track = (id, c) => ({ id, name: id, itemId: null, clip: c, added: '2026-10-06', rate: 1, pitch: 0, grid: null, loop: null, lead: false, spots: [], spot: null });
+    store.state.tracks.push(track('t1', { ...clip('song'), mime: 'audio/mpeg' }), track('t2', clip('a')));
+    const { data, recordings } = await readBackup((await makeBackup(true)).file);
+    expect(recordings.map((r) => r.id).sort()).toEqual(['a', 'b', 'c', 'song']);
+    expect(data.tracks).toHaveLength(2);
+  });
+
   it('is an ordinary tar, which other programs open', async () => {
     const { file } = await makeBackup(true), dir = mkdtempSync(join(tmpdir(), 'woodshed-'));
     try {

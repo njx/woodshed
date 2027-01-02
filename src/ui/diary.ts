@@ -4,6 +4,7 @@ import { itemById } from '../practice.js';
 import { FLAGS, entryById, openTodos, diaryDays, todoText, findItemByName, linkableItems, noteFromLastTime } from '../diary.js';
 import { canRecord, clipUrl, clipFile, fmtDuration, fmtSize, playOnSpeaker } from '../media.js';
 import { fmtDuration as practiceDuration } from '../practicetime.js';
+import { openSlowClip } from './slow.js';
 import { openRecorder } from './recorder.js';
 import { Dictation, canDictate } from './dictation.js';
 import { ICON, ui, render, goTo, toast, perform, closeSheet } from './shell.js';
@@ -274,6 +275,7 @@ export class NoteSheet extends View {
           <div class="clip-player ${c.kind}"><span class="fine">Loading…</span></div>
           <div class="clip-meta">
             <span>${c.kind === 'video' ? 'Video' : 'Audio'} · ${fmtDuration(c.ms)} · ${fmtSize(c.size)}</span>
+            <button class="link-btn" data-clip-slow=${i} @click=${() => this.slowClip(i)}>Slow down</button>
             <button class="link-btn" data-clip-share=${i} @click=${() => this.shareClip(i)}>${raw(ICON.share)}Save</button>
             <button class="link-btn danger" data-clip-rm=${i} @click=${() => this.removeClip(i)}>${raw(ICON.skip)}Remove</button>
           </div>
@@ -347,6 +349,14 @@ export class NoteSheet extends View {
       this.next = () => openRecorder({ itemId: tune?.id || this.opts.itemId, flag: this.flag, back });
     }
     this.finished = true;
+    closeSheet();
+  }
+  // Slow one down and loop it, then come back to the note.
+  slowClip(i: number) {
+    const e = this.entry, clip = e.media![i], item = e.itemId ? itemById(e.itemId) : undefined;
+    this.commit();
+    this.finished = true;
+    this.next = () => openSlowClip(clip, `${item ? `${item.name}, ` : 'Take, '}${dayLabel(e.date)}`, e.itemId ?? null, () => openNote(e.id!, this.opts));
     closeSheet();
   }
   async shareClip(i: number) {

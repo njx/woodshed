@@ -1,9 +1,10 @@
 import { uid } from './util.js';
+import { dateStr } from './dates.js';
 import { readLinks } from './links.js';
 import { VARY, SHAPES, CHORDS } from './theory.js';
 import { SOUNDS, SWING } from './sounds.js';
 import { LEVELS, BUCKETS, NEXT, RATINGS, CATEGORIES, KEY_MODES, TRANSPOSITIONS, LEGACY_INSTRUMENTS, LISTEN_SERVICES, DEFAULT_SETTINGS } from './constants.js';
-import type { Chart, DateStr, DiaryEntry, Id, Item, Key, LogEntry, LongTone, Plan, PracticeSession, Progression, Settings, Shape, State, Vary } from './types.js';
+import type { Chart, DateStr, DiaryEntry, Id, Item, Key, LogEntry, LongTone, Plan, PracticeSession, Progression, Settings, Shape, State, Vary, Track } from './types.js';
 
 // Makes saved or imported state safe to use: every field the app reads gets the type it expects.
 // Ids and enum values end up in HTML attributes and class names, so anything unexpected is
@@ -159,7 +160,7 @@ function diaryEntry(e: Raw, ids: Set<Id>): DiaryEntry | null {
   e.itemId = ids.has(e.itemId) ? e.itemId : null;
   e.media = (Array.isArray(e.media) ? e.media : [])
     .filter((c: Raw) => c && isId(c.id))
-    .map((c: Raw) => ({ id: c.id, kind: oneOf(c.kind, ['audio', 'video'], 'audio'), mime: str(c.mime, 100), ms: num(c.ms, 0, 1e9) ?? 0, size: num(c.size, 0, 1e12) ?? 0 }));
+    .map(clipOf);
   return e;
 }
 
@@ -189,6 +190,25 @@ function longTone(x: Raw): LongTone | null {
     if (avg != null && spread != null && curve.length > 1 && curve.length <= 20 && curve.every((v: number | null) => v != null)) out.loud = { avg, spread, curve };
   }
   return out;
+}
+
+// A stored clip, as a note or a recording to slow down has it.
+const clipOf = (c: Raw) => ({ id: c.id, kind: oneOf(c.kind, ['audio', 'video'], 'audio'), mime: str(c.mime, 100), ms: num(c.ms, 0, 1e9) ?? 0, size: num(c.size, 0, 1e12) ?? 0 });
+
+// A recording to slow down (see loops.ts for its bar lines: in order, or they're no use).
+function track(x: Raw, ids: Set<Id>): Track | null {
+  if (!x || typeof x !== 'object' || !isId(x.id) || !x.clip || !isId(x.clip.id)) return null;
+  const marks = (Array.isArray(x.grid?.marks) ? x.grid.marks : []).map((m: Raw) => ({ bar: int(m?.bar, -9999, 9999), at: num(m?.at, 0, 86400) }));
+  const good = marks.length > 1 && marks.every((m: Raw, i: number) => m.bar != null && m.at != null && (!i || (m.bar > marks[i - 1].bar && m.at > marks[i - 1].at)));
+  const chorus = int(x.grid?.chorus, 1, 999), from = int(x.loop?.from, -9999, 9999), bars = int(x.loop?.bars, 1, 999);
+  const spots = (Array.isArray(x.spots) ? x.spots : []).filter((p: Raw) => Array.isArray(p) && num(p[0], 0, 86400) != null && num(p[1], 0, 86400) != null && p[1] > p[0]).map((p: Raw) => [p[0], p[1]]);
+  const grid = good && chorus != null ? { chorus, marks } : null;
+  return {
+    ...x, name: str(x.name, 200).trim() || 'Recording', itemId: ids.has(x.itemId) ? x.itemId : null, clip: clipOf(x.clip),
+    added: isDate(x.added) ? x.added : dateStr(), rate: num(x.rate, 0.25, 1.5) ?? 1, pitch: num(x.pitch, -12, 12) ?? 0,
+    grid, loop: grid && from != null && bars != null ? { from, bars } : null,
+    lead: !!x.lead, spots, spot: int(x.spot, 0, spots.length - 1),
+  };
 }
 
 function plan(p: Raw, ids: Set<Id>): Plan | null {
@@ -260,6 +280,7 @@ export function sanitizeState(s: Raw): State {
   s.plan = plan(s.plan, ids);
   s.settings = settings(s.settings);
   s.sessions = (Array.isArray(s.sessions) ? s.sessions : []).map(session).filter(Boolean);
+  s.tracks = (Array.isArray(s.tracks) ? s.tracks : []).map((t: Raw) => track(t, ids)).filter(Boolean);
   s.longTones = (Array.isArray(s.longTones) ? s.longTones : []).map(longTone).filter(Boolean);
   // What was said in each day's wrap-up (one for a day).
   const wrapped = new Set<DateStr>();

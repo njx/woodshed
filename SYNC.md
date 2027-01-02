@@ -153,6 +153,7 @@ And by kind:
 | Data | Rule |
 |---|---|
 | Practice log, long tones | Mostly added; ratings edited. Merge by field |
+| Recordings to slow down (`tracks`) | Edited on one device at a time, as a rule. Merge by field; `grid`, `loop` and `spots` each whole. The sound is media, like a take's |
 | Diary | Merge by field; if both changed the **text**, keep both, one under the other |
 | Tunes and exercises | Merge by field; same for their notes. `keyTempos` merges key by key |
 | Practice sessions | Sent when they start and end, and every few minutes between; kept in order of start (`awayStop` and `awayGap` look at the last ones). Time two devices both counted is counted once: `practicedMs` and `practicedByDay` add up lengths now, so they need to handle overlaps |

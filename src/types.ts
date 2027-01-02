@@ -281,6 +281,31 @@ export interface Wrap { date: DateStr; next: Record<Id, Next> }
 
 export interface MemoryNote { id: Id; date: DateStr; text: string }
 
+/** Bar lines over a recording (see loops.ts): those marked, in order, when each is (seconds), and how many bars a chorus has. */
+export interface Grid { chorus: number; marks: { bar: number; at: number }[] }
+/** Some of them, from a bar. */
+export interface Loop { from: number; bars: number }
+/** A recording to slow down and loop (see slow.ts): a file added, or a take. */
+export interface Track {
+  id: Id;
+  name: string;
+  /** The tune or exercise it's for. */
+  itemId: Id | null;
+  /** The sound itself, as a clip's (see media.ts). */
+  clip: Clip;
+  added: DateStr;
+  /** How fast: 1 is as recorded; and how much higher (half steps). */
+  rate: number;
+  pitch: number;
+  /** Its bars, and the loop of them; lead: the bar before is heard each time round. */
+  grid: Grid | null;
+  loop: Loop | null;
+  lead: boolean;
+  /** Loops marked by hand instead, without bars (start and end, in seconds), and which is in use (null: the bars are). */
+  spots: [number, number][];
+  spot: number | null;
+}
+
 export interface State {
   version: number;
   items: Item[];
@@ -291,6 +316,7 @@ export interface State {
   sessions: PracticeSession[];
   longTones: LongTone[];
   wraps: Wrap[];
+  tracks: Track[];
   /** The running practice session's id. */
   timing: Id | null;
   /** The day the welcome was last shown. */

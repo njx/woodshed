@@ -312,6 +312,7 @@ async function importData(e: Event) {
     const backupIds = new Set((data.diary || []).map((e: any) => e?.id)); // (the backup's notes, unchecked)
     const keep = store.state.diary.filter((e) => e.media?.length && !backupIds.has(e.id));
     data.diary = [...(data.diary || []), ...clone(keep)];
+    data.tracks = [...(data.tracks || []), ...clone(store.state.tracks.filter((t) => !(data.tracks || []).some((x: any) => x?.id === t.id)))];
     await loadSeedCharts(); // older backups' tunes get charts
     await keepCopy('Before restoring a backup').catch(() => {});
     store.state = migrate(data);

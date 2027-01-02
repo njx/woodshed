@@ -84,8 +84,8 @@ one tune gives these their point: a different one each day. These take over from
 
 - **YouTube loop / slow-downer** (M). Play a recording's YouTube video inside the app with A–B
   looping and speed control (the YouTube player supports 0.25×–2× speed).
-- **Local-file slow-downer** (M). Open an audio file (from Files or Dropbox) and loop / slow it
-  down / change key in the browser.
+- **More for slowing down** (S each; the slow-downer itself is done): speed that climbs each time round a loop,
+  a count-in click, names for loops, showing the chart's chords for the bars that are looping.
 - **Apple Music / iTunes Match tracks** (L). Needs a native app: web apps can't read the music
   library. The decision point for wrapping the app with Capacitor (which would also allow proper
   app-to-app links, background audio, and a home-screen widget).

@@ -510,6 +510,27 @@ sessions*, and its minutes count in your practice time.
 
 Notes save automatically when you close the editor, however you close it.
 
+### Slowing down recordings
+
+For transcribing, or learning something by ear: **Slow down**, in a tune's or exercise's details, takes an
+audio file (from Files, iCloud or Dropbox; up to 15 minutes), and a take can be slowed down from its note. Apple
+Music, Spotify and YouTube can't be: they're protected. It plays at 25–150% of its speed at the same
+pitch; the pitch can be changed too, by half steps, or by cents for a recording that's out of tune.
+
+- **By the bars.** Play it and tap on the 1 of each bar for a few bars (or mark the start and end of a chorus,
+  and say how many bars it was). That gives bar lines for the whole recording, and loops of 1, 2, 4, 8 or 16
+  bars or a chorus, with ⟨ and ⟩ for the one before and the next. Picking a smaller size while it plays
+  loops the part that's sounding.
+- **Lead-in** plays the bar before the loop, each time round.
+- **Set the start** or **Set the end** plays just that moment, over and over, while you nudge it by 10 or 50
+  milliseconds (hold to keep going), or drag it in the picture. **Push later ones** moves everything after it
+  along with it, for when the band speeds up or slows down; **Only this** leaves the rest. Loops of every size share their
+  bounds, so each is only set once.
+- **By hand** is for separate loops, without bars. ⟩ after the last makes a new one that follows on from it.
+
+The bounds, speed and last loop are kept with the recording, which is stored on the device like a take. The
+slowing down is [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (Geraint Luff, MIT licence).
+
 ### Recordings
 
 Record audio or video of your practice from Today, the Diary, a tune's or exercise's details, or a
@@ -643,6 +664,7 @@ Layout:
 - `src/diary.ts`: practice notes and flagged to-dos
 - `src/media.ts`: recorded clips (formats, storage, cleanup)
 - `src/backup.ts`: backups, with the recordings or without
+- `src/slow.ts`, `src/loops.ts`, `src/ui/slow.ts`: slowing down a recording, its bar lines and loops, and the screen for it
 - `src/links.ts`: your links on tunes and exercises
 - `src/listen.ts`, `src/data/`: recordings and search links; the seed tunes and exercises
 - `src/ui/wide.ts`, and the end of `styles.css`: the layout on a wide screen (`isWide()` in `shell.ts`)
