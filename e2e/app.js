@@ -100,10 +100,28 @@ function helpers(page) {
       await c.locator('[data-details]').click();
     },
     cardTitles: () => page.locator('.card h2').allTextContents(),
-    // The page never scrolls sideways.
+    // The same screen on the narrowest phone (an iPhone SE's size) for a moment: fn looks at it there.
+    async onSmallPhone(fn) {
+      const size = page.viewportSize(), drawn = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.setViewportSize({ width: 320, height: 568 });
+      await drawn();
+      try { await fn(); } finally {
+        await page.setViewportSize(size);
+        await drawn();
+      }
+    },
+    // Nothing goes off the side: not the page, an open sheet or a panel in it. On a phone it's checked at this size
+    // and the narrowest phone's, which is how small screens are tested (a whole test isn't run again on one).
     async expectNoSideScroll() {
-      const [scroll, client] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-      expect(scroll).toBeLessThanOrEqual(client);
+      const check = async (where) => expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.sheet-body, .sub-panel, .sub-body')]
+        .filter((el) => el.scrollWidth > el.clientWidth)
+        .map((el) => {
+          const edge = el.getBoundingClientRect().left + el.clientWidth;
+          const out = [...el.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > edge + 0.5).at(-1);
+          return `${el.className || 'the page'} is ${el.scrollWidth} wide in ${el.clientWidth}: ${out?.outerHTML.slice(0, 120)}`;
+        })), `off the side ${where}`).toEqual([]);
+      await check('at this size');
+      if (page.viewportSize().width < 500) await ui.onSmallPhone(() => check('on a small phone'));
     },
     // Saved state, recorded clip ids, and stored pieces of takes, straight from IndexedDB.
     saved: () => page.evaluate(() => new Promise((resolve) => {

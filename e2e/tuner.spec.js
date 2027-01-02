@@ -2,7 +2,7 @@ import { test, expect } from './app.js';
 
 // The fake microphone plays concert B♭3 8 cents sharp, then a D4 sagging from in tune to 25 cents
 // flat (see tone.js).
-test('the tuner names notes as written for the instrument, octave and all, and follows the pitch @narrow', async ({ page, ui }) => {
+test('the tuner names notes as written for the instrument, octave and all, and follows the pitch', async ({ page, ui }) => {
   await ui.start({ instruments: ['tenor'] });
   await page.click('#today-tuner');
   await expect(page.locator('.sheet .eyebrow')).toContainText('Tenor sax');
@@ -59,7 +59,7 @@ test('the tuner times each note: running while it sounds, then the last note’s
   await expect(page.locator('#t-len')).not.toBeEmpty();
 });
 
-test('long tones: with tracking on, each held note is saved, and its chart shows the longest each day @narrow', async ({ page, ui }) => {
+test('long tones: with tracking on, each held note is saved, and its chart shows the longest each day', async ({ page, ui }) => {
   await ui.start({ instruments: ['tenor'] });
   // Long tones on concert B♭3 (a written C5) three days ago and yesterday.
   await ui.editSavedClosed((s) => {
@@ -114,7 +114,7 @@ test('long tones: with tracking on, each held note is saved, and its chart shows
   await page.click('#t-hist [data-by="steady"]');
   await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · average steadiness each day', bars: [expect.stringMatching(/^(7[89]|8[0-8])\*$/)] });
   await page.screenshot({ path: test.info().outputPath('long-tones-steadiness.png') });
-  expect(await page.locator('.t-hist-top .chips').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true); // (all four fit)
+  await ui.onSmallPhone(async () => expect(await page.locator('.t-hist-top .chips').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)); // (all four fit)
   await page.click('#t-hist [data-by="wobble"]');
   await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ head: 'C5 · average wobble each day', bars: [expect.stringMatching(/^[0-4]\*$/)] });
   await page.click('#t-hist [data-by="volume"]');
@@ -141,7 +141,7 @@ test('long tones: with tracking on, each held note is saved, and its chart shows
   await expect(page.locator('#t-track')).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('Long tones is built in: its name stays, it can’t be deleted, and each long tone saved counts as playing it @narrow', async ({ page, ui }) => {
+test('Long tones is built in: its name stays, it can’t be deleted, and each long tone saved counts as playing it', async ({ page, ui }) => {
   await ui.start({ instruments: ['tenor'] });
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -180,7 +180,7 @@ test('concert view shows octaves', async ({ page, ui }) => {
   await expect(page.locator('#t-note')).toHaveText(/^(B♭3|D4)$/, { timeout: 10_000 });
 });
 
-test('the mini tuner: its circle on Today shows the note; a pill elsewhere; × stops it @narrow', async ({ page, ui }) => {
+test('the mini tuner: its circle on Today shows the note; a pill elsewhere; × stops it', async ({ page, ui }) => {
   await ui.start({ instruments: ['tenor'] });
   await page.click('#today-tuner');
   await page.click('#t-mini');
@@ -248,7 +248,7 @@ test('the tuner circle shows sharp (an arc on top) and flat (underneath)', async
   await ui.backdrop();
 });
 
-test('a drone: in the tuner, over other screens, and long tones aren’t saved while the mic can hear it @narrow', async ({ page, ui }) => {
+test('a drone: in the tuner, over other screens, and long tones aren’t saved while the mic can hear it', async ({ page, ui }) => {
   await page.addInitScript(() => {
     window.tones = []; // (the notes sounding)
     const make = AudioContext.prototype.createOscillator;

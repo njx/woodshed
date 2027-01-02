@@ -25,7 +25,7 @@ test('marking something played starts the timer', async ({ page, ui }) => {
   await expect(page.locator('.ptimer')).toContainText('Practicing');
 });
 
-test('after the app was closed a while, the timer has stopped, and the time away can be counted @narrow', async ({ page, ui }) => {
+test('after the app was closed a while, the timer has stopped, and the time away can be counted', async ({ page, ui }) => {
   await ui.start();
   await page.click('#pt-start');
   await expect.poll(async () => (await ui.saved()).state.timing).not.toBe(null);
@@ -45,7 +45,7 @@ test('after the app was closed a while, the timer has stopped, and the time away
   await expect(page.locator('#pt-clock')).toHaveText(/^1:20:/);
 });
 
-test('started again by mistake instead of counting the time away: it can still be counted @narrow', async ({ page, ui }) => {
+test('started again by mistake instead of counting the time away: it can still be counted', async ({ page, ui }) => {
   await ui.start();
   await page.click('#pt-start');
   await expect.poll(async () => (await ui.saved()).state.timing).not.toBe(null);
@@ -66,7 +66,7 @@ test('started again by mistake instead of counting the time away: it can still b
   await expect.poll(async () => (await ui.saved()).state.sessions.length).toBe(1);
 });
 
-test('the first open of a day greets you with Start practice @narrow', async ({ page, ui }) => {
+test('the first open of a day greets you with Start practice', async ({ page, ui }) => {
   await ui.start(); // setting up counts as today's welcome
   await expect.poll(async () => (await ui.saved()).state.greetedOn).not.toBe(null);
   await page.reload();
@@ -100,7 +100,7 @@ test('“Not now” leaves the welcome until tomorrow', async ({ page, ui }) => 
   await expect(page.locator('.greet')).toHaveCount(0);
 });
 
-test('a day’s practice time: add time the timer missed, change a session, take one out; from Today or Progress @narrow', async ({ page, ui }) => {
+test('a day’s practice time: add time the timer missed, change a session, take one out; from Today or Progress', async ({ page, ui }) => {
   await ui.start();
   await page.click('#pt-edit');
   await expect(page.locator('#pt-total')).toHaveText('Nothing on the timer.');

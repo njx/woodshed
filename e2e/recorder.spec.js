@@ -128,7 +128,7 @@ test('add a second clip to a note, remove one; files are cleaned up', async ({ p
   await expect(page.locator('.note', { hasText: 'Recovered recording' }).locator('.clip-pill')).toHaveCount(1);
 });
 
-test('record an exercise from its details: the take is kept with it, labelled with what was played @narrow', async ({ page, ui }) => {
+test('record an exercise from its details: the take is kept with it, labelled with what was played', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -152,7 +152,7 @@ test('record an exercise from its details: the take is kept with it, labelled wi
   await ui.expectNoSideScroll();
 });
 
-test('record from a card in today’s set: the take goes with that exercise @narrow', async ({ page, ui }) => {
+test('record from a card in today’s set: the take goes with that exercise', async ({ page, ui }) => {
   await ui.start();
   const card = page.locator('.card.b-exercise', { has: page.locator('.keychip') }).first();
   const id = await card.getAttribute('data-item-id');
@@ -329,7 +329,7 @@ test('recording with no sound coming in says so', async ({ page, ui }) => {
   await page.click('#rec-go');
 });
 
-test('the mic test opens the mic each way, and says what it got @narrow', async ({ page, ui }) => {
+test('the mic test opens the mic each way, and says what it got', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('settings');
   await page.click('#mic-test');
@@ -343,7 +343,7 @@ test('the mic test opens the mic each way, and says what it got @narrow', async 
   await ui.expectNoSideScroll();
 });
 
-test('moving to a new phone: a backup with the recordings brings them all over, and they play @narrow', async ({ page, ui }) => {
+test('moving to a new phone: a backup with the recordings brings them all over, and they play', async ({ page, ui }) => {
   const asked = [];
   page.on('dialog', (d) => { asked.push(d.message()); d.accept(); });
   await ui.start();

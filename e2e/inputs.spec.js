@@ -9,7 +9,7 @@ async function smallFields(page) {
     .filter((f) => f.size < 16));
 }
 
-test('text fields and menus are at least 16px everywhere @narrow', async ({ page, ui }) => {
+test('text fields and menus are at least 16px everywhere', async ({ page, ui }) => {
   const found = [];
   const check = async (where) => { for (const f of await smallFields(page)) found.push(`${where}: ${f.id} ${f.size}px`); };
 

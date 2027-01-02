@@ -34,8 +34,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'iphone-13', use: phone('iPhone 13') },
-    // The narrowest phone: layout checks, on the specs tagged @narrow.
-    { name: 'iphone-se', use: phone('iPhone SE'), grep: /@narrow/ },
+    // The narrowest phone: only the screenshots. (That things fit on it, the other tests check as they go: see
+    // expectNoSideScroll in e2e/app.js.)
+    { name: 'iphone-se', use: phone('iPhone SE'), testMatch: 'visual.spec.js' },
   ],
   webServer: {
     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,

@@ -1,6 +1,6 @@
 import { test, expect } from './app.js';
 
-test('notes, to-dos and the diary @narrow', async ({ page, ui }) => {
+test('notes, to-dos and the diary', async ({ page, ui }) => {
   await ui.start();
   await page.locator('.card .check').first().click();
 
@@ -61,7 +61,7 @@ test('notes made from an exercise stay linked to it', async ({ page, ui }) => {
   }).toBe(true);
 });
 
-test('a note ticked Done stays done when its flag changes @narrow', async ({ page, ui }) => {
+test('a note ticked Done stays done when its flag changes', async ({ page, ui }) => {
   await ui.start();
   await page.click('#today-note');
   await page.fill('#n-text', 'Learn the bridge of Stella');
@@ -75,7 +75,7 @@ test('a note ticked Done stays done when its flag changes @narrow', async ({ pag
   await expect.poll(async () => (await ui.saved()).state.diary.find((e) => e.text === 'Learn the bridge of Stella')).toMatchObject({ flag: 'teacher', done: true });
 });
 
-test('a lesson: logged for a day, with its time; the day counts toward the streak and in Progress @narrow', async ({ page, ui }) => {
+test('a lesson: logged for a day, with its time; the day counts toward the streak and in Progress', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('diary');
   await page.click('[data-df="lesson"]');

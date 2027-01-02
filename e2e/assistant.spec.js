@@ -223,7 +223,7 @@ test('the page can’t send anything anywhere but Anthropic, or run a script wri
   await expect(page.locator('.changes li')).toHaveCount(2);
 });
 
-test('the chat goes on after the app’s been closed, and the next day @narrow', async ({ page, ui }) => {
+test('the chat goes on after the app’s been closed, and the next day', async ({ page, ui }) => {
   const sent = [];
   let answer = 'Slowly, in halves.';
   await page.route('https://api.anthropic.com/**', async (route) => {

@@ -6,7 +6,7 @@ import { test, expect } from './app.js';
 
 const accept = (page) => page.on('dialog', (d) => d.accept());
 
-test('settings: instruments, the daily mix, tune order, picking, recordings service @narrow', async ({ page, ui }) => {
+test('settings: instruments, the daily mix, tune order, picking, recordings service', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('settings');
   // Instruments: at least one stays on.
@@ -80,7 +80,7 @@ test('a backup: export, change something, import it back; reset everything', asy
   await expect.poll(async () => (await ui.saved()).state.log.length).toBe(1);
 });
 
-test('a tune’s settings: usual keys, level, priority; today’s key; log it; delete it @narrow', async ({ page, ui }) => {
+test('a tune’s settings: usual keys, level, priority; today’s key; log it; delete it', async ({ page, ui }) => {
   accept(page);
   await ui.start();
   // From today's set: its key today.
@@ -124,7 +124,7 @@ test('a tune’s settings: usual keys, level, priority; today’s key; log it; d
   await expect.poll(async () => !!(await tune())).toBe(true);
 });
 
-test('an exercise’s settings: keys per session, level, priority, use with tunes; log it @narrow', async ({ page, ui }) => {
+test('an exercise’s settings: keys per session, level, priority, use with tunes; log it', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -159,7 +159,7 @@ test('an exercise’s settings: keys per session, level, priority, use with tune
   await expect.poll(async () => (await ui.saved()).state.log.length).toBe(1);
 });
 
-test('today: one more tune; the wrap-up asks about the next level @narrow', async ({ page, ui }) => {
+test('today: one more tune; the wrap-up asks about the next level', async ({ page, ui }) => {
   await ui.start();
   const n = await page.locator('.card').count();
   await page.click('#more');
@@ -192,7 +192,7 @@ test('today: one more tune; the wrap-up asks about the next level @narrow', asyn
   await expect.poll(async () => (await ui.saved()).state.items.find((x) => x.name === name).level).toBe(2);
 });
 
-test('progress: tap a key’s bar, or a day @narrow', async ({ page, ui }) => {
+test('progress: tap a key’s bar, or a day', async ({ page, ui }) => {
   await ui.start();
   const card = page.locator('.card:has(.keychip)').first(); // (one with a key)
   const name = await card.locator('h2').textContent();
@@ -204,7 +204,7 @@ test('progress: tap a key’s bar, or a day @narrow', async ({ page, ui }) => {
   await expect(page.locator('#heat-readout')).toContainText(name);
 });
 
-test('a note: saving needs some text; delete it, and undo @narrow', async ({ page, ui }) => {
+test('a note: saving needs some text; delete it, and undo', async ({ page, ui }) => {
   await ui.start();
   await page.click('#today-note');
   await page.click('#n-save'); // nothing in it: stays open
@@ -225,7 +225,7 @@ test('a note: saving needs some text; delete it, and undo @narrow', async ({ pag
   await expect(note).toHaveCount(1);
 });
 
-test('add a tune: its name, then its settings all at once; Add tune adds it @narrow', async ({ page, ui }) => {
+test('add a tune: its name, then its settings all at once; Add tune adds it', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('#add');
@@ -251,7 +251,7 @@ test('add a tune: its name, then its settings all at once; Add tune adds it @nar
   expect((await ui.saved()).state.items.find((t) => t.name === 'A Tune Of My Own').keys).toHaveLength(1);
 });
 
-test('a hint goes once it’s dismissed, or once the thing it explains is done @narrow', async ({ page, ui }) => {
+test('a hint goes once it’s dismissed, or once the thing it explains is done', async ({ page, ui }) => {
   await ui.start();
   const hint = page.locator('[data-hint="swipe"]');
   await expect(hint).toBeVisible();
@@ -269,7 +269,7 @@ test('a hint goes once it’s dismissed, or once the thing it explains is done @
   await expect(tip).toHaveCount(0);
 });
 
-test('an exercise in today’s set changed to No key: its card and notation lose their keys; Key only picks keys again @narrow', async ({ page, ui }) => {
+test('an exercise in today’s set changed to No key: its card and notation lose their keys; Key only picks keys again', async ({ page, ui }) => {
   await ui.start();
   const card = page.locator('.card.b-exercise:has(.keychip)').first();
   const name = await card.locator('h2').textContent();
@@ -301,7 +301,7 @@ test('an exercise in today’s set changed to No key: its card and notation lose
   await expect.poll(async () => (await planKeys()).keys.length).toBeGreaterThan(0);
 });
 
-test('a warm-up for a tune: Pick for me adds the next one @narrow', async ({ page, ui }) => {
+test('a warm-up for a tune: Pick for me adds the next one', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.fill('#q', 'Solar');
@@ -321,7 +321,7 @@ test('a warm-up for a tune: Pick for me adds the next one @narrow', async ({ pag
   }).toBe(1);
 });
 
-test('the library’s A–Z index: tap or slide to a letter; sorted another way, it sorts A–Z @narrow', async ({ page, ui }) => {
+test('the library’s A–Z index: tap or slide to a letter; sorted another way, it sorts A–Z', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   const az = page.locator('#az');
@@ -360,7 +360,7 @@ test('the library’s A–Z index: tap or slide to a letter; sorted another way,
   await expect(az).toHaveCount(0);
 });
 
-test('the A–Z index’s big letter goes once you let go, even if the touch’s end never comes @narrow', async ({ page, ui }) => {
+test('the A–Z index’s big letter goes once you let go, even if the touch’s end never comes', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   const bubble = page.locator('.az-bubble');

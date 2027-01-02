@@ -85,7 +85,7 @@ test('delete an exercise from its details, and undo', async ({ page, ui }) => {
   await expect(page.locator('#tune-list .row')).toHaveCount(count);
 });
 
-test('notation is one bar per line, black on white even in dark mode @narrow', async ({ page, ui }) => {
+test('notation is one bar per line, black on white even in dark mode', async ({ page, ui }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await ui.start({ instruments: ['tenor'] });
   await ui.tab('tunes');
@@ -102,7 +102,7 @@ test('notation is one bar per line, black on white even in dark mode @narrow', a
   await page.screenshot({ path: test.info().outputPath('dark.png') });
 });
 
-test('a new lick can get its notation straight away @narrow', async ({ page, ui }) => {
+test('a new lick can get its notation straight away', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -156,7 +156,7 @@ test('a lick can be shown only as written, in C, to transpose in your head', asy
   await expect(page.locator('.key-strip')).toBeVisible();
 });
 
-test('an exercise can be focus, on, or off (left out of the pool) @narrow', async ({ page, ui }) => {
+test('an exercise can be focus, on, or off (left out of the pool)', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -179,7 +179,7 @@ test('an exercise can be focus, on, or off (left out of the pool) @narrow', asyn
   await ui.expectNoSideScroll();
 });
 
-test('try an exercise through a tune: it goes before the tune, with the tune’s chart and a bass @narrow', async ({ page, ui }) => {
+test('try an exercise through a tune: it goes before the tune, with the tune’s chart and a bass', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -214,7 +214,7 @@ test('try an exercise through a tune: it goes before the tune, with the tune’s
   await ui.expectNoSideScroll();
 });
 
-test('a lick can be written in any key (A minor, say), keeping its notes when the key changes @narrow', async ({ page, ui }) => {
+test('a lick can be written in any key (A minor, say), keeping its notes when the key changes', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -241,7 +241,7 @@ test('a lick can be written in any key (A minor, say), keeping its notes when th
   await ui.expectNoSideScroll();
 });
 
-test('an exercise with chords has a walking bass through them, looping @narrow', async ({ page, ui }) => {
+test('an exercise with chords has a walking bass through them, looping', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -259,7 +259,7 @@ test('an exercise with chords has a walking bass through them, looping @narrow',
   await expect(page.locator('.metro-pill')).toBeHidden();
 });
 
-test('playback with recorded instruments, and swing @narrow', async ({ page, ui }) => {
+test('playback with recorded instruments, and swing', async ({ page, ui }) => {
   const fetched = [];
   page.on('request', (r) => { if (r.url().includes('/samples/')) fetched.push(r.url().split('/samples/')[1]); });
   await ui.start();
@@ -388,7 +388,7 @@ test('notation editor: arrows step through notes; Chord adds a symbol over the n
   await expect(area).toHaveValue('"C7"c"Bbm7b5""EbΔ7" B _B A G F E D | C8 |');
 });
 
-test('notation full screen, turned sideways on a phone held upright, plays, and closes @narrow', async ({ page, ui }) => {
+test('notation full screen, turned sideways on a phone held upright, plays, and closes', async ({ page, ui }) => {
   await page.addInitScript(() => {
     const session = { type: 'auto', log: [] };
     Object.defineProperty(navigator, 'audioSession', { value: new Proxy(session, { set: (o, k, v) => { o[k] = v; if (k === 'type') o.log.push(v); return true; } }) });
@@ -442,7 +442,7 @@ test('a warm-up opened from today says what it’s for, and has full screen', as
   await expect(page.locator('#x-full')).toBeVisible();
 });
 
-test('an exercise that only goes with a tune: not in a key on its own; it goes into today with one @narrow', async ({ page, ui }) => {
+test('an exercise that only goes with a tune: not in a key on its own; it goes into today with one', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -469,7 +469,7 @@ test('an exercise that only goes with a tune: not in a key on its own; it goes i
   await expect(page.locator('#pick-q')).toBeVisible();
 });
 
-test('an always exercise is in today’s set, on top of the others; it can be taken out for today @narrow', async ({ page, ui }) => {
+test('an always exercise is in today’s set, on top of the others; it can be taken out for today', async ({ page, ui }) => {
   await ui.start();
   const cards = page.locator('.card'), before = await cards.count();
   // One not in today's set.
@@ -507,7 +507,7 @@ test('an always exercise is in today’s set, on top of the others; it can be ta
   await expect(page.locator('#item-status button')).toHaveText(['Focus', 'On', 'Off']);
 });
 
-test('an exercise’s timer: its usual time, changed for today, counting down, and its alarm @narrow', async ({ page, ui }) => {
+test('an exercise’s timer: its usual time, changed for today, counting down, and its alarm', async ({ page, ui }) => {
   await page.clock.install({ time: new Date('2026-10-06T10:00:00') });
   await ui.start();
   const card = page.locator('.card.b-exercise').first();
@@ -564,7 +564,7 @@ test('an exercise’s timer: its usual time, changed for today, counting down, a
   await expect(chip).toHaveText('6:00');
 });
 
-test('a timer set where there was none is kept; one changed for today can be made the usual @narrow', async ({ page, ui }) => {
+test('a timer set where there was none is kept; one changed for today can be made the usual', async ({ page, ui }) => {
   await ui.start();
   const card = page.locator('.card.b-exercise').first();
   const name = await card.locator('h2').textContent();
@@ -625,7 +625,7 @@ test('times set for a day by an earlier version, for exercises with none, are ke
   expect(await times()).toEqual([null, 3]);
 });
 
-test('an exercise’s place in the set, and a drone in its key @narrow', async ({ page, ui }) => {
+test('an exercise’s place in the set, and a drone in its key', async ({ page, ui }) => {
   await ui.start();
   const names = () => page.locator('.card.b-exercise h2, .card.b-always h2').allTextContents();
   const [first, second] = await names();

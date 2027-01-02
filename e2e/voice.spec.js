@@ -167,7 +167,7 @@ test('nothing heard sends nothing; a phone that won’t speak says so', async ({
   await expect(page.locator('#chat-status')).toHaveCount(0);
 });
 
-test('the mic is on every screen and over a tune’s details; the assistant hears what was open, and it’s there again after @narrow', async ({ page, ui }) => {
+test('the mic is on every screen and over a tune’s details; the assistant hears what was open, and it’s there again after', async ({ page, ui }) => {
   await fakeVoice(page);
   const asked = await mockReply(page, 'Done.');
   await start(page, ui);
@@ -189,9 +189,12 @@ test('the mic is on every screen and over a tune’s details; the assistant hear
   await ui.backdrop();
   await expect(page.locator('#f-name')).toHaveValue(name); // (back where it was)
   // Nothing at the end of the details is left under it.
-  await page.locator('.sheet-body').evaluate((b) => { b.scrollTop = b.scrollHeight; });
-  const gap = await page.evaluate(() => document.querySelector('#talk').getBoundingClientRect().top - document.querySelector('ws-tune-sheet').getBoundingClientRect().bottom);
-  expect(gap).toBeGreaterThan(0);
+  const clear = async () => {
+    await page.locator('.sheet-body').evaluate((b) => { b.scrollTop = b.scrollHeight; });
+    expect(await page.evaluate(() => document.querySelector('#talk').getBoundingClientRect().top - document.querySelector('ws-tune-sheet').getBoundingClientRect().bottom)).toBeGreaterThan(0);
+  };
+  await clear();
+  await ui.onSmallPhone(clear);
   await ui.backdrop();
   await ui.tab('today');
   const card = page.locator('.card').first();
@@ -250,7 +253,7 @@ async function setUpGoogle(page, ui) {
   await expect(page.locator('[data-voice="Kore"]')).toHaveAttribute('aria-pressed', 'true');
 }
 
-test('Google’s voice: set up with a key once it works, chosen by ear, and it reads the replies @narrow', async ({ page, ui }) => {
+test('Google’s voice: set up with a key once it works, chosen by ear, and it reads the replies', async ({ page, ui }) => {
   await fakeVoice(page);
   await mockReply(page, 'Play **Solar** next. It’s in C minor. Then try B♭ blues.');
   let bad = true;
@@ -341,16 +344,20 @@ test('the phone’s voice can be chosen again, and Google’s key taken off', as
   await expect(page.locator('#voice-key')).toBeVisible();
 });
 
-test('the mic is in the middle of its corner, whatever its size @narrow', async ({ page, ui }) => {
+test('the mic is in the middle of its corner, whatever its size', async ({ page, ui }) => {
   await ui.start();
-  for (const size of [null, 64, 88]) {
-    if (size) await page.evaluate((n) => document.documentElement.style.setProperty('--corner', `${n}px`), size);
-    const [corner, icon] = [await page.locator('#talk').boundingBox(), await page.locator('#talk svg').boundingBox()];
-    const x = corner.x + corner.width - icon.x - icon.width / 2, y = corner.y + corner.height - icon.y - icon.height / 2;
-    // As far from the curve as from the two straight sides.
-    expect(Math.abs(x - y)).toBeLessThan(0.5);
-    expect(Math.abs(corner.width - Math.hypot(x, y) - x)).toBeLessThan(1);
-  }
+  const centered = async () => {
+    for (const size of [null, 64, 88]) {
+      await page.evaluate((n) => document.documentElement.style.setProperty('--corner', n ? `${n}px` : ''), size);
+      const [corner, icon] = [await page.locator('#talk').boundingBox(), await page.locator('#talk svg').boundingBox()];
+      const x = corner.x + corner.width - icon.x - icon.width / 2, y = corner.y + corner.height - icon.y - icon.height / 2;
+      // As far from the curve as from the two straight sides.
+      expect(Math.abs(x - y)).toBeLessThan(0.5);
+      expect(Math.abs(corner.width - Math.hypot(x, y) - x)).toBeLessThan(1);
+    }
+  };
+  await centered();
+  await ui.onSmallPhone(centered);
 });
 
 test('when the mic stops hearing: the next try starts fresh, it says what’s wrong, and it’s in the file for Claude Code', async ({ page, ui }) => {
@@ -427,7 +434,7 @@ async function setUpGemini(page, ui) {
   await expect(page.locator('#listen-with .on')).toHaveText('Gemini');
 }
 
-test('listening with Gemini: set up, tried out, and what’s said to the assistant goes through it @narrow', async ({ page, ui }) => {
+test('listening with Gemini: set up, tried out, and what’s said to the assistant goes through it', async ({ page, ui }) => {
   const gemini = { says: ' What should I play next? ' };
   await fakeVoice(page);
   await fakeGemini(page, gemini);
@@ -554,7 +561,7 @@ async function fakeMic(page) {
   });
 }
 
-test('hands-free: one tap, then turn after turn; playing ends it, and so does saying so @narrow', async ({ page, ui }) => {
+test('hands-free: one tap, then turn after turn; playing ends it, and so does saying so', async ({ page, ui }) => {
   const gemini = { says: 'What should I play next?' };
   await fakeVoice(page);
   await fakeMic(page);

@@ -1,6 +1,6 @@
 import { test, expect } from './app.js';
 
-test('metronome runs, shows in its circle on Today and a pill elsewhere, and stops @narrow', async ({ page, ui }) => {
+test('metronome runs, shows in its circle on Today and a pill elsewhere, and stops', async ({ page, ui }) => {
   await ui.start();
   await page.click('#today-metro');
   await page.click('[data-step="5"]');
@@ -147,7 +147,7 @@ test('opened for another tune, the metronome’s controls don’t change one run
   await expect(page.locator('#today-metro .hd-live')).toHaveText(bpm); // still the first one's tempo
 });
 
-test('a scale or arpeggio keeps a tempo for each key @narrow', async ({ page, ui }) => {
+test('a scale or arpeggio keeps a tempo for each key', async ({ page, ui }) => {
   await ui.start();
   // (One in today's set, in keys we know.)
   await ui.editSavedClosed((s) => {

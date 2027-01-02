@@ -9,7 +9,7 @@ const nextDay = (ui) => ui.editSavedClosed((s) => {
   for (const e of [...s.log, ...s.diary, ...s.wraps, ...s.sessions, s.plan]) e.date = back(e.date);
 });
 
-test('ending practice wraps up: filled in, changed with a tap, and the next set follows it @narrow', async ({ page, ui }) => {
+test('ending practice wraps up: filled in, changed with a tap, and the next set follows it', async ({ page, ui }) => {
   await ui.start();
   await expect(page.locator('#wrap-up')).toHaveCount(0); // (nothing played yet)
   const names = [];

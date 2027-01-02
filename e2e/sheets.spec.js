@@ -21,7 +21,7 @@ async function touchDrag(page, selector, dy, { ms = 300, steps = 8, at = 0.5 } =
   await page.waitForTimeout(350);
 }
 
-test('a sheet closes with its ×, by pulling it down from anywhere at its top, or a flick @narrow', async ({ page, ui }) => {
+test('a sheet closes with its ×, by pulling it down from anywhere at its top, or a flick', async ({ page, ui }) => {
   await ui.start();
   const open = async () => {
     await ui.details(page.locator('.card').first());

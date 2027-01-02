@@ -69,7 +69,7 @@ async function marked(page, ui, more = '{}') {
   await expect(page.locator('ws-slow #s-play')).toBeEnabled();
 }
 
-test('a recording is added to a tune, and its first loop marked as it plays; the rest follow @narrow', async ({ page, ui }) => {
+test('a recording is added to a tune, and its first loop marked as it plays; the rest follow', async ({ page, ui }) => {
   await open(page, ui);
   await expect(page.locator('#s-name')).toHaveValue('Blues take 2');
   await page.click('#s-play');
@@ -147,7 +147,7 @@ test('without the engine for it, it says so', async ({ page, ui, pageErrors }) =
   expect((await ui.saved()).state.tracks).toHaveLength(1);
 });
 
-test('a bound is set by ear: just its moment, over and over, as it’s nudged @narrow', async ({ page, ui }) => {
+test('a bound is set by ear: just its moment, over and over, as it’s nudged', async ({ page, ui }) => {
   await marked(page, ui);
   await page.click('[data-size="4"]');
   // The end: the last moments of bar 4 of it (the recording's 7), and nothing after.
@@ -208,7 +208,7 @@ test('a recording taken out comes back with Undo, its sound kept', async ({ page
   expect((await ui.saved()).clipIds).toHaveLength(1);
 });
 
-test('the bars are tapped along to, and the loops and the lead-in go by them @narrow', async ({ page, ui }) => {
+test('the bars are tapped along to, and the loops and the lead-in go by them', async ({ page, ui }) => {
   await open(page, ui);
   const tap = page.locator('#s-tap');
   await expect(tap).toBeDisabled(); // (nothing to tap along to yet)
@@ -301,7 +301,7 @@ test('a take is slowed down from its note, and the way back is the note', async 
   expect(clipIds).toEqual([state.tracks[0].clip.id]);
 });
 
-test('tunes to transcribe: a switch on each, and a filter in the library @narrow', async ({ page, ui }) => {
+test('tunes to transcribe: a switch on each, and a filter in the library', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   const names = page.locator('#tune-list .row b');

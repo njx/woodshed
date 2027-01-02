@@ -121,7 +121,7 @@ test('every screen fits, from a small window to a big one', async ({ page, ui })
   }
 });
 
-test('how it looks @visual', async ({ page, ui }) => {
+test('how it looks', async ({ page, ui }) => {
   test.skip(!!process.env.CI, 'screenshots are compared locally (see visual.spec.js)');
   await page.clock.setFixedTime(new Date('2026-10-06T09:00:00'));
   await ui.start();

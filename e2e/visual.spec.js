@@ -17,13 +17,13 @@ async function settle(page) {
   await page.waitForTimeout(400); // sheets slide in; notation draws
 }
 
-test('welcome @visual @narrow', async ({ page }) => {
+test('welcome', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#ins-done')).toBeVisible();
   await expect(page).toHaveScreenshot(...shot('welcome'));
 });
 
-test('today: the set, a played card, the hint @visual @narrow', async ({ page, ui }) => {
+test('today: the set, a played card, the hint', async ({ page, ui }) => {
   await ui.start();
   await expect(page).toHaveScreenshot(...shot('today', { fullPage: true }));
   await ui.swipe(page.locator('.card').first(), 160);
@@ -31,7 +31,7 @@ test('today: the set, a played card, the hint @visual @narrow', async ({ page, u
   await expect(page).toHaveScreenshot(...shot('today-played'));
 });
 
-test('library: tunes and exercises @visual @narrow', async ({ page, ui }) => {
+test('library: tunes and exercises', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await expect(page).toHaveScreenshot(...shot('tunes'));
@@ -39,7 +39,7 @@ test('library: tunes and exercises @visual @narrow', async ({ page, ui }) => {
   await expect(page).toHaveScreenshot(...shot('exercises'));
 });
 
-test('a tune’s details: chart, settings, a panel @visual @narrow', async ({ page, ui }) => {
+test('a tune’s details: chart, settings, a panel', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.fill('#q', 'Autumn Leaves');
@@ -53,7 +53,7 @@ test('a tune’s details: chart, settings, a panel @visual @narrow', async ({ pa
   await expect(page).toHaveScreenshot(...shot('tune-keys'));
 });
 
-test('an exercise’s details: notation, settings, panels @visual @narrow', async ({ page, ui }) => {
+test('an exercise’s details: notation, settings, panels', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');
@@ -71,7 +71,7 @@ test('an exercise’s details: notation, settings, panels @visual @narrow', asyn
   await expect(page).toHaveScreenshot(...shot('exercise-keys'));
 });
 
-test('settings, and a choice @visual @narrow', async ({ page, ui }) => {
+test('settings, and a choice', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('settings');
   await expect(page).toHaveScreenshot(...shot('settings', { fullPage: true }));
@@ -80,7 +80,7 @@ test('settings, and a choice @visual @narrow', async ({ page, ui }) => {
   await expect(page).toHaveScreenshot(...shot('settings-choice'));
 });
 
-test('diary and progress, after some practice @visual @narrow', async ({ page, ui }) => {
+test('diary and progress, after some practice', async ({ page, ui }) => {
   await ui.start();
   await ui.swipe(page.locator('.card').first(), 160);
   await ui.swipe(page.locator('.card').nth(1), 160);
@@ -90,7 +90,7 @@ test('diary and progress, after some practice @visual @narrow', async ({ page, u
   await expect(page).toHaveScreenshot(...shot('progress', { fullPage: true }));
 });
 
-test('metronome and a note @visual @narrow', async ({ page, ui }) => {
+test('metronome and a note', async ({ page, ui }) => {
   await ui.start();
   await page.click('#today-metro');
   await settle(page);
@@ -101,7 +101,7 @@ test('metronome and a note @visual @narrow', async ({ page, ui }) => {
   await expect(page).toHaveScreenshot(...shot('note'));
 });
 
-test('pickers: a warm-up for a tune, a tune for an exercise @visual @narrow', async ({ page, ui }) => {
+test('pickers: a warm-up for a tune, a tune for an exercise', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.fill('#q', 'Autumn Leaves');
@@ -124,7 +124,7 @@ test('pickers: a warm-up for a tune, a tune for an exercise @visual @narrow', as
 });
 
 
-test('the wrap-up @visual @narrow', async ({ page, ui }) => {
+test('the wrap-up', async ({ page, ui }) => {
   await ui.start();
   for (let i = 0; i < 4; i++) await page.locator('.card:not(.done) .check').first().click();
   await page.click('#wrap-up');

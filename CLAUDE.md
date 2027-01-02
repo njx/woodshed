@@ -7,7 +7,8 @@ if they set them up, Google's voices and Gemini for listening, each with their o
 ## Working on it
 
 - `npm run typecheck`, `npm test` (Vitest, `test/`), `npx playwright test` (`e2e/`, a phone-sized
-  Chromium; ~5 min for all; `-g <name>` and `--project=iphone-13` for one). Run all three before a
+  Chromium; ~6 min for all; `-g <name>` for one). In a test that shows a new screen, call `ui.expectNoSideScroll()`: it
+  checks the smallest phone's size too. Nothing else is tested there but the screenshots. Run all three before a
   push: CI runs the same, and a red push blocks the deploy.
 - `e2e/visual.spec.js` compares screenshots locally only (skipped in CI: fonts differ). After a
   change that's meant to look different: `npx playwright test visual --update-snapshots`, then look

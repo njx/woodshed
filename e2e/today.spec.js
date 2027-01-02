@@ -1,6 +1,6 @@
 import { test, expect } from './app.js';
 
-test('first run picks instruments and builds a set @narrow', async ({ page, ui }) => {
+test('first run picks instruments and builds a set', async ({ page, ui }) => {
   await page.goto('./');
   await expect(page.locator('.welcome')).toBeVisible();
   await page.click('.welcome .chip[data-ins="tenor"]');
@@ -14,7 +14,7 @@ test('first run picks instruments and builds a set @narrow', async ({ page, ui }
   await ui.expectNoSideScroll();
 });
 
-test('swipe right marks played; swipe left to swap @narrow', async ({ page, ui }) => {
+test('swipe right marks played; swipe left to swap', async ({ page, ui }) => {
   await ui.start();
   await ui.swipe(page.locator('.card').first(), 160);
   await expect(page.locator('.card.done')).toHaveCount(1);
@@ -29,7 +29,7 @@ test('swipe right marks played; swipe left to swap @narrow', async ({ page, ui }
   await expect.poll(async () => (await ui.cardTitles())[1]).toBe(before);
 });
 
-test('a short swipe left shows Swap and Remove on every card; a long one removes @narrow', async ({ page, ui }) => {
+test('a short swipe left shows Swap and Remove on every card; a long one removes', async ({ page, ui }) => {
   await ui.start();
   // An exercise: take it out for today.
   const first = page.locator('.card').first();
@@ -106,7 +106,7 @@ test('focus tunes lead the set; recordings and listening links', async ({ page, 
   await expect(page.locator('#listen .recordings a').first()).toHaveAttribute('href', /spotify\.com/);
 });
 
-test('every tab fits the screen @narrow', async ({ page, ui }) => {
+test('every tab fits the screen', async ({ page, ui }) => {
   await ui.start({ instruments: ['tenor'] });
   for (const t of ['today', 'tunes', 'diary', 'progress', 'settings']) {
     await ui.tab(t);
@@ -159,7 +159,7 @@ test('tune order: mixed by default, or by group from Settings (applies to today)
   expect(buckets.map((b) => rank[b])).toEqual([...buckets.map((b) => rank[b])].sort());
 });
 
-test('a note on a card: written from its note button, and counted there @narrow', async ({ page, ui }) => {
+test('a note on a card: written from its note button, and counted there', async ({ page, ui }) => {
   await ui.start();
   const card = page.locator('.card').first();
   const name = await card.locator('h2').textContent();
@@ -176,7 +176,7 @@ test('a note on a card: written from its note button, and counted there @narrow'
   await ui.expectNoSideScroll();
 });
 
-test('a tune can be focus, on, or off (left out of the pool) @narrow', async ({ page, ui }) => {
+test('a tune can be focus, on, or off (left out of the pool)', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.fill('#q', 'Solar');
@@ -220,7 +220,7 @@ test('a card’s Swap and Remove are also in its details’ ⋯ menu (no swipe n
   await expect(page.locator('.menu-pop')).toHaveCount(0);
 });
 
-test('cards show just the name and chips; explanations are behind ⓘ @narrow', async ({ page, ui }) => {
+test('cards show just the name and chips; explanations are behind ⓘ', async ({ page, ui }) => {
   await ui.start();
   await expect(page.locator('.card .pips')).toHaveCount(0); // how well you know it is in its details
   await ui.tab('settings');
@@ -235,7 +235,7 @@ test('cards show just the name and chips; explanations are behind ⓘ @narrow', 
   await ui.expectNoSideScroll();
 });
 
-test('a tune or exercise swiped right in the library goes into today’s set (with Undo); its details have a button for it @narrow', async ({ page, ui }) => {
+test('a tune or exercise swiped right in the library goes into today’s set (with Undo); its details have a button for it', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.fill('#q', 'Solar');
@@ -265,7 +265,7 @@ test('a tune or exercise swiped right in the library goes into today’s set (wi
   await expect(page.locator('.sheet .in-today')).toHaveText('In today’s set');
 });
 
-test('play along: a tune in iReal Pro, and links of your own on tunes and exercises @narrow', async ({ page, ui }) => {
+test('play along: a tune in iReal Pro, and links of your own on tunes and exercises', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.fill('#q', 'girl from ipanema');
@@ -307,7 +307,7 @@ test('play along: a tune in iReal Pro, and links of your own on tunes and exerci
   await expect(links.first()).toContainText('YouTube');
 });
 
-test('a tap opens a card: how to practice it, its notes, diary and last time; its key goes straight to its details @narrow', async ({ page, ui }) => {
+test('a tap opens a card: how to practice it, its notes, diary and last time; its key goes straight to its details', async ({ page, ui }) => {
   await ui.start();
   const id = await page.locator('.card.b-exercise:has(.keychip)').first().getAttribute('data-item-id');
   await expect.poll(async () => !!(await ui.saved()).state?.plan).toBe(true);
@@ -338,7 +338,7 @@ test('a tap opens a card: how to practice it, its notes, diary and last time; it
   await expect(page.locator('#x-notes')).toBeVisible();
 });
 
-test('Settings: from Today’s first circle, and Done goes back; which instrument’s keys are shown is there @narrow', async ({ page, ui }) => {
+test('Settings: from Today’s first circle, and Done goes back; which instrument’s keys are shown is there', async ({ page, ui }) => {
   await ui.start({ instruments: ['tenor'] }); // (as well as concert)
   await page.locator('#today-settings').click();
   await expect(page.locator('h1')).toHaveText('Settings');
@@ -352,7 +352,7 @@ test('Settings: from Today’s first circle, and Done goes back; which instrumen
   await expect(page.locator('#reshuffle')).toHaveCount(0);
 });
 
-test('the instrument keys are shown for is under the date, and a tap there switches it @narrow', async ({ page, ui }) => {
+test('the instrument keys are shown for is under the date, and a tap there switches it', async ({ page, ui }) => {
   await ui.start();
   await expect(page.locator('#transpose')).toHaveCount(0); // (one instrument: nothing to switch)
   const row = page.locator('.tt-row');
@@ -367,7 +367,9 @@ test('the instrument keys are shown for is under the date, and a tap there switc
   const before = await keys();
   // It takes no room of its own, and the date is still all there.
   expect((await row.boundingBox()).height).toBe(height);
-  expect(await page.locator('.tt-date').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  const whole = async () => expect(await page.locator('.tt-date').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await whole();
+  await ui.onSmallPhone(whole);
   await ui.expectNoSideScroll();
   // (On the date is as good.)
   const date = await page.locator('.tt-date').boundingBox();

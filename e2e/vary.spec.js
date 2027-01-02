@@ -7,7 +7,7 @@ async function openExercise(page, ui, name) {
   await expect(page.locator('#x-name')).toHaveValue(name);
 }
 
-test('a scale exercise shows each scale type, and settings change what comes up @narrow', async ({ page, ui }) => {
+test('a scale exercise shows each scale type, and settings change what comes up', async ({ page, ui }) => {
   await ui.start({ instruments: ['tenor'] });
   await openExercise(page, ui, 'Scales: major and minors');
   await expect(page.locator('.sheet [data-open="vary"] .set-value')).toContainText('maj dor aeol');
@@ -52,7 +52,7 @@ test('a scale exercise shows each scale type, and settings change what comes up 
     .toMatchObject({ shape: 'custom', pattern: '1 2 3 5 8' });
 });
 
-test('chord types; a written exercise can be switched to vary @narrow', async ({ page, ui }) => {
+test('chord types; a written exercise can be switched to vary', async ({ page, ui }) => {
   await ui.start();
   await openExercise(page, ui, 'Seventh-chord arpeggios');
   await expect(page.locator('.type-strip button')).toHaveText(['maj7', 'm7', '7', 'ø7', '°7']);
@@ -79,13 +79,14 @@ test('chord types; a written exercise can be switched to vary @narrow', async ({
   await expect(page.locator('.type-strip button')).toHaveCount(6);
   await page.click('#x-to-pattern'); // opens its settings, at the pattern
   await expect(page.locator('.pattern-card')).toBeInViewport();
+  await ui.expectNoSideScroll();
   await page.click('#x-vary [data-vary=""]');
   await ui.panelDone();
   await expect(page.locator('.type-strip')).toHaveCount(0);
   await expect(page.locator('#x-edit-abc')).toHaveCount(1); // its own notation is still there
 });
 
-test('today’s card names the scale or chord for each key, and the log keeps it @narrow', async ({ page, ui }) => {
+test('today’s card names the scale or chord for each key, and the log keeps it', async ({ page, ui }) => {
   await ui.start();
   // Put the scales exercise in today's set as a focus item.
   await openExercise(page, ui, 'Scales: major and minors');
@@ -105,7 +106,7 @@ test('today’s card names the scale or chord for each key, and the log keeps it
   await ui.expectNoSideScroll();
 });
 
-test('change today’s keys and types for an exercise, even after playing it @narrow', async ({ page, ui }) => {
+test('change today’s keys and types for an exercise, even after playing it', async ({ page, ui }) => {
   await ui.start();
   await openExercise(page, ui, 'Seventh-chord arpeggios');
   await page.click('#add-today');
@@ -147,7 +148,7 @@ test('change the key a tune is played in today', async ({ page, ui }) => {
   await expect(card.locator('.keychip')).toContainText(name);
 });
 
-test('a new exercise’s notation is drawn again when its card comes back @narrow', async ({ page, ui }) => {
+test('a new exercise’s notation is drawn again when its card comes back', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('tunes');
   await page.click('[data-lib="exercises"]');

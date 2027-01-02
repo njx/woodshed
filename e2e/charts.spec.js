@@ -7,7 +7,7 @@ async function openTune(page, ui, name) {
   await expect(page.locator('#f-name')).toHaveValue(name);
 }
 
-test('a tune shows its chords, written for the instrument, in any key @narrow', async ({ page, ui }) => {
+test('a tune shows its chords, written for the instrument, in any key', async ({ page, ui }) => {
   await ui.start({ instruments: ['tenor'] });
   await openTune(page, ui, 'Autumn Leaves');
   const chart = page.locator('.chart');
@@ -151,7 +151,7 @@ test('a walking bass is a mode of the metronome: from the chart, lighting up the
   await expect(page.locator('.metro-pill')).not.toContainText('Bass');
 });
 
-test('loop a section, or bars tapped, with the bass going round just those @narrow', async ({ page, ui }) => {
+test('loop a section, or bars tapped, with the bass going round just those', async ({ page, ui }) => {
   await ui.start();
   await openTune(page, ui, 'Autumn Leaves');
   const chips = page.locator('.loop-row [data-loop]');
@@ -181,7 +181,7 @@ test('loop a section, or bars tapped, with the bass going round just those @narr
   await ui.expectNoSideScroll();
 });
 
-test('exercises on a day: each its own, or key of the day @narrow', async ({ page, ui }) => {
+test('exercises on a day: each its own, or key of the day', async ({ page, ui }) => {
   await ui.start();
   await ui.tab('settings');
   await page.click('[data-open="exerciseFocus"]'); // a choice, in its own sheet

@@ -877,7 +877,7 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .chat-day::before, .chat-day::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .chat-more { align-self: center; }
 .chat-empty p { color: var(--ink-2); font-size: 15px; margin: 4px 0 12px; }
-.chat-empty .chip { height: auto; min-height: 36px; padding: 8px 14px; text-align: left; line-height: 1.25; }
+.chat-empty .chip { height: auto; min-height: 36px; padding: 8px 14px; text-align: left; max-width: 100%; line-height: 1.25; }
 .msg { max-width: 92%; font-size: 15px; line-height: 1.45; }
 .msg p { margin: 0 0 6px; }
 .msg p:last-child { margin-bottom: 0; }
@@ -1333,6 +1333,7 @@ body:has(#view[data-tab="today"]) .metro-pill, body:has(#view[data-tab="today"])
 /* The chart's header: key, Bass, Edit on one line. */
 .chart-box .row-links { flex-wrap: nowrap; gap: 8px; align-items: center; }
 .chart-box .bass-btn { min-height: 34px; padding: 0 12px; }
+ws-chart .row-label > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* (a long name) */
 .chart-box .loop-row { margin: 4px 0 8px; }
 /* The notation editor: the chord picker in place of the note keys; the help behind a toggle. */
 #ne-pad.chording > .kp-row { display: none; }
@@ -1439,6 +1440,8 @@ ws-voices .chip small { font-size: 11px; font-weight: 500; opacity: .7; }
 .s-nudge { display: flex; gap: 8px; margin: 8px 0; }
 .s-nudge button { flex: 1; height: 52px; border-radius: 14px; background: var(--surface-2); font-size: 22px; font-weight: 700; color: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; }
 #s-tap { touch-action: none; }
+.row-label > #s-tempo { white-space: normal; }
+#s-tapped { flex: none; }
 #s-pitches button { font-size: 16px; height: 44px; }
 .s-nudge button:active { background: var(--accent); color: var(--accent-ink); }
 .s-speed { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
