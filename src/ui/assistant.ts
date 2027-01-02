@@ -1,7 +1,8 @@
 import { esc } from '../util.js';
 import { itemById } from '../practice.js';
 import { send, newConversation, goesOn, describeError } from '../assistant/agent.js';
-import { carried, joined, type Said } from '../assistant/history.js';
+import { bothSummaries, carried, chat, joined, type Said, type Summary } from '../assistant/history.js';
+import { sumUp } from '../assistant/summary.js';
 import { keepChat, loadChat } from '../assistant/chatstore.js';
 import { dateStr, niceDate, addDays, today as practiceDay } from '../dates.js';
 import { getApiKey, setApiKey, hasKey, getVoiceKey, getListenKey } from '../assistant/key.js';
@@ -81,7 +82,7 @@ const TOOL_LABELS: Record<string, (input: any) => string> = {
 
 // Minimal, safe formatting for replies: paragraphs, "- " lists, **bold**, *italic*. (The text is
 // escaped first: the only markup is what's added here.)
-function formatReply(text: string) {
+export function formatReply(text: string) {
   const inline = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>');
   const blocks: string[] = [];
   let list: string[] | null = null;
@@ -120,14 +121,16 @@ const canTalk = () => canDictate || canListen();
 export async function clearChat(): Promise<void> {
   await loaded;
   transcript = [];
+  chat.summary = null;
   conv = newConversation();
   await keep(true);
   document.querySelector<AssistantSheet>('ws-assistant')?.requestUpdate();
 }
 /** What was said in a backup, put in with what's here (none of which goes). */
-export async function addToChat(said: Said[]): Promise<void> {
+export async function addToChat(said: Said[], summary: Summary | null): Promise<void> {
   await loaded;
   if (!said.length) return;
+  chat.summary = bothSummaries(chat.summary, summary);
   transcript = joined(transcript, said) as Entry[];
   conv = newConversation(); // (the next message starts from the last of it)
   await keep(true);
@@ -333,8 +336,11 @@ export class AssistantSheet extends View {
     transcript.push({ role: 'new', text: '', at: Date.now() });
     pendingNote = null;
     keep(true);
+    this.sumUp();
     this.requestUpdate();
   }
+  // The older part of the chat, summed up once there's enough of it (not waited for).
+  private sumUp() { sumUp(() => keep(!this.busy)).then(() => this.addUp()); }
 
   undo(i: number) {
     const e = transcript[i];
@@ -374,7 +380,7 @@ export class AssistantSheet extends View {
     this.fit();
     this.busy = true;
     await loaded;
-    if (!goesOn(conv)) conv = newConversation(carried(transcript));
+    if (!goesOn(conv)) conv = newConversation(carried());
     transcript.push({ role: 'user', text, at: Date.now() });
     const reply: Entry & { tools: string[] } = { role: 'bot', text: '', tools: [], pending: true, at: Date.now() };
     transcript.push(reply);
@@ -422,6 +428,7 @@ export class AssistantSheet extends View {
       this.controller = null;
       this.addUp();
       if (reply.error) this.endHands();
+      else this.sumUp();
       this.next();
       this.requestUpdate();
     }

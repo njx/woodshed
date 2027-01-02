@@ -19,6 +19,7 @@ const { getApiKey, setApiKey, getVoiceKey, setVoiceKey, getListenKey, setListenK
 const { QUERIES, runTool } = await import('../src/assistant/tools.js');
 const { COMMANDS } = await import('../src/commands/index.js');
 const { keepChat, loadChat } = await import('../src/assistant/chatstore.js');
+const { chat } = await import('../src/assistant/history.js');
 const { makeBackup } = await import('../src/backup.js');
 const { handoff } = await import('../src/assistant/memory.js');
 
@@ -77,11 +78,14 @@ describe('the API keys', () => {
 
   it('pasted into the chat, isn’t in what’s kept of it', async () => {
     const said = [{ role: 'user', text: `my key is ${KEY}`, at: 1 }];
+    chat.summary = { text: `Their key is ${VOICE_KEY}`, upTo: 0 };
     await keepChat(said, null);
     expect(said[0].text).toContain(KEY); // (as they see it)
     expect((await loadChat()).entries[0].text).toBe('my key is [API key removed]');
     const backup = await (await makeBackup()).file.text();
     expect(backup).toContain('my key is [API key removed]');
+    expect(backup).toContain('Their key is [API key removed]');
+    chat.summary = null;
     for (const key of [KEY, VOICE_KEY, LISTEN_KEY]) expect(backup).not.toContain(key);
   });
 
@@ -111,6 +115,6 @@ describe('the API keys', () => {
     expect(COMMANDS.concat(QUERIES).map((c) => c.name).filter((n) => /key|secret|token|storage/i.test(n))).toEqual([]);
     const users = ['assistant', 'ui', 'commands', '.'].flatMap((d) => readdirSync(new URL(`../src/${d}`, import.meta.url)).filter((f) => f.endsWith('.ts')).map((f) => (d === '.' ? f : `${d}/${f}`)))
       .filter((f) => /from '[^']*\/key\.js'/.test(src(f)) && !/^keys/.test(f));
-    expect(users.sort()).toEqual(['assistant/agent.ts', 'assistant/chatstore.ts', 'gemini.ts', 'googlevoice.ts', 'ui/assistant.ts', 'ui/listeners.ts', 'ui/settings.ts', 'ui/voices.ts']);
+    expect(users.sort()).toEqual(['assistant/agent.ts', 'assistant/chatstore.ts', 'assistant/summary.ts', 'gemini.ts', 'googlevoice.ts', 'ui/assistant.ts', 'ui/listeners.ts', 'ui/settings.ts', 'ui/voices.ts']);
   });
 });

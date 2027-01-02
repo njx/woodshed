@@ -1,4 +1,4 @@
-import { entriesIn } from '../assistant/history.js';
+import { entriesIn, summaryIn } from '../assistant/history.js';
 import { addToChat } from './assistant.js';
 import { makeBackup, readBackup, storeRecordings } from '../backup.js';
 import { store, save, flush, seedState, migrate, SCHEMA_VERSION, keepCopy, listCopies, restoreCopy, type CopyInfo } from '../store.js';
@@ -307,8 +307,9 @@ async function importData(e: Event) {
     if (!confirm(`Replace current data with this backup (${items.length} tunes, ${data.log.length} log entries${recordings.length ? `, ${recordings.length} recording${recordings.length > 1 ? 's' : ''}` : ''})?${data.chat?.length ? ' Its chat with the assistant is added to the one here.' : ''}`)) return;
     delete data.app;
     delete data.exported;
-    const said = entriesIn(data.chat);
+    const said = entriesIn(data.chat), summary = summaryIn(data.chatSummary);
     delete data.chat; // (kept apart from the rest)
+    delete data.chatSummary;
     if (recordings.length) toast('Bringing in the recordings…');
     try { await storeRecordings(recordings); } catch { return toast('Couldn’t store the recordings (is the phone full?). Nothing was changed'); }
     // The backup may not have the recordings here, and clips nothing refers to are deleted at startup: keep the
@@ -322,7 +323,7 @@ async function importData(e: Event) {
     store.state = migrate(data);
     save();
     cmd.invalidateUndo();
-    await addToChat(said);
+    await addToChat(said, summary);
     render();
     toast(keep.length ? `Backup restored — kept ${keep.length} note${keep.length > 1 ? 's' : ''} with recordings` : 'Backup restored');
   } catch (err) {

@@ -34,7 +34,7 @@ const padding = (size: number) => new Uint8Array((BLOCK - (size % BLOCK)) % BLOC
 
 /** A backup to save. missing: recordings in notes that aren't on this device, so not in it. */
 export async function makeBackup(withRecordings = false): Promise<{ file: File; missing: number }> {
-  const data = { app: 'woodshed', exported: new Date().toISOString(), ...store.state, chat: await chatToSave() };
+  const data = { app: 'woodshed', exported: new Date().toISOString(), ...store.state, ...(await chatToSave()) };
   const name = `woodshed-backup-${dateStr()}`;
   if (!withRecordings) return { file: new File([JSON.stringify(data, null, 1)], `${name}.json`, { type: 'application/json' }), missing: 0 };
   const recordings: Listed[] = [], parts: BlobPart[] = [];

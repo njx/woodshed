@@ -2,8 +2,10 @@ import { dateStr, today } from '../dates.js';
 import type { DateStr } from '../types.js';
 
 // The chat, which goes on from day to day: everything said is kept (chatstore.ts), to scroll back
-// through. The assistant is given the last of it when a stretch of talking starts (all of it, each time,
-// would soon cost more than the talking), and can look further back (get_earlier_chat).
+// through. When a stretch of talking starts, the assistant is given the last of it word for word, and what came
+// before that summed up (all of it, each time, would soon cost more than the talking). It can look
+// further back (get_earlier_chat). The summing up (summary.ts) goes on a piece at a time, as the last of it gets
+// long; until a piece has been summed up it's given word for word, so nothing falls between the two.
 
 /** A message, a reply, or where a new chat was started. */
 export interface Said {
@@ -15,10 +17,15 @@ export interface Said {
   undone?: boolean;
 }
 
-const CARRY_CHARS = 12000; // of the last of it, given at the start: about 3,000 tokens
-const LONG = 1500; // a longer message is given cut short
+// Word for word, this much of it (characters; four or so to a token): over the first, the oldest is summed up until it's down to the second.
+const FULL = 32000, LEFT = 16000;
+const MOST = 64000; // given at the start, if it couldn't be summed up for a while
+const AT_ONCE = 200000; // the most to sum up in one go
+const LONG = 3000; // a longer message is given cut short
 
-export const chat: { entries: Said[] } = { entries: [] };
+/** What was said up to a moment, summed up. */
+export interface Summary { text: string; upTo: number }
+export const chat: { entries: Said[]; summary: Summary | null } = { entries: [], summary: null };
 
 // What's kept of an entry, from storage or a backup (so not to be trusted to be right); null if it isn't one.
 function entry(x: unknown): Said | null {
@@ -46,18 +53,46 @@ function line(e: Said, most = LONG): string {
   return `${when(e.at)} ${e.role === 'user' ? 'They' : 'You'}: ${text}${did}`;
 }
 
-/** The last of the chat, since a new one was started, as the assistant is given it ('' for none). */
-export function carried(entries: Said[] = chat.entries): string {
-  const from = entries.map((e) => e.role).lastIndexOf('new') + 1;
+const isSaid = (e: Said) => e.role !== 'new' && !!(e.text || e.changes?.length);
+// What hasn't been summed up yet: before the last new chat was started, and since.
+function fresh(): { before: Said[]; since: Said[] } {
+  const rest = chat.entries.filter((e) => e.at > (chat.summary?.upTo ?? -Infinity)), at = rest.map((e) => e.role).lastIndexOf('new');
+  return { before: rest.slice(0, Math.max(0, at)).filter(isSaid), since: rest.slice(at + 1).filter(isSaid) };
+}
+/** The chat before now, as the assistant is given it ('' for none): summed up, then the last of it, since a new one was started. */
+export function carried(): string {
   const out: string[] = [];
   let size = 0;
-  for (const e of entries.slice(from).reverse()) {
-    if (!e.text && !e.changes?.length) continue;
+  for (const e of fresh().since.reverse()) {
     const s = line(e);
-    if ((size += s.length) > CARRY_CHARS) break;
+    if ((size += s.length) > MOST) break;
     out.unshift(s);
   }
-  return out.join('\n');
+  const { summary } = chat;
+  return [...(summary ? [`Before, summed up (to ${when(summary.upTo)}):\n${summary.text}`] : []), ...(out.length ? [`${summary ? 'Since then, word for word:\n' : ''}${out.join('\n')}`] : [])].join('\n\n');
+}
+/** What's to be summed up now, if anything: what was said, and up to when. */
+export function toSumUp(): { said: string; upTo: number } | null {
+  const { before, since } = fresh();
+  const lines = [...before, ...since].map((e) => line(e)), sizes = lines.map((l) => l.length);
+  let left = sizes.slice(before.length).reduce((a, n) => a + n, 0), n = before.length;
+  if (left > FULL) while (left > LEFT) left -= sizes[n++];
+  for (let i = 0, size = 0; i < n; i++) if ((size += sizes[i]) > AT_ONCE) n = Math.max(1, i);
+  // (A reply goes with what it's to. They can have the same time, too.)
+  const all = [...before, ...since];
+  while (n && n < all.length && (all[n].role === 'bot' || all[n].at === all[n - 1].at)) n++;
+  return n ? { said: lines.slice(0, n).join('\n'), upTo: all[n - 1].at } : null;
+}
+export const summaryIn = (x: unknown): Summary | null => {
+  const s = x as Summary | null;
+  return s && typeof s.text === 'string' && s.text.trim() && Number.isFinite(s.upTo) ? { text: s.text, upTo: s.upTo } : null;
+};
+/** Two chats' summaries, for the two put together. (Made one the next time there's some to sum up.) */
+export function bothSummaries(a: Summary | null, b: Summary | null): Summary | null {
+  if (!a || !b || a.text.includes(b.text)) return a ?? b;
+  if (b.text.includes(a.text)) return b;
+  const [first, then] = a.upTo <= b.upTo ? [a, b] : [b, a];
+  return { text: `${first.text}\n\n${then.text}`, upTo: then.upTo };
 }
 
 /** What was said earlier: with these words in it (any of them, the most first), on these days, newest first. */

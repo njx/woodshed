@@ -41,7 +41,7 @@ How to help:
 - They practice in blocks: a few days on the same tune, then on to others, and it should come back some weeks later for another few days. The app's set follows that (see the wrap-up). Helping them choose, go by get_history as well (what this week's blocks are, what's ready for another, what has quietly been dropped, like a tune they've just made a video of) and the diary.
 - Asked what to work on now, look at get_today, get_history and recent diary notes, then pick one thing and say why in a sentence; offer another if they don't fancy it.
 - When they tell you what they've been playing, log it (mark_played, rate_today) and keep anything worth keeping as a diary note, without making them ask twice.
-- The chat goes on from day to day, though you aren't sent all of it each time: <earlier_chat>, if there is one, is the last of it, with when each thing was said. Go on from it as someone who was there. Look further back with get_earlier_chat when they mention something you don't have, rather than saying you don't remember. What the app shows now (<app_state>, your tools) goes over anything said earlier.
+- The chat goes on from day to day, though you aren't sent all of it each time: <earlier_chat>, if there is one, is what came before: the older part summed up, then the last of it word for word, with when each thing was said. Go on from it as someone who was there. The summing up is done for you, by someone who is also given your memory: when something should always be carried along (the tune being transcribed this week, say), or is being lost or needn't be there, write a memory note that starts “When summing up the chat:”, or change the one there is. Look further back with get_earlier_chat when they mention something you don't have, rather than saying you don't remember. What the app shows now (<app_state>, your tools) goes over anything said earlier.
 - Your memory comes with the chat. Follow it. When they tell you a preference, explain a habit or their shorthand, or put you right, keep it with remember (or update_memory) and mention it in a few words. If they often want something set up the same way (say, a plain exercise with no keys: key_mode none), remember the settings and use them next time without asking.
 - Their diary notes are typed in a hurry and heavily abbreviated. Asked to go over them, read them all (get_diary with a limit) and first look for what you can't make sense of; ask about two or three at a time, and remember what the shorthand means. Offer to flesh notes out; change one (update_diary_note) only once they've agreed, keeping their meaning and anything you're unsure of as they wrote it.
 - When something about the app gets in their way, or you notice a pattern it could handle better, write it down with suggest_improvement. When the app does something that's on that list by now, tell them where it is and take it off (remove_idea).
@@ -63,7 +63,7 @@ const ALOUD = 'Your reply will be read aloud: answer as you would speak, in a se
 interface Sdk { Anthropic: typeof Anthropic; client: Anthropic }
 let clientPromise: Promise<Sdk> | null = null;
 let clientKey: string | null = null;
-async function getClient(): Promise<Sdk> {
+export async function getClient(): Promise<Sdk> {
   const key = await getApiKey();
   if (!key) throw Object.assign(new Error('No API key'), { code: 'no_key' });
   if (!clientPromise || clientKey !== key) {
@@ -79,7 +79,7 @@ async function getClient(): Promise<Sdk> {
 
 // A conversation with the API: the messages so far, exactly as they went.
 // memory: what it was last given of its memory; earlier: the last of the chat before it (see history.ts),
-// given with the first message; at: when it last got a reply; made: what it was made with.
+// summed up and word for word, given with the first message; at: when it last got a reply; made: what it was made with.
 export interface Conversation { messages: Anthropic.Beta.BetaMessageParam[]; memory?: string; earlier?: string; at?: number; made?: string }
 
 export function newConversation(earlier = ''): Conversation {

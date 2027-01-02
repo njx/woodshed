@@ -11,7 +11,7 @@ async function mockApi(page) {
     const body = JSON.parse(req.postData());
     api.requests.push({ headers: req.headers(), body });
     // The real API's documented limits on strict tools (it answers 400 above them).
-    const strict = body.tools.filter((t) => t.strict);
+    const strict = (body.tools ?? []).filter((t) => t.strict); // (none for summing up the chat)
     const unions = strict.flatMap((t) => Object.values(t.input_schema.properties)).filter((p) => Array.isArray(p.type) || p.anyOf).length;
     const optional = strict.flatMap((t) => Object.keys(t.input_schema.properties).filter((k) => !t.input_schema.required.includes(k))).length;
     if (strict.length > 20 || unions > 16 || optional > 24) {
@@ -225,10 +225,13 @@ test('the page can’t send anything anywhere but Anthropic, or run a script wri
 });
 
 test('the chat goes on after the app’s been closed, and the next day', async ({ page, ui }) => {
-  const sent = [];
+  const sent = [], summed = [];
   let answer = 'Slowly, in halves.';
+  const reply = (route, text) => route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: message([{ type: 'text', text }], 'end_turn') });
   await page.route('https://api.anthropic.com/**', async (route) => {
-    sent.push(JSON.parse(route.request().postData()).messages);
+    const { system, messages } = JSON.parse(route.request().postData());
+    if (system.startsWith('You keep the running summary')) { summed.push(messages); return reply(route, '**Still open**\n- They were to tell you how the bridge of Solar went.'); }
+    sent.push(messages);
     if (answer === null) return; // (never answers)
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: message([{ type: 'text', text: answer }], 'end_turn') });
   });
@@ -290,18 +293,29 @@ test('the chat goes on after the app’s been closed, and the next day', async (
   await page.click('#chat-new');
   await expect(page.locator('.chat-empty')).toBeVisible();
   await expect(page.locator('.msg').first()).toBeAttached();
+  await expect.poll(() => summed.length).toBe(1); // (what was said before it, summed up; not before there was enough, or a new chat)
+  expect(texts(summed[0])).toContain('They: How do I practice the bridge?');
+  await page.waitForTimeout(200);
   await ask('Something else');
   await expect(page.locator('.bot-text')).toHaveCount(5);
-  expect(texts(sent.at(-1))).not.toContain('earlier_chat>');
+  expect(texts(sent.at(-1))).toMatch(/<earlier_chat>\nBefore, summed up \(to [^)]+\):\n\*\*Still open\*\*\n- They were to tell you[^<]*<\/earlier_chat>/);
+  expect(texts(sent.at(-1))).not.toContain('They: How do I practice');
   await ui.backdrop();
   page.on('dialog', (d) => d.accept());
   await ui.tab('settings');
   await page.click('[data-open="memory"]');
+  await page.click('#chat-summary > summary');
+  await expect(page.locator('#chat-summary li')).toHaveText('They were to tell you how the bridge of Solar went.');
+  await ui.expectNoSideScroll();
+  await page.screenshot({ path: test.info().outputPath('memory.png') });
   await page.click('#chat-clear');
   await expect(page.locator('#toast')).toContainText('Chat cleared');
   await page.waitForTimeout(200);
   await open();
   await expect(page.locator('.msg')).toHaveCount(0);
+  await ask('Hello');
+  await expect(page.locator('.bot-text')).toHaveCount(1);
+  expect(texts(sent.at(-1))).not.toContain('earlier_chat>');
 });
 
 test('the chat is in a backup: on a new phone the assistant goes on from it, and what’s said there stays', async ({ page, ui }) => {

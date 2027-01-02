@@ -1,7 +1,8 @@
 import { store } from '../store.js';
 import { handoff } from '../assistant/memory.js';
 import { micReport } from './miclog.js';
-import { chatLength, clearChat } from './assistant.js';
+import { chat } from '../assistant/history.js';
+import { chatLength, clearChat, formatReply } from './assistant.js';
 import { dateStr } from '../dates.js';
 import { ICON, perform, render, toast } from './shell.js';
 import * as cmd from '../commands/index.js';
@@ -52,6 +53,9 @@ export class MemorySheet extends View {
       ${chatLength() ? html`
         <h3 class="section-label">The chat</h3>
         <p class="fine">It’s kept on this device, goes on from day to day, and is in your backups.</p>
+        ${chat.summary ? html`<details class="chat-summary" id="chat-summary"><summary>Summary of the earlier chat</summary>
+          <p class="fine">Each day it’s given the last of the chat word for word, and this for what came before. It can look up the rest. If something should always be in here, tell it.</p>
+          <div class="bot-text">${raw(formatReply(chat.summary.text))}</div></details>` : nothing}
         <button class="link-btn" id="chat-clear" @click=${() => this.clearChat()}>Clear the chat</button>` : nothing}`;
   }
   edit(memory: string, text: string) {

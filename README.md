@@ -406,8 +406,11 @@ along with its ideas for the app and what you asked for that it can't do yet. **
 Code** there hands both lists over as one file (they're in backups too).
 
 **The chat goes on** from day to day, also after the app's been closed: scroll up for what was said before,
-under a heading for each day. The assistant is given the last stretch of it, and looks further back when it
-needs to; sending all of it every time would cost more and more. **New chat** starts a fresh subject. It's
+under a heading for each day. Each time a stretch of talking starts, the assistant is given the last of it word
+for word and a summary of what came before (plans, what's still open, how things are going), and looks further back when it
+needs to; sending all of it every time would cost more and more. The summary (`src/assistant/summary.ts`) is brought up to date as the
+chat gets long, and is there to read in **Memory and ideas**. Its memory goes into it, so it can be told what
+should always be kept. **New chat** starts a fresh subject. It's
 kept on the device, and in backups (restoring one adds its chat to what's there); **Memory and ideas** has **Clear the chat**.
 
 **Talking to it:** the mic in the corner opens the chat already listening. Tap again to

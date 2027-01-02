@@ -41,7 +41,7 @@ if they set them up, Google's voices and Gemini for listening, each with their o
   `agent.ts` (how it works). A change to either is part of any change the user would notice.
 - The chat goes on from day to day (`src/assistant/history.ts`, kept by `chatstore.ts` apart from the
   practice data, and in backups). A conversation with the API is gone on with while it's still cached; after that a new one starts
-  from the last of what was said, and `get_earlier_chat` looks further back.
+  from the last of what was said and a running summary of the rest (`summary.ts`: our own compaction), and `get_earlier_chat` looks further back.
 - **Secrets** (the Anthropic key and Google's two; later the sync sign-in) stay in records of their own, used only through
   their module (`src/assistant/key.ts`). Never in `store.state`, a backup, a log, or reach of a command or
   an assistant tool (`test/key.test.js` checks). The page connects only where the policy in

@@ -20,7 +20,7 @@ const words = (text: string): string => {
 
 export const remember = command<{ text: string }>({
   name: 'remember',
-  description: 'Keep something for every later chat (your memory is given to you at the start of each): how they like things done, what they’re working toward, what their shorthand means, or a way of doing something, as steps, that you can follow next time they ask. Do it whenever they tell you a preference or correct you, without being asked. One subject to a note. Not for what happened in practice (that’s the diary), nor what the app already records. Change a note with update_memory rather than adding another about the same thing.',
+  description: 'Keep something for every later chat (your memory is given to you at the start of each): how they like things done, what they’re working toward, what their shorthand means, or a way of doing something, as steps, that you can follow next time they ask, or what to keep when the older chat is summed up (start it “When summing up the chat:”). Do it whenever they tell you a preference or correct you, without being asked. One subject to a note. Not for what happened in practice (that’s the diary), nor what the app already records. Change a note with update_memory rather than adding another about the same thing.',
   fields: { text: f.str('Written so it makes sense on its own later', MAX_TEXT) },
   run({ text }, { note }) {
     const s = words(text);
